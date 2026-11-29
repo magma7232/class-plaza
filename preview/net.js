@@ -420,7 +420,7 @@
       "#netLogin .err{color:#d6336c;font-weight:800;font-size:15px;min-height:20px;margin-top:10px}" +
       "#netLogin .back{display:none;font-size:22px;font-weight:900;color:#3d4d61}#netLogin.auto .box{display:none}#netLogin.auto .back{display:block}" +
       "#netChip{position:fixed;left:calc(10px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.88);font-size:13px;font-weight:800;color:#3d4d61;pointer-events:none;box-shadow:0 2px 8px rgba(30,60,100,.15)}" +
-      "#netPanel .pb{font-size:14px}#netLink{font-size:12px;word-break:break-all;color:#3d4d61;background:#f3f6fa;border-radius:10px;padding:8px;margin:6px 0;font-weight:700;-webkit-user-select:text;user-select:text}";
+      "#netPanel .pb,#netGate .pb{font-size:14px}#netLink{font-size:12px;word-break:break-all;color:#3d4d61;background:#f3f6fa;border-radius:10px;padding:8px;margin:6px 0;font-weight:700;-webkit-user-select:text;user-select:text}";
     document.head.appendChild(css);
     var d = document.createElement("div");
     d.id = "netLogin";
@@ -1713,15 +1713,21 @@
     var box = document.createElement("div");
     box.id = "netPanel";
     var link = location.origin + location.pathname + "?room=" + encodeURIComponent(NET.room);
-    box.innerHTML =
+    // 🚪 수업 문은 패널 맨 위에(2026-11-29 선생님: "1·2·3시간 열기가 없어졌네?" — 패널 맨 아래라 한참 내려야 보였음)
+    var gbox = document.createElement("div");
+    gbox.id = "netGate";
+    gbox.innerHTML =
       '<h3>🚪 수업 문</h3><div id="npGateTxt" style="font-size:14px;font-weight:800;margin:2px 2px 8px"></div>' +
-      '<div class="pg"><button class="pb" data-h="1">1시간 열기</button><button class="pb" data-h="2">2시간 열기</button><button class="pb" data-h="3">3시간 열기</button><button class="pb" data-h="0">지금 닫기</button></div>' +
+      '<div class="pg"><button class="pb" data-h="1">1시간 열기</button><button class="pb" data-h="2">2시간 열기</button><button class="pb" data-h="3">3시간 열기</button><button class="pb" data-h="0">지금 닫기</button></div>';
+    var gateTop = function () { if (panel.firstChild !== gbox) panel.insertBefore(gbox, panel.firstChild); };
+    gateTop(); setTimeout(gateTop, 1500); setTimeout(gateTop, 5000);   // 학년·월드·코인 칸이 뒤에 맨 위로 붙어도 수업 문이 맨 위
+    box.innerHTML =
       '<h3>🌐 우리 반 접속</h3><div id="netLink">' + esc(link) + "</div>" +
       '<div class="pg"><button class="pb" id="npCopy">주소 복사</button><button class="pb" id="npUsage">오늘 사용량<small id="npUsageV">-</small></button>' +
       '<button class="pb" id="npBackup">💾 기록 백업<small>파일로 내려받기</small></button><button class="pb" id="npRestore">📂 백업 불러오기<small>파일 고르기</small></button></div>' +
       '<input type="file" id="npFile" accept=".json,application/json" hidden><div id="pNote2" style="font-size:12px;color:#7a8a9c;line-height:1.5;margin-top:8px"></div>';
     panel.appendChild(box);
-    box.querySelectorAll("[data-h]").forEach(function (b) {
+    gbox.querySelectorAll("[data-h]").forEach(function (b) {
       b.onclick = function () {
         NET.cloud.send({ t: "gate", hours: +b.getAttribute("data-h") });
       };
