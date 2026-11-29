@@ -10,6 +10,55 @@
  *      (폴더 안에 있으면 "../back.js")
  *   3) 아래 표에 한 줄 추가해요.
  */
+// ---------------------------------------------------------------- 창 바깥 톡 = 닫기 (2026-11-30 선생님: "캐릭터 고르기 창이 바깥을 눌러도 안 닫혀요")
+// PLZ_TAPOUT(막 요소, fn): 그 막(카드 바깥 어두운 곳)을 '짧게 톡' 눌렀을 때만 fn(). 카드 안에서 끌다(스크롤) 바깥에서 손을 떼거나,
+//   바깥에서 누르고 카드 안에서 떼면 안 닫힘(누름·뗌이 둘 다 막 위 + 14px 안 + 0.7초 안).
+// PLZ_TAPOUT("canvas", fn): 막이 없는 옆 창(옷장·선생님 판·광장 알림 창)은 광장 화면(땅)을 톡 → fn()이 true를 돌려주면 '닫았음'(한 번에 하나만)
+// 꼭 풀어야 하는 문제 카드(사과 문제 풀이 중·꼭 푸는 문제)는 fn 안에서 아무것도 안 함 → 답으로 치지 않음
+(function () {
+  if (window.PLZ_TAPOUT) return;
+  var canv = [], down = null;
+  function near(a, e) { return a && a.id === e.pointerId && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 14 && Date.now() - a.t < 700; }
+  window.PLZ_TAPOUT = function (el, fn) {
+    if (el === "canvas") { canv.push(fn); return; }
+    if (!el || el.__tapout) return;
+    el.__tapout = 1;
+    var d = null;
+    el.addEventListener("pointerdown", function (e) { d = e.target === el && e.isPrimary !== false ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now() } : null; });
+    el.addEventListener("pointerup", function (e) { var a = d; d = null; if (e.target === el && near(a, e)) { try { fn(e); } catch (er) { console.warn("tapout", er); } } });
+    el.addEventListener("pointercancel", function () { d = null; });
+  };
+  function isCanvas(t) { return t && t.tagName === "CANVAS" && (t.id === "c" || t === document.querySelector("canvas")); }
+  addEventListener("pointerdown", function (e) { down = isCanvas(e.target) && e.isPrimary !== false ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now() } : null; }, true);
+  addEventListener("pointerup", function (e) {
+    var a = down; down = null;
+    if (!isCanvas(e.target) || !near(a, e)) return;
+    for (var i = 0; i < canv.length; i++) { try { if (canv[i](e)) return; } catch (er) { console.warn("tapout", er); } }
+  }, true);
+  // 광장 알림 창(#card: 들어갈까요?·퀴즈 결과 등)은 '아니요·닫기·좋아요' 같은 단추가 있을 때만 그 단추를 누른 것처럼
+  window.PLZ_TAPOUT("canvas", function () {
+    var c = document.getElementById("card");
+    if (!c || c.hidden || !c.getClientRects().length) return false;
+    var bs = [].slice.call(c.querySelectorAll("#cBtns button")), b = null;
+    // 먼저 '그만두기' 쪽(아니요·닫기·나중에·취소), 없으면 단추가 하나뿐일 때만 '알았어요' 쪽(좋아요·확인) — 「좋아요 / 아니요」 창에서 좋아요를 누르지 않게
+    for (var i = 0; i < bs.length && !b; i++) if (/^\s*(아니|닫기|나중|취소|그만)/.test(bs[i].textContent)) b = bs[i];
+    if (!b && bs.length === 1 && /^\s*(좋아요|알겠|확인|괜찮)/.test(bs[0].textContent)) b = bs[0];
+    if (!b) return false;
+    b.click();
+    return true;
+  });
+  // 선생님 판(👩‍🏫)·선생님 순간이동 창: 땅을 톡 누르면 닫힘
+  window.PLZ_TAPOUT("canvas", function () {
+    var m = document.getElementById("tchMenu");
+    if (m && window.PLAZA_TEACHER_TOOLS) { PLAZA_TEACHER_TOOLS.close(); return true; }
+    var p = document.getElementById("panel");
+    if (p && !p.hidden) { var bt = document.getElementById("bTeacher"); if (bt) bt.click(); else p.hidden = true; return true; }   // 원래 go()로 닫아야 단추 글자(✕ 닫기)도 돌아옴
+    var g = document.getElementById("gradePick");
+    if (g && !g.hidden && g.getClientRects().length) { g.hidden = true; return true; }
+    return false;
+  });
+})();
+
 (function () {
   "use strict";
   var LIST = {
@@ -726,4 +775,84 @@
       location.href = u.toString();
     },
   };
+})();
+
+// ---------------------------------------------------------------- 학생 「🏠 광장으로」 (2026-11-30 선생님: "선생님이 부르면 성 앞 같은 먼 곳에서도 바로 모이게")
+// 누르면 광장 가운데(무대·칠판 앞 둥근 바닥)로 바로 순간이동. 나의 집 안이면 집을 나와서. 3초에 한 번까지.
+// 학생 화면에만(선생님은 🧭 순간이동이 따로 있음). 월드(아레나)·꾸미기·시작 화면에서는 숨김.
+// OX 퀴즈 중에는 O·X 판 사이 가운데 줄로(판 위에 내려앉아 답이 되지 않게), 틀려서 관중석에 있는 학생은 못 씀(퀴즈 끝까지 응원)
+(function () {
+  "use strict";
+  if (window.PLAZA_GO_CENTER) return;
+  var btn = null, coolUntil = 0, lastKey = "";
+  function G() { return window.NET && NET.G; }
+  function isT() { return !!(window.PLAZA_GAMES && PLAZA_GAMES.isTeacher && PLAZA_GAMES.isTeacher()); }
+  function canShow() {
+    var g = G();
+    if (!g || !g.S || !g.Y || !g.tp || isT()) return false;
+    var s = document.getElementById("start");
+    if (s && !s.hidden) return false;
+    var c = document.getElementById("count");
+    if (!c || !c.getClientRects().length) return false;
+    return !g.S.deco && !g.Y.hidden && (g.S.loc === "village" || g.S.loc === "room");
+  }
+  function place() {
+    if (!btn) return;
+    var r = null;
+    ["coinBar", "count"].some(function (id) { var el = document.getElementById(id); if (el && !el.hidden && el.getClientRects().length) { r = el.getBoundingClientRect(); return true; } return false; });
+    var tb = document.getElementById("tchBar"), r2 = tb && !tb.hidden && tb.getClientRects().length ? tb.getBoundingClientRect() : null;
+    var x = Math.round(r ? r.left : 10), y = Math.round((r ? r.bottom : 96) + 6);
+    if (r2) y = Math.max(y, Math.round(r2.bottom + 6));
+    if (btn.style.left !== x + "px") btn.style.left = x + "px";
+    if (btn.style.top !== y + "px") btn.style.top = y + "px";
+  }
+  function say(t) { try { var g = G(); g.fns.Kt(g.Y, t, 2); } catch (e) {} }
+  function go() {
+    var g = G();
+    if (!g || !canShow()) return false;
+    var now = Date.now();
+    if (now < coolUntil) return false;
+    var quiz = g.Ye && g.Ye.on;
+    if (quiz && g.Y.out) { say("📣 퀴즈가 끝날 때까지 관중석에서 응원해요"); return false; }
+    coolUntil = now + 3000;
+    btn.disabled = true;
+    setTimeout(function () { if (btn) btn.disabled = false; }, 3000);
+    var land = function () {
+      var x, z;
+      if (quiz) { x = (Math.random() - 0.5) * 0.8; z = 3 + Math.random() * 4.5; } // O·X 판 사이(가운데 줄)
+      else { var a = Math.random() * Math.PI * 2, r = 0.8 + Math.random() * 3; x = Math.cos(a) * r * 1.3; z = 4.4 + Math.sin(a) * r * 0.75; }
+      g.tp(x, z, Math.PI); // 무대(칠판) 쪽을 봄
+      if (window.NET) { NET.lastSent = null; NET.sendT = 0; }
+      try { g.ht.whoosh(); } catch (e) {}
+      try { g.fns.fs(x, 1, z, 16, 16766011, 1.6); } catch (e) {}
+    };
+    if (g.S.loc === "room") { try { g.fns.po(land); } catch (e) { land(); } }
+    else land();
+    return true;
+  }
+  function mount() {
+    var css = document.createElement("style");
+    css.textContent = "#goCenter{position:fixed;z-index:5;border:0;border-radius:999px;padding:7px 12px;font:900 14px/1 inherit;font-family:inherit;color:#1c6fd1;background:rgba(255,255,255,.93);box-shadow:0 3px 12px rgba(40,70,110,.18);cursor:pointer;touch-action:manipulation;white-space:nowrap;-webkit-user-select:none;user-select:none}" +
+      "#goCenter[hidden]{display:none}#goCenter:active{transform:scale(.94)}#goCenter[disabled]{opacity:.55}";
+    document.head.appendChild(css);
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "goCenter";
+    btn.className = "ui";
+    btn.textContent = "🏠 광장으로";
+    btn.title = "광장 가운데(무대 앞)로 바로 가요";
+    btn.hidden = true;
+    ["pointerdown", "pointerup", "touchstart", "touchend", "mousedown", "mouseup"].forEach(function (t) { btn.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
+    btn.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); go(); });
+    document.body.appendChild(btn);
+  }
+  function tick() {
+    var on = canShow();
+    if (!btn) { if (!on || !document.body) return; mount(); }
+    if (lastKey !== String(on)) { lastKey = String(on); btn.hidden = !on; }
+    if (on) place();
+  }
+  window.PLAZA_GO_CENTER = { go: go, get el() { return btn; } };
+  setInterval(tick, 300);
+  addEventListener("resize", function () { setTimeout(place, 120); });
 })();

@@ -1,9 +1,10 @@
 /* 사과 문제 · 코인 (coin.js) — 2026-11-26 선생님 요청
  * "광장에서 사과나무를 흔들면 사과가 떨어지잖아. 사과 1개로 문제 1개. 20문제를 맞히면 1코인. 그 코인으로 각 게임에 들어가게(공부를 안 하면 게임에 못 들어가게).
+ *  2026-11-30 바뀜: 사과 1개 = 문제 5개(CFG.APPLE_Q). 사과를 쓰면 5문제를 이어서 풀고, 다 못 풀고 닫으면 남은 문제는 다음에 「📝 문제 풀기」로 이어서(사과 안 씀).
  *  황금 사과가 랜덤으로 뜨는데, 황금 사과 문제를 맞히면 5문제 정답으로. 선생님은 원하는 학생에게 코인을 원하는 만큼 줄 수 있게."
  *
  * - 광장 왼쪽 위 🍎 아래 줄: 「📝 문제 풀기」 · 🪙 내 코인 · 코인까지 13/20 · ✨🍎 황금 사과.
- *   📝를 누르면 사과 1개를 쓰고 학년 문제(quiz/bank.js QUIZ_BANK[PLAZA_GRADE()]) 하나. 맞히면 +1, 틀리면 정답과 힌트를 보여 줌(사과만 씀).
+ *   📝를 누르면 사과 1개를 쓰고 학년 문제(quiz/bank.js QUIZ_BANK[PLAZA_GRADE()]) 5개를 차례로(사과 하나로 5문제). 맞히면 +1, 틀리면 정답과 힌트를 보여 줌.
  *   황금 사과가 있으면 「✨ 황금 사과 문제(맞히면 +5)」를 고를 수 있음. 20이 되면 🪙 +1(남는 수는 다음 코인으로).
  * - 포털·명소 문·꿈빛 성 문 「들어갈까요?」: 🪙 1개를 내고 들어감(games.js가 PLAZA_COIN.entry/pay를 씀).
  *   코인이 없으면 못 들어가고 「📝 문제 풀러 가기」. 선생님 기기·코인 입장 끔(선생님 판, 서버 반) · 주소 ?coin=0 은 그냥 들어감.
@@ -23,6 +24,7 @@
   // ---------- 숫자는 여기 한 곳 ----------
   var CFG = {
     NEED: 20, // 이만큼 맞히면 🪙 1 (서버 index.js COIN_NEED와 같게)
+    APPLE_Q: 5, // 사과 1개로 푸는 문제 수(2026-11-30 선생님: 1 → 5). 남은 문제 수는 이 기기에(plaza.qLeft) — 서버는 맞힌 수·코인만 셈
     GOLD_STEP: 5, // 황금 사과 문제를 맞히면 이만큼으로 셈
     GOLD_P: 0.06, // 나무를 흔들어 떨어지는 사과 하나가 황금 사과일 확률(6%)
     // 사과나무(2026-11-26 선생님: "둥근 나무는 모두 사과나무 · 흔들면 뭉텅이 1·2·3·5개 · 2~3초는 또 안 떨어짐 · 연속 3번까지") — plaza_home.js가 씀
@@ -60,6 +62,10 @@
   local = clean(local);
   st = clean(local);
   function who() { return online() ? String(NET.room || "") + "|" + String(NET.name || "") : ""; }
+  // 사과 하나로 받은 문제 중 아직 안 푼 수(이름·반이 바뀌면 0)
+  function qLeft() { var o = jget("plaza.qLeft", null); return o && o.who === who() ? Math.max(0, Math.min(CFG.APPLE_Q, o.n | 0)) : 0; }
+  function setLeft(n) { jput("plaza.qLeft", { who: who(), n: Math.max(0, n | 0) }); }
+  function canQ() { return apples() >= 1 || qLeft() >= 1; } // 사과 문제를 풀 수 있나(남은 문제 또는 사과)
   var box = jget("plaza.coinQ", null); // 아직 서버 답을 못 받은 편지 {who, ops:[]}
   if (!box || !Array.isArray(box.ops)) box = { who: "", ops: [] };
   function saveBox() { jput("plaza.coinQ", box); }
@@ -274,7 +280,7 @@
   function entryOn() { return !OFF && (!srv || srvOn); }
   function draw(force) {
     if (!bar) { if (!document.body) return; mountBar(); }
-    var vis = show(), key = vis + "|" + st.c + "|" + st.p + "|" + st.g + "|" + apples() + "|" + entryOn() + "|" + isT();
+    var lf = qLeft(), vis = show(), key = vis + "|" + st.c + "|" + st.p + "|" + st.g + "|" + apples() + "|" + lf + "|" + entryOn() + "|" + isT();
     place();
     if (!force && key === lastKey) return;
     lastKey = key;
@@ -289,7 +295,9 @@
     var gg = bar.querySelector(".cbG");
     gg.hidden = !(st.g > 0);
     gg.querySelector("b").textContent = st.g;
-    bar.querySelector("#cbQuiz").classList.toggle("empty", apples() < 1 && st.g < 1);
+    var qb = bar.querySelector("#cbQuiz");
+    qb.classList.toggle("empty", !canQ() && st.g < 1);
+    qb.textContent = lf ? "📝 문제 풀기 · " + lf : "📝 문제 풀기"; // 사과 하나로 받은 문제가 남아 있으면 그 수
     var off = bar.querySelector(".cbOff");
     off.hidden = entryOn() && !isT();
     off.textContent = isT() ? "선생님은 무료" : "오늘은 코인 없이 입장";
@@ -357,6 +365,8 @@
       ov = document.createElement("div");
       ov.id = "cqOv";
       guard(ov);
+      // 바깥(어두운 곳) 톡 = 닫기 — 문제를 푸는 중에는 아무 일도 없음(답으로 치지 않음, 2026-11-30)
+      if (window.PLZ_TAPOUT) PLZ_TAPOUT(ov, function () { if (cur && cur.done) { sound("click"); close(); } });
       card = document.createElement("div");
       card.id = "cqCard";
       ov.appendChild(card);
@@ -389,26 +399,26 @@
     if (busy) return;
     if (ov && cur && !cur.done) return; // 문제를 푸는 중이면 그대로
     sound("click");
-    var a = apples(), gd = st.g;
-    if (!want && a < 1 && gd < 1) return noApple();
+    var gd = st.g;
+    if (!want && !canQ() && gd < 1) return noApple();
     if (!want && gd >= 1) return choose();
-    start(want === "gold" || (a < 1 && gd >= 1));
+    start(want === "gold" || (!canQ() && gd >= 1));
   }
   function noApple() {
     var c = frame(false);
     cur = { done: true };
     c.innerHTML = topHtml() +
       '<div class="cq-big no" style="margin-top:14px">🍎 사과가 없어요</div>' +
-      '<div class="cq-tip">사과나무 앞에서 <b>「🌳 흔들기」</b>를 눌러 사과를 모아요.<br>빨간 사과가 열린 나무를 찾아봐요. 사과는 조금씩 다시 열려요.<br>사과 1개로 문제 1개 · <b>20문제를 맞히면 🪙 1코인</b> · 코인으로 게임에 들어가요!</div>' +
+      '<div class="cq-tip">사과나무 앞에서 <b>「🌳 흔들기」</b>를 눌러 사과를 모아요.<br>빨간 사과가 열린 나무를 찾아봐요. 사과는 조금씩 다시 열려요.<br>사과 1개로 문제 ' + CFG.APPLE_Q + '개 · <b>' + CFG.NEED + '문제를 맞히면 🪙 1코인</b> · 코인으로 게임에 들어가요!</div>' +
       '<div class="cq-btns"><button type="button" class="cq-go" data-a="x">알겠어요</button></div>';
     wire();
   }
   function choose() {
-    var c = frame(false), a = apples();
+    var c = frame(false), a = apples(), lf = qLeft();
     cur = { done: true };
     c.innerHTML = topHtml() +
       '<div class="cq-q" style="text-align:center">어떤 사과로 풀까요?</div>' +
-      '<div class="cq-pick"><button type="button" class="cq-pk" data-a="n"' + (a < 1 ? " disabled" : "") + '>🍎 사과 문제<small>맞히면 +1 · 사과 ' + a + '개</small></button>' +
+      '<div class="cq-pick"><button type="button" class="cq-pk" data-a="n"' + (!canQ() ? " disabled" : "") + '>🍎 사과 문제<small>맞히면 +1 · ' + (lf ? "남은 문제 " + lf + "개" : "사과 1개 = " + CFG.APPLE_Q + "문제 · 사과 " + a + "개") + '</small></button>' +
       '<button type="button" class="cq-pk g" data-a="g">✨ 황금 사과 문제<small>맞히면 +' + CFG.GOLD_STEP + " · 황금 사과 " + st.g + "개</small></button></div>" + barHtml(st.p);
     wire();
   }
@@ -422,14 +432,19 @@
         c0.innerHTML = topHtml() + '<div class="cq-big no" style="margin-top:14px">문제를 못 불러왔어요</div><div class="cq-sub">인터넷을 확인하고 다시 눌러 주세요. (사과는 그대로예요)</div><div class="cq-btns"><button type="button" class="cq-go" data-a="x">닫기</button></div>';
         return wire();
       }
-      if (gold ? st.g < 1 : apples() < 1) return gold ? open() : noApple();
+      if (gold ? st.g < 1 : !canQ()) return gold ? open() : noApple();
       var q = pick(grade());
       if (!q) return close();
-      // 사과를 먼저 써요(문제를 보고 닫아도 사과는 쓴 것)
-      if (!gold) setApples(apples() - 1);
-      cur = { q: q, gold: gold, done: false, t0: Date.now() };
+      // 사과를 먼저 써요(문제를 보고 닫아도 사과는 쓴 것). 사과 1개 = 문제 APPLE_Q개: 남은 문제가 있으면 사과를 안 씀
+      var fresh = false;
+      if (!gold) {
+        if (qLeft() < 1) { setApples(apples() - 1); setLeft(CFG.APPLE_Q); fresh = true; }
+        setLeft(qLeft() - 1);
+      }
+      var no = CFG.APPLE_Q - qLeft(); // 이 사과의 몇 번째 문제
+      cur = { q: q, gold: gold, done: false, t0: Date.now(), no: no };
       var c = frame(gold);
-      var h = topHtml('<span class="cq-tag s">📚 ' + esc(q.s) + " · " + q.g + "학년</span>" + (gold ? '<span class="cq-tag g">✨ 황금 사과 문제 · 맞히면 +' + CFG.GOLD_STEP + "</span>" : ""), gold ? "✨🍎 1개를 썼어요" : "🍎 1개를 썼어요"); // 문제를 푸는 동안은 닫기 없음(답을 골라야 끝)
+      var h = topHtml('<span class="cq-tag s">📚 ' + esc(q.s) + " · " + q.g + "학년</span>" + (gold ? '<span class="cq-tag g">✨ 황금 사과 문제 · 맞히면 +' + CFG.GOLD_STEP + "</span>" : ""), gold ? "✨🍎 1개를 썼어요" : (fresh ? "🍎 1개 → " : "🍎 ") + "문제 " + no + "/" + CFG.APPLE_Q); // 문제를 푸는 동안은 닫기 없음(답을 골라야 끝)
       h += '<div class="cq-q">' + esc(q.q) + '</div><div class="cq-cs">';
       q.ch.forEach(function (o, i) { h += '<button type="button" class="cq-c" data-i="' + i + '"><i>' + (i + 1) + "</i>" + esc(o.t) + "</button>"; });
       h += '</div><div class="cq-msg"></div><div class="cq-fx"></div>';
@@ -471,10 +486,11 @@
       try { var GG = G(); if (GG && GG.fns) { GG.fns.Kt(GG.Y, "🪙 +" + got, 2.2); if (GG.fns.fs) GG.fns.fs(GG.Y.x, 1.6, GG.Y.z, 26, 16766011, 2.6); } if (NET.emo) NET.emo("🪙"); } catch (e) {}
     }
     h += barHtml(got ? st.p : Math.max(p0, st.p));
-    var a = apples();
+    var a = apples(), lf = qLeft();
     h += '<div class="cq-btns">';
     if (st.g >= 1) h += '<button type="button" class="cq-go g" data-a="g">✨ 황금 사과 문제</button>';
-    h += '<button type="button" class="cq-go" data-a="n"' + (a < 1 ? " disabled" : "") + ">🍎 한 문제 더 (" + a + ")</button>";
+    if (lf >= 1) h += '<button type="button" class="cq-go" data-a="n">➡️ 다음 문제 (남은 ' + lf + ")</button>";
+    else h += '<button type="button" class="cq-go" data-a="n"' + (a < 1 ? " disabled" : "") + ">🍎 사과 1개로 " + CFG.APPLE_Q + "문제 더 (🍎" + a + ")</button>";
     h += '<button type="button" class="cq-go n" data-a="x">닫기</button></div>';
     msg.innerHTML = h;
     // 진행 막대가 차오르는 움직임(코인을 받았으면 꽉 찼다가 남은 수로)
@@ -561,7 +577,7 @@
   function refuse() {
     var c = frame(false);
     cur = { done: true };
-    c.innerHTML = topHtml() + '<div class="cq-big no" style="margin-top:14px">🪙 코인이 없어요</div><div class="cq-tip">사과로 문제를 ' + CFG.NEED + "개 맞히면 1코인이에요. 지금 " + st.p + "/" + CFG.NEED + '</div><div class="cq-btns"><button type="button" class="cq-go" data-a="n"' + (apples() < 1 ? " disabled" : "") + '>📝 문제 풀기</button><button type="button" class="cq-go n" data-a="x">닫기</button></div>';
+    c.innerHTML = topHtml() + '<div class="cq-big no" style="margin-top:14px">🪙 코인이 없어요</div><div class="cq-tip">사과로 문제를 ' + CFG.NEED + "개 맞히면 1코인이에요. 지금 " + st.p + "/" + CFG.NEED + '</div><div class="cq-btns"><button type="button" class="cq-go" data-a="n"' + (!canQ() ? " disabled" : "") + '>📝 문제 풀기</button><button type="button" class="cq-go n" data-a="x">닫기</button></div>';
     wire();
   }
 
@@ -591,10 +607,10 @@
     if (!t) return;
     var sEl = tPanel.querySelector(".cS"), on = tPanel.querySelector("#csOn");
     if (srv) {
-      sEl.innerHTML = "사과 1개 = 문제 1개 · " + CFG.NEED + "문제 맞히면 🪙1 · 게임 입장 🪙1<br>코인 입장: <b>" + (srvOn ? "켜짐 (코인을 내고 들어가요)" : "꺼짐 (자유 놀이: 코인 없이)") + "</b>";
+      sEl.innerHTML = "사과 1개 = 문제 " + CFG.APPLE_Q + "개 · " + CFG.NEED + "문제 맞히면 🪙1 · 게임 입장 🪙1<br>코인 입장: <b>" + (srvOn ? "켜짐 (코인을 내고 들어가요)" : "꺼짐 (자유 놀이: 코인 없이)") + "</b>";
       on.innerHTML = srvOn ? "🔓 코인 입장 끄기<small>자유 놀이 날</small>" : "🪙 코인 입장 켜기<small>공부하고 들어가기</small>";
     } else {
-      sEl.innerHTML = "사과 1개 = 문제 1개 · " + CFG.NEED + "문제 맞히면 🪙1 · 게임 입장 🪙1<br><span style='color:#c2410c'>지금은 서버가 없는 광장이라 코인은 기기마다 따로 저장돼요. 코인 주기·켜기·끄기는 서버 반에서만 돼요.</span>";
+      sEl.innerHTML = "사과 1개 = 문제 " + CFG.APPLE_Q + "개 · " + CFG.NEED + "문제 맞히면 🪙1 · 게임 입장 🪙1<br><span style='color:#c2410c'>지금은 서버가 없는 광장이라 코인은 기기마다 따로 저장돼요. 코인 주기·켜기·끄기는 서버 반에서만 돼요.</span>";
       on.innerHTML = "🪙 코인 입장 " + (OFF ? "꺼짐" : "켜짐") + "<small>이 기기: 주소 ?coin=0 이면 끔</small>";
     }
   }
@@ -609,8 +625,9 @@
       '<button type="button" class="m" data-a="give">고른 학생에게 주기</button><button type="button" class="a" data-a="all">모두에게</button><button type="button" data-a="none">고르기 지우기</button></div><div class="cgMsg"></div></div>';
     guard(gv);
     gv.addEventListener("keydown", function (e) { e.stopPropagation(); }, true);
+    if (window.PLZ_TAPOUT) PLZ_TAPOUT(gv, function () { giveClose(); }); // 바깥 톡 = 닫기(목록을 끌다 바깥에서 떼면 안 닫힘)
     gv.addEventListener("click", function (e) {
-      if (e.target === gv) return giveClose();
+      if (e.target === gv) return;
       var b = e.target.closest && e.target.closest("button");
       if (!b || b.disabled) return;
       var a = b.getAttribute("data-a"), inp = gv.querySelector("#cgNum"), n = parseInt(inp.value, 10) || 0;
@@ -691,7 +708,8 @@
     open: open,
     close: close,
     // 시험용
-    state: function () { return { c: st.c, p: st.p, g: st.g, apples: apples(), srv: srv, on: entryOn(), pending: box.ops.length, open: !!ov, q: cur && cur.q ? { s: cur.q.s, g: cur.q.g, gold: cur.gold } : null, done: !!(cur && cur.done) }; },
+    isOpen: function () { return !!ov; }, // 문제 카드를 보는 중(net.js가 위치 편지·ping을 아낌)
+    state: function () { return { c: st.c, p: st.p, g: st.g, apples: apples(), left: qLeft(), srv: srv, on: entryOn(), pending: box.ops.length, open: !!ov, q: cur && cur.q ? { s: cur.q.s, g: cur.q.g, gold: cur.gold } : null, done: !!(cur && cur.done) }; },
     answer: answer,
     correctIndex: function () { if (!cur || !cur.q) return -1; for (var i = 0; i < cur.q.ch.length; i++) if (cur.q.ch[i].ok) return i; return -1; },
     setLocal: function (s) { local = clean(s); jput("plaza.coin", local); recompute(); draw(true); }, // 서버 없는 시험판에서만 씀

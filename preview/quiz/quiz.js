@@ -427,6 +427,18 @@
     cur = { g: g, i: pk.i, s: it.s, item: it, order: order, tries: 0, done: false, correct: false, second: false, gift: '', t0: Date.now(), gate: gate };
     ov = el('div'); ov.id = 'pqOv';
     guard(ov);
+    // 카드 바깥(어두운 곳)을 짧게 톡 = 닫기(2026-11-30): 고르는 퀴즈는 '나중에'와 같고(답으로 안 침), 꼭 푸는 문제는 답을 다 본 뒤에만('계속하기'와 같음).
+    // 누름·뗌이 둘 다 바깥 + 14px·0.7초 안일 때만(카드 안을 끌다 바깥에서 손을 떼도 안 닫힘)
+    (function (o) {
+      var d = null;
+      o.addEventListener('pointerdown', function (e) { d = e.target === o ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now() } : null });
+      o.addEventListener('pointerup', function (e) {
+        var a = d; d = null;
+        if (e.target !== o || !a || a.id !== e.pointerId || Math.hypot(e.clientX - a.x, e.clientY - a.y) > 14 || Date.now() - a.t > 700) return;
+        if (ov === o && cur && (cur.done || !cur.gate) && Date.now() - cur.t0 > 350) closeQuiz();
+      });
+      o.addEventListener('pointercancel', function () { d = null });
+    })(ov);
     var card = el('div'); card.id = 'pqCard';
     var top = el('div', 'pq-top');
     top.appendChild(el('span', 'pq-tag', (gate ? (gate.icon || '🔑') + ' 꼭 푸는 문제 · ' : '✨ 반짝이 퀴즈 · ') + g + '학년'));   // 꿈 요정 반짝이(사랑둥이 대모험)가 내는 문제 — 이야기·게임·퀴즈가 한 세계로(2026-11-24)

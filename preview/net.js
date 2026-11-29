@@ -144,11 +144,17 @@
       }, wait * 1000);
     };
     ws.onerror = function () {};
+    // 살아 있음 확인 'ping': 10초마다(예전 5초), 사과 문제 카드를 보는 동안은 25초마다 — 무료 요금제는 받은 편지 20개 = 요청 1개(2026-11-30)
+    // 70초 넘게 아무 소식이 없으면 새로 연결(25초 ping이면 서버 pong이 그 안에 옴)
     if (!this.pingTimer)
       this.pingTimer = setInterval(function () {
         var w = self.ws;
         if (!w) return;
-        if (w.readyState === 1) w.send("ping");
+        var gap = NET.quiet && NET.quiet() ? 25000 : 10000;
+        if (w.readyState === 1 && Date.now() - (self.pingAt || 0) >= gap - 500) {
+          self.pingAt = Date.now();
+          w.send("ping");
+        }
         // 오래 아무 소식이 없으면 연결을 새로 만들어요
         if (Date.now() - (self.lastRecv || Date.now()) > 70000 || (w.readyState === 2 && Date.now() - (self.closingSince || (self.closingSince = Date.now())) > 5000)) {
           self.closingSince = 0;
@@ -703,6 +709,7 @@
     if (Y.lab) Y.lab.textContent = NET.name;
     Y.fur = FUR[NET.look[0]];
     Y.shirt = SHIRT[NET.look[1]];
+    if (NET.role === "teacher") { Y.fur = 16774374; Y.shirt = 3890139; } // 선생님이 '원래 모습'을 고르면 학생 화면의 원래 선생님 자리(Ct)와 같은 색(2026-11-30)
     G.setLook(Y);
     if (NET.role === "teacher") {
       Y.hidden = NET.teacherWatching(G); // 반 활동(모이기·OX 퀴즈·월드)을 진행할 때만 보이지 않는 카메라, 자유 시간에는 내 캐릭터로 포털도 들어가요(2026-11-26)
@@ -806,10 +813,11 @@
   };
   NET.giveSlot = function (P) {
     var e = null;
+    // 둥근 귀 칸 먼저: 원래 모습(구슬)의 '나'는 둥근 귀라서, 친구 화면에서도 같은 귀로 보이게(예전엔 칸마다 귀가 달라 기기마다 토끼·고양이 귀로 보였음)
     for (var i = 0; i < NET.slots.length; i++)
-      if (!NET.slots[i].netId) {
+      if (!NET.slots[i].netId && (!e || (NET.slots[i].ear === "round" && e.ear !== "round"))) {
         e = NET.slots[i];
-        break;
+        if (e.ear === "round") break;
       }
     if (!e) return; // 칸이 모자라요(32명 넘음)
     e.netId = P.id;
@@ -853,14 +861,58 @@
     var S = G && G.S;
     return !!S && (S.mode !== "free" || S.loc === "arena");
   };
+  // ---------------------------------------------------------------- OX 퀴즈: 틀리면 원 밖에서 구경(2026-11-30 선생님)
+  // "틀린 학생은 자동으로 원 밖으로 나가고, 그 퀴즈가 끝날 때까지 원 안에 다시 못 들어오게"
+  // 판정은 원래대로 선생님 기기(O·X 판 위에 서 있는지)가 하고 모두에게 'nf'로 알림 → 내 기기에서 Y.out = true(원래 코드가 관중석으로 걸어가게 함).
+  // 여기서는 매 장면: 원(광장 둥근 바닥, 가운데 (0, 2) 반지름 9) 밖으로 나간 뒤에는 다시 들어오지 못하게 밀어내고,
+  // 5초가 지나도 원 안에 있으면(조이스틱으로 버팀 등) 관중석으로 바로 옮김. 서버가 없는 시험판(가짜 친구)에서도 같은 규칙
+  var OXR = { x: 0, z: 2, r: 9.3 };
+  NET.oxGuard = function (dt) {
+    var G = NET.G;
+    if (!G || !G.Y || !G.Ye) return;
+    var Y = G.Y, S = G.S, Q = G.Ye;
+    if (!Q.on || S.loc !== "village" || !Y.out || Y.hidden || (NET.online && NET.role === "teacher")) { Y.oxT = 0; Y.oxLeft = false; return; }
+    var tn = now(); // 실제 시계(낡은 패드는 장면 시계가 느려서 '5초'가 한참 걸릴 수 있음)
+    var dx = Y.x - OXR.x, dz = Y.z - OXR.z, d = Math.hypot(dx, dz);
+    if (d >= OXR.r) { Y.oxLeft = true; return; }
+    if (!Y.oxLeft) {
+      if (!Y.oxT) Y.oxT = tn;
+      if (tn - Y.oxT < 5) return; // 원래 코드가 관중석으로 걸어가는 중
+      var sx = (Math.random() - 0.5) * 9, sz = 13.4 + Math.random() * 1.4; // 관중석(원 밖 앞쪽 벤치 줄)
+      if (G.tp) G.tp(sx, sz, Math.PI); else { Y.x = sx; Y.z = sz; }
+      Y.oxLeft = true;
+      NET.lastSent = null;
+      return;
+    }
+    if (d < 0.01) { dx = 0; dz = 1; d = 1; }
+    Y.x = OXR.x + (dx / d) * OXR.r;
+    Y.z = OXR.z + (dz / d) * OXR.r;
+    if (!NET.oxSaidT || tn - NET.oxSaidT > 4) {
+      NET.oxSaidT = tn;
+      try { G.fns.Kt(Y, "📣 퀴즈가 끝날 때까지 응원해요", 2); } catch (e) {}
+    }
+  };
   // ---------------------------------------------------------------- 친구 화면에 보일 내 모습(2026-11-29)
   // 학생: {c: 고른 동물 id | "orig", w: [입은 아이템 id…]} — 친구 화면(plaza_friends.js)이 그 동물·옷으로 그려요
   // 선생님: {c: "teacher", v: 1|0} — 1이면 학생 화면에 하트 선생님이 보여요(자유 시간에만, 반 활동 중에는 0)
   NET.tvisible = function () {
     return store("plaza.tvis") !== "0"; // 기본은 보이기. 선생님 패널 「👩‍🏫 내 캐릭터 숨기기」 = 몰래 보기
   };
+  NET.tcrown = function () {
+    return store("plaza.tcrown") !== "0"; // 하트 선생님 👑 왕관(기본 씀). 선생님 패널 「👑 왕관」
+  };
   NET.myLook = function () {
-    if (NET.role === "teacher") return { c: "teacher", v: NET.tvisible() && !(NET.G && NET.teacherWatching(NET.G)) ? 1 : 0 };
+    var L = window.CHAR_LIST || [], known = function (id) { return L.some(function (x) { return x.id === id; }); };
+    if (NET.role === "teacher") {
+      // 2026-11-30: 선생님도 고른 모습 그대로(하트 선생님 = "teacher" · 동물 · 원래 모습). 동물·원래 모습이면 입은 옷도
+      var tc = null, tw = [];
+      try {
+        tc = window.CHARS && NET.G ? CHARS.cur : store("plaza.tchar");
+        if (tc && tc !== "teacher" && window.CHARS && NET.G) { var tm = CHARS.wearMap(); for (var ts in tm) tw.push(tm[ts]); }
+      } catch (e) {}
+      if (!(tc === "orig" || known(tc))) { tc = "teacher"; tw = []; }
+      return { c: tc, w: tw.slice(0, 10), v: NET.tvisible() && !(NET.G && NET.teacherWatching(NET.G)) ? 1 : 0, cr: NET.tcrown() ? 1 : 0 };
+    }
     var C = window.CHARS, c = null, w = [];
     try {
       if (C && NET.G) {
@@ -873,8 +925,7 @@
         for (var s2 in m2) if (own.indexOf(m2[s2]) >= 0) w.push(m2[s2]);
       }
     } catch (e) {}
-    var L = window.CHAR_LIST || [];
-    if (!L.some(function (x) { return x.id === c; })) c = "orig";
+    if (!known(c)) c = "orig";
     return { c: c, w: w.slice(0, 10) };
   };
   // 바뀌었으면 서버에(1초에 한 번 살펴봄). 다시 연결할 때도 새 모습으로 들어가게 들어가기 편지도 고쳐 둬요
@@ -936,10 +987,14 @@
     // 내 위치 보내기
     NET.sendT -= dt;
     var l = NET.myLoc();
-    NET.lookTick(dt);
+    // 사과 문제 카드를 보는 동안은 위치·모습 편지를 쉼(2026-11-30 선생님: 무료 사용량 아끼기 — 서버는 받은 편지 20개를 요청 1개로 셈). 카드를 닫으면 바로 지금 자리를 보냄
+    var quiet = NET.quiet();
+    if (quiet) NET.wasQuiet = true;
+    else if (NET.wasQuiet) { NET.wasQuiet = false; NET.lastSent = null; NET.sendT = 0; }
+    if (!quiet) NET.lookTick(dt);
     // 선생님도 '보이기'이고 자유 시간이면 위치를 보내요(학생 화면의 하트 선생님). 숨기기면 안 보냄
     var sendMe = NET.role === "student" || (NET.role === "teacher" && !Y.hidden && NET.tvisible());
-    if (sendMe && l && (NET.sendT <= 0 || l !== NET.lastL)) {
+    if (sendMe && !quiet && l && (NET.sendT <= 0 || l !== NET.lastL)) {
       NET.sendT = CONFIG.sendEvery;
       var fl = (Y.moving ? 1 : 0) | (Y.run ? 2 : 0);
       var p = [Y.x, Y.z, Y.ang, fl];
@@ -1037,6 +1092,10 @@
     }
   };
 
+  // 조용히(편지를 아낌): 사과 문제 카드(coin.js)를 보고 있을 때
+  NET.quiet = function () {
+    try { return !!(window.PLAZA_COIN && PLAZA_COIN.isOpen && PLAZA_COIN.isOpen()); } catch (e) { return false; }
+  };
   // 내가 지금 어디에 있는지(다른 친구 화면에서 보일지 정해요)
   NET.myLoc = function () {
     var S = NET.G.S;
@@ -1803,7 +1862,9 @@
       '<h3>🚪 수업 문</h3><div id="npGateTxt" style="font-size:14px;font-weight:800;margin:2px 2px 8px"></div>' +
       '<div class="pg"><button class="pb" data-h="1">1시간 열기</button><button class="pb" data-h="2">2시간 열기</button><button class="pb" data-h="3">3시간 열기</button><button class="pb" data-h="0">지금 닫기</button></div>' +
       // 선생님 캐릭터(2026-11-29 선생님: "집중할 때는 선생님 캐릭터를 보고, 숨기면 몰래 관리 감독") — 반 활동(모이기·OX·월드) 중에는 언제나 숨김
-      '<h3 style="margin-top:12px">👩‍🏫 내 캐릭터(하트 선생님)</h3><div class="pg"><button class="pb" id="npTvOn">👀 학생들에게 보이기</button><button class="pb" id="npTvOff">🙈 숨기기<small>몰래 보기</small></button></div>' +
+      // 2026-11-30: 선생님도 캐릭터를 고름(하트 선생님은 선생님만) · 무엇이든 머리 위 ❤ + 「선생님」 이름표 · 하트 선생님 👑 왕관
+      '<h3 style="margin-top:12px">👩‍🏫 내 캐릭터</h3><div class="pg"><button class="pb" id="npTvOn">👀 학생들에게 보이기</button><button class="pb" id="npTvOff">🙈 숨기기<small>몰래 보기</small></button>' +
+      '<button class="pb" id="npChar">🐾 캐릭터 고르기<small id="npCharV">하트 선생님</small></button><button class="pb" id="npCrown">👑 왕관<small id="npCrownV">쓰기</small></button></div>' +
       // 친구 모습: 낡은 패드가 느리면 선생님이 끌 수 있게(2026-11-29 선생님: "화질이 너무 떨어지면 모두 기본 캐릭터로 보여도 괜찮아")
       '<h3 style="margin-top:12px">🐾 친구 모습</h3><div class="pg"><button class="pb" id="npFrOn">3D 동물·옷<small>고른 그대로</small></button><button class="pb" id="npFrOff">기본 캐릭터<small>패드가 느릴 때</small></button></div>';
     var gateTop = function () { if (panel.firstChild !== gbox) panel.insertBefore(gbox, panel.firstChild); };
@@ -1816,6 +1877,10 @@
     panel.appendChild(box);
     NET.updateFr3dBtn = function () {
       var on = NET.tvisible();
+      var cur = window.CHARS && CHARS.cur, ci = (window.CHAR_LIST || []).find(function (x) { return x.id === cur; });
+      $("npCharV") && ($("npCharV").textContent = ci ? ci.name : cur === "orig" ? "원래 모습" : "하트 선생님");
+      $("npCrownV") && ($("npCrownV").textContent = NET.tcrown() ? "쓰는 중" : "벗음");
+      $("npCrown") && $("npCrown").classList.toggle("sel", NET.tcrown());
       $("npTvOn") && $("npTvOn").classList.toggle("sel", on);
       $("npTvOff") && $("npTvOff").classList.toggle("sel", !on);
       $("npFrOn") && $("npFrOn").classList.toggle("sel", NET.fr3d !== false);
@@ -1833,6 +1898,15 @@
       NET.updateFr3dBtn();
       NET.G && NET.G.fns.Ln("🙈 몰래 보는 중", "학생 화면에서 안 보여요 · 내 화면에는 흐리게", null, 4);
     };
+    $("npChar").onclick = function () {
+      if (window.CHARS) CHARS.open();
+    };
+    $("npCrown").onclick = function () {
+      store("plaza.tcrown", NET.tcrown() ? "0" : "1");
+      NET.lkT = 0;
+      NET.updateFr3dBtn();
+    };
+    setInterval(function () { NET.updateFr3dBtn && NET.updateFr3dBtn(); }, 2000);   // 고르기 창에서 바꾼 캐릭터 이름
     $("npFrOn").onclick = function () {
       NET.cloud.send({ t: "fr3d", on: true });
     };
