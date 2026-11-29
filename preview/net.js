@@ -511,7 +511,9 @@
     var h = hash(NET.name);
     NET.look = [h % FUR.length, (h >>> 5) % SHIRT.length, 0];
     NET.cloud = new CloudLink(NET);
-    NET.cloud.open(room, { t: "join", cid: cid, role: role, name: name, pw: pw, look: NET.look });
+    var lk = NET.myLook();
+    NET.lkSent = JSON.stringify(lk);
+    NET.cloud.open(room, { t: "join", cid: cid, role: role, name: name, pw: pw, look: NET.look, lk: lk });
   };
 
   // ---------------------------------------------------------------- 서버에서 온 편지
@@ -542,6 +544,7 @@
         NET.prog = m.prog || { stars: 0, mood: "auto" };
         if (typeof m.board === "string") NET.boardText = m.board;
         NET.recallLeft = m.recall || 0;
+        NET.fr3d = m.fr3d !== false; // 옛 서버(칸 없음)는 켬 — 그래도 친구 모습(lk)이 안 오니 모두 구슬 캐릭터
         if (m.grade >= 1 && m.grade <= 6 && window.PLAZA_SET_GRADE) PLAZA_SET_GRADE(m.grade, "server"); // 선생님이 정한 우리 반 학년(grade.js)
         else if (m.role === "teacher" && window.PLAZA_GRADE && NET.cloud) { try { NET.cloud.send({ t: "grade", g: PLAZA_GRADE() }); } catch (e) {} } // 반 학년을 아직 안 정했으면 선생님 기기의 학년(🎓 표시)을 반 학년으로(검토)
         if (window.PLAZA_WORLDS) { if (m.worlds) PLAZA_WORLDS.onServer(m.worlds, true); else if (PLAZA_WORLDS.noServer) PLAZA_WORLDS.noServer(); } // 월드 잠금(worlds.js)
@@ -563,8 +566,16 @@
         }
         return;
       case "join":
-        NET.addPeer({ id: m.id, name: m.name, role: m.role, look: m.look });
+        NET.addPeer({ id: m.id, name: m.name, role: m.role, look: m.look, lk: m.lk });
         NET.status();
+        return;
+      case "look": // 친구가 동물·옷을 바꿨거나 선생님이 보이기/숨기기
+        var PL = NET.peers[m.id];
+        if (PL) NET.setLook(PL, m.lk || null);
+        return;
+      case "fr3d":
+        NET.fr3d = m.on !== false;
+        NET.updateFr3dBtn && NET.updateFr3dBtn();
         return;
       case "leave":
         NET.removePeer(m.id);
@@ -581,6 +592,7 @@
           P.fl = a[3] | 0;
           P.l = a[a.length - 1];
           P.seen = now();
+          P.hasPos = true;
         }
         return;
       case "emo":
@@ -768,6 +780,7 @@
         P.fl = p.p[3] | 0;
         P.l = p.l;
         P.snap = true;
+        P.hasPos = true;
       }
     }
     if (full)
@@ -777,15 +790,20 @@
   NET.addPeer = function (p) {
     var P = NET.peers[p.id];
     if (!P) {
-      P = NET.peers[p.id] = { id: p.id, name: p.name, role: p.role, look: p.look || [0, 0, 0], e: null, tx: 0, tz: 0, ta: 0, fl: 0, l: null, seen: 0, snap: true };
+      P = NET.peers[p.id] = { id: p.id, name: p.name, role: p.role, look: p.look || [0, 0, 0], lk: null, e: null, tx: 0, tz: 0, ta: 0, fl: 0, l: null, seen: 0, snap: true };
     } else {
       P.name = p.name;
       P.role = p.role;
     }
+    if (p.lk !== undefined) NET.setLook(P, p.lk);
     if (NET.G && !P.e && P.role === "student") NET.giveSlot(P);
     return P;
   };
 
+  NET.setLook = function (P, lk) {
+    P.lk = lk && typeof lk === "object" ? lk : null;
+    if (P.e && P.role === "student") P.e.look3 = P.lk;
+  };
   NET.giveSlot = function (P) {
     var e = null;
     for (var i = 0; i < NET.slots.length; i++)
@@ -808,6 +826,7 @@
     e.act = "remote";
     e.cheer = 0;
     e.sad = 0;
+    e.look3 = P.lk;
     P.e = e;
     P.snap = true;
   };
@@ -818,7 +837,9 @@
     if (P.e) {
       P.e.netId = null;
       P.e.hidden = true;
+      P.e.look3 = null;
     }
+    if (P === NET.tchP) NET.tchP = null;
     delete NET.peers[id];
   };
 
@@ -831,6 +852,63 @@
   NET.teacherWatching = function (G) {
     var S = G && G.S;
     return !!S && (S.mode !== "free" || S.loc === "arena");
+  };
+  // ---------------------------------------------------------------- 친구 화면에 보일 내 모습(2026-11-29)
+  // 학생: {c: 고른 동물 id | "orig", w: [입은 아이템 id…]} — 친구 화면(plaza_friends.js)이 그 동물·옷으로 그려요
+  // 선생님: {c: "teacher", v: 1|0} — 1이면 학생 화면에 하트 선생님이 보여요(자유 시간에만, 반 활동 중에는 0)
+  NET.tvisible = function () {
+    return store("plaza.tvis") !== "0"; // 기본은 보이기. 선생님 패널 「👩‍🏫 내 캐릭터 숨기기」 = 몰래 보기
+  };
+  NET.myLook = function () {
+    if (NET.role === "teacher") return { c: "teacher", v: NET.tvisible() && !(NET.G && NET.teacherWatching(NET.G)) ? 1 : 0 };
+    var C = window.CHARS, c = null, w = [];
+    try {
+      if (C && NET.G) {
+        c = C.cur;
+        var m = C.wearMap();
+        for (var s in m) w.push(m[s]);
+      } else {
+        c = store("plaza.char");
+        var m2 = JSON.parse(store("plaza.wear") || "{}"), own = JSON.parse(store("plaza.items") || "[]");
+        for (var s2 in m2) if (own.indexOf(m2[s2]) >= 0) w.push(m2[s2]);
+      }
+    } catch (e) {}
+    var L = window.CHAR_LIST || [];
+    if (!L.some(function (x) { return x.id === c; })) c = "orig";
+    return { c: c, w: w.slice(0, 10) };
+  };
+  // 바뀌었으면 서버에(1초에 한 번 살펴봄). 다시 연결할 때도 새 모습으로 들어가게 들어가기 편지도 고쳐 둬요
+  NET.lookTick = function (dt) {
+    NET.lkT = (NET.lkT || 0) - dt;
+    if (NET.lkT > 0 || !NET.cloud) return;
+    NET.lkT = 1;
+    var lk = NET.myLook(), s = JSON.stringify(lk);
+    if (NET.cloud.joinMsg) NET.cloud.joinMsg.lk = lk;
+    if (lk.v && s !== NET.lkSent) NET.lastSent = null; // 선생님이 다시 보이면 지금 자리를 바로 보냄(숨어 있는 동안 움직였을 수 있어서)
+    if (s !== NET.lkSent && NET.cloud.send({ t: "look", lk: lk })) NET.lkSent = s;
+  };
+  // 학생 화면: 보이기로 한 선생님 기기 하나에 원래 '선생님' 자리(Ct, 파란 이름표)를 줘요. 아무도 없으면 숨김(가짜 선생님이 무대에 서 있지 않게)
+  NET.pickTeacher = function () {
+    var G = NET.G, Ct = G.Ct, best = null;
+    for (var id in NET.peers) {
+      var P = NET.peers[id];
+      if (P.role === "teacher" && P.lk && P.lk.v && P.hasPos && (!best || P === NET.tchP)) best = P;
+    }
+    if (best !== NET.tchP) {
+      if (NET.tchP) NET.tchP.e = null;
+      NET.tchP = best;
+      if (best) {
+        best.e = Ct;
+        best.snap = true;
+        Ct.netId = best.id;
+        Ct.baseY = 0;
+        Ct.sc = 1.18;
+        Ct.out = true;
+        Ct.act = "remote";
+        Ct.hidden = true;
+      } else Ct.netId = null;
+    }
+    if (!best) Ct.hidden = true;
   };
   NET.peerOf = function (E) {
     var id = NET.idOf(E);
@@ -858,7 +936,10 @@
     // 내 위치 보내기
     NET.sendT -= dt;
     var l = NET.myLoc();
-    if (NET.role === "student" && l && (NET.sendT <= 0 || l !== NET.lastL)) {
+    NET.lookTick(dt);
+    // 선생님도 '보이기'이고 자유 시간이면 위치를 보내요(학생 화면의 하트 선생님). 숨기기면 안 보냄
+    var sendMe = NET.role === "student" || (NET.role === "teacher" && !Y.hidden && NET.tvisible());
+    if (sendMe && l && (NET.sendT <= 0 || l !== NET.lastL)) {
       NET.sendT = CONFIG.sendEvery;
       var fl = (Y.moving ? 1 : 0) | (Y.run ? 2 : 0);
       var p = [Y.x, Y.z, Y.ang, fl];
@@ -873,6 +954,7 @@
     }
 
     // 친구 모습 움직이기
+    NET.pickTeacher();
     var on = G.on;
     on.length = 0;
     if (NET.role === "student") on.push(Y);
@@ -922,7 +1004,7 @@
       e.breath += dt * 2.2;
       G.fns.$l(e, dt);
       if (e.cheer > 0 && e.hopY === 0 && !e.moving) e.hopV = 3.4;
-      on.push(e);
+      if (P.role !== "teacher") on.push(e); // 선생님은 활동 인원에 안 셈
     }
 
     NET.tickWorld(dt);
@@ -976,6 +1058,7 @@
   };
   NET.visible = function (P) {
     var S = NET.G.S;
+    if (P.role === "teacher" && (P !== NET.tchP || !P.lk || !P.lk.v || S.loc === "arena")) return false;
     if (S.loc === "village") return P.l === "v";
     if (S.loc === "room") return P.l === NET.myLoc(); // 같은 집 안에 있는 친구만 보여요
     if (S.loc === "arena") {
@@ -1718,7 +1801,11 @@
     gbox.id = "netGate";
     gbox.innerHTML =
       '<h3>🚪 수업 문</h3><div id="npGateTxt" style="font-size:14px;font-weight:800;margin:2px 2px 8px"></div>' +
-      '<div class="pg"><button class="pb" data-h="1">1시간 열기</button><button class="pb" data-h="2">2시간 열기</button><button class="pb" data-h="3">3시간 열기</button><button class="pb" data-h="0">지금 닫기</button></div>';
+      '<div class="pg"><button class="pb" data-h="1">1시간 열기</button><button class="pb" data-h="2">2시간 열기</button><button class="pb" data-h="3">3시간 열기</button><button class="pb" data-h="0">지금 닫기</button></div>' +
+      // 선생님 캐릭터(2026-11-29 선생님: "집중할 때는 선생님 캐릭터를 보고, 숨기면 몰래 관리 감독") — 반 활동(모이기·OX·월드) 중에는 언제나 숨김
+      '<h3 style="margin-top:12px">👩‍🏫 내 캐릭터(하트 선생님)</h3><div class="pg"><button class="pb" id="npTvOn">👀 학생들에게 보이기</button><button class="pb" id="npTvOff">🙈 숨기기<small>몰래 보기</small></button></div>' +
+      // 친구 모습: 낡은 패드가 느리면 선생님이 끌 수 있게(2026-11-29 선생님: "화질이 너무 떨어지면 모두 기본 캐릭터로 보여도 괜찮아")
+      '<h3 style="margin-top:12px">🐾 친구 모습</h3><div class="pg"><button class="pb" id="npFrOn">3D 동물·옷<small>고른 그대로</small></button><button class="pb" id="npFrOff">기본 캐릭터<small>패드가 느릴 때</small></button></div>';
     var gateTop = function () { if (panel.firstChild !== gbox) panel.insertBefore(gbox, panel.firstChild); };
     gateTop(); setTimeout(gateTop, 1500); setTimeout(gateTop, 5000);   // 학년·월드·코인 칸이 뒤에 맨 위로 붙어도 수업 문이 맨 위
     box.innerHTML =
@@ -1727,6 +1814,32 @@
       '<button class="pb" id="npBackup">💾 기록 백업<small>파일로 내려받기</small></button><button class="pb" id="npRestore">📂 백업 불러오기<small>파일 고르기</small></button></div>' +
       '<input type="file" id="npFile" accept=".json,application/json" hidden><div id="pNote2" style="font-size:12px;color:#7a8a9c;line-height:1.5;margin-top:8px"></div>';
     panel.appendChild(box);
+    NET.updateFr3dBtn = function () {
+      var on = NET.tvisible();
+      $("npTvOn") && $("npTvOn").classList.toggle("sel", on);
+      $("npTvOff") && $("npTvOff").classList.toggle("sel", !on);
+      $("npFrOn") && $("npFrOn").classList.toggle("sel", NET.fr3d !== false);
+      $("npFrOff") && $("npFrOff").classList.toggle("sel", NET.fr3d === false);
+    };
+    $("npTvOn").onclick = function () {
+      store("plaza.tvis", "1");
+      NET.lkT = 0;
+      NET.updateFr3dBtn();
+      NET.G && NET.G.fns.Ln("👩‍🏫 하트 선생님이 보여요", "자유 시간에 학생들 화면에 선생님 캐릭터가 나와요", null, 4);
+    };
+    $("npTvOff").onclick = function () {
+      store("plaza.tvis", "0");
+      NET.lkT = 0;
+      NET.updateFr3dBtn();
+      NET.G && NET.G.fns.Ln("🙈 몰래 보는 중", "학생 화면에서 안 보여요 · 내 화면에는 흐리게", null, 4);
+    };
+    $("npFrOn").onclick = function () {
+      NET.cloud.send({ t: "fr3d", on: true });
+    };
+    $("npFrOff").onclick = function () {
+      NET.cloud.send({ t: "fr3d", on: false });
+    };
+    NET.updateFr3dBtn();
     gbox.querySelectorAll("[data-h]").forEach(function (b) {
       b.onclick = function () {
         NET.cloud.send({ t: "gate", hours: +b.getAttribute("data-h") });
