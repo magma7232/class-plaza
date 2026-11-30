@@ -119,7 +119,7 @@
     var opened = false;
     ws.onopen = function () {
       opened = true;
-      ws.send(JSON.stringify({ t: "watch", name: q.get("name") || "친구", ticket: q.get("ticket"), teacher: q.get("teacher") === "1" })); // teacher: 선생님이 해 본 게임은 월드 깬 수에 안 셈
+      ws.send(JSON.stringify({ t: "watch", name: q.get("name") || (function () { try { return localStorage.getItem("uriban-name") || ""; } catch (e) { return ""; } })() || "친구", ticket: q.get("ticket"), teacher: q.get("teacher") === "1" })); // teacher: 선생님이 해 본 게임은 월드 깬 수에 안 셈
       clearInterval(pingT);
       pingT = setInterval(function () {
         try {

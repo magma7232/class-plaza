@@ -2361,7 +2361,7 @@ var qrcode = function() {
     } catch (e) { return ""; }
   }
   function link(code) {
-    var u = new URL(location.href), keep = ["room", "classroom", "grade", "from", "back", "mute"];   // name·char·wear는 빼기: QR을 찍은 친구가 QR 주인 이름으로 들어가지 않게
+    var u = new URL(location.href), keep = ["room", "classroom", "grade", "from", "back", "mute", "ticket"];   // name·char·wear는 빼기: QR을 찍은 친구가 QR 주인 이름으로 들어가지 않게
     var nu = new URL(u.origin + u.pathname);
     keep.forEach(function (k) { var v = u.searchParams.get(k); if (v) nu.searchParams.set(k, v); });
     nu.searchParams.set("join", String(code || "").toUpperCase());
