@@ -13,7 +13,7 @@
  * - 저장: 서버 반(광장 서버가 사과 코인을 알면 hi.coin)은 **서버가 기준**. 광장은 '맞힘·황금 주움·입장'을 편지(cop)로 보내고 서버가 셈해서 답함.
  *   편지는 답을 받을 때까지 이 기기에 적어 두었다가 다시 연결되면 다시 보냄(번호가 같으면 서버가 두 번 세지 않음).
  *   서버가 없는 공개 주소·파일, 사과 코인을 모르는 옛 서버: 이 기기에 저장(plaza.coin)하고 같은 규칙. 사과 수도 이 기기에(plaza.apples).
- * - 선생님 판 「🪙 사과 코인」: 코인 입장 켜기·끄기, 🪙 코인 주기(학생 고르기 + 숫자, 빼기도, 모두에게). 서버 반에서만 학생 기기로 감.
+ * - 선생님 판 「사과 코인」: 「자유 입장」/「코인 입장」 고르기(2026-11-30, 예전 켜기·끄기 단추), 코인 주기(학생 고르기 + 숫자, 빼기도, 모두에게). 서버 반에서만 학생 기기로 감.
  * - 사과나무(둥근 나무 모두)·뭉텅이·쉬는 시간·다시 열리기는 plaza_home.js가 아래 숫자(BUNCHES…)로 정함: 한 학생이 10분쯤 열심히 하면 20문제가 되게(재 본 것은 README).
  * 시험 손잡이: window.PLAZA_COIN (state·open·answer(i)·correctIndex()·close·give·…), 주소 ?coin=0 끔
  */
@@ -52,6 +52,13 @@
   }
   function grade() { var g = window.PLAZA_GRADE ? parseInt(PLAZA_GRADE(), 10) : 4; return g >= 1 && g <= 6 ? g : 4; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  // 코인 그림(2026-11-30 선생님: 🪙 이모지가 선생님 패드에서 빈 네모 □로 보임 — 🪙는 2020년에 생긴 이모지라 낡은 안드로이드 글꼴에 없음)
+  // → 어디서나 똑같이 보이는 작은 금화 그림(SVG를 CSS 배경으로, .pcoin). 글자만 들어가는 곳(단추 글자·3D 말풍선·알림 띠·확인 창)은 '코인' 글자로 써요
+  var CI = '<i class="pcoin" aria-label="코인"></i>';
+  var COIN_SVG = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='17.2' r='14' fill='#c47f00'/><circle cx='16' cy='15.6' r='14' fill='#ffc93a'/>" +
+    "<circle cx='16' cy='15.6' r='10.6' fill='#ffb703' stroke='#e08e00' stroke-width='1.6'/>" +
+    "<path d='M16 8.4l2.2 4.4 4.8.7-3.5 3.4.8 4.8-4.3-2.3-4.3 2.3.8-4.8-3.5-3.4 4.8-.7z' fill='#ffe27a' stroke='#d08300' stroke-width='1.1' stroke-linejoin='round'/>" +
+    "<ellipse cx='10.6' cy='8.6' rx='4.2' ry='2' fill='#fff' opacity='.6' transform='rotate(-35 10.6 8.6)'/></svg>";
 
   // ---------- 상태 ----------
   // srv: 지금 사과 코인을 아는 서버에 들어와 있음 → st는 서버 숫자(+ 아직 답을 못 받은 편지 효과)
@@ -238,7 +245,13 @@
     "@keyframes cqShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}" +
     "@media (max-height:460px){#cqCard{padding:8px 12px 10px;border-radius:18px}.cq-q{font-size:19px;margin:6px 2px 8px}.cq-c{min-height:44px;font-size:17px}.cq-msg{font-size:15px;margin-top:6px}.cq-big{font-size:24px}.cq-go{padding:9px 18px;font-size:16px}.cq-btns{margin-top:8px}.cq-top{font-size:13px}}" +
     // 선생님 판 · 코인 주기 창
-    "#coinSec .cS{font-size:13px;font-weight:800;color:#4b5d75;margin:2px 2px 6px;line-height:1.5}" +
+    ".pcoin{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.22em;margin:0 .06em;font-style:normal;background:url(\"data:image/svg+xml," + encodeURIComponent(COIN_SVG) + "\") center/contain no-repeat}" +
+    "#coinSec .cS{font-size:13px;font-weight:800;color:#4b5d75;margin:2px 2px 6px;line-height:1.5}#coinSec .cS:empty{display:none}" +
+    // 자유 입장 / 코인 입장 고르기(고른 쪽이 파랗게 + ✔)
+    "#coinSec .cEnt .pb{position:relative;border:3px solid transparent;color:#4b5d75;background:#eef3f8}" +
+    "#coinSec .cEnt .pb.on{background:#2f8cff;color:#fff;border-color:#1c6fd6;box-shadow:0 3px 0 #1c6fd6}#coinSec .cEnt .pb.on small{opacity:.95}" +
+    "#coinSec .cEnt .pb.on::after{content:'\\2714';position:absolute;right:7px;top:5px;font-size:13px;line-height:1}" +
+    "#coinSec .cEnt .pb:not(.on){opacity:.82}" +
     "#cgOv{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;background:rgba(24,30,58,.45);padding:8px;box-sizing:border-box}" +
     "#cgOv *{box-sizing:border-box}" +
     "#cgCard{width:560px;max-width:100%;max-height:100%;display:flex;flex-direction:column;background:#fff;border-radius:20px;padding:12px;box-shadow:0 14px 40px rgba(0,0,0,.3);font-family:inherit}" +
@@ -262,7 +275,7 @@
     bar.id = "coinBar";
     bar.className = "card ui";
     bar.hidden = true;
-    bar.innerHTML = '<button type="button" id="cbQuiz">📝 문제 풀기</button><span class="cbC" title="내 코인: 게임에 들어갈 때 1개씩 써요">🪙<b>0</b></span>' +
+    bar.innerHTML = '<button type="button" id="cbQuiz">📝 문제 풀기</button><span class="cbC" title="내 코인: 게임에 들어갈 때 1개씩 써요">' + CI + '<b>0</b></span>' +
       '<span class="cbP" title="사과로 문제를 맞히면 채워져요"><i></i><em></em></span><span class="cbG" hidden title="황금 사과: 맞히면 5문제로 쳐 줘요">✨🍎<b>0</b></span><span class="cbOff" hidden>코인 없이 입장</span>';
     ["pointerdown", "pointerup", "touchstart", "touchend", "mousedown", "mouseup", "click"].forEach(function (t) { bar.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
     bar.querySelector("#cbQuiz").addEventListener("click", function (e) { e.preventDefault(); open(); });
@@ -389,10 +402,10 @@
     draw(true);
   }
   function barHtml(p) {
-    return '<div class="cq-bar"><i style="width:' + Math.round(100 * Math.min(1, p / CFG.NEED)) + '%"></i><em>🪙 코인까지 ' + p + " / " + CFG.NEED + "</em></div>";
+    return '<div class="cq-bar"><i style="width:' + Math.round(100 * Math.min(1, p / CFG.NEED)) + '%"></i><em>' + CI + ' 코인까지 ' + p + " / " + CFG.NEED + "</em></div>";
   }
   function topHtml(extra, noX) {
-    return '<div class="cq-top"><span class="cq-tag">🍎 ' + apples() + '</span><span class="cq-tag g">🪙 ' + st.c + "</span>" + (st.g ? '<span class="cq-tag g">✨🍎 ' + st.g + "</span>" : "") + (extra || "") + (noX ? '<span class="cq-tag" style="margin-left:auto;background:#fff;color:#8a96a8">' + noX + "</span>" : '<button type="button" class="cq-x" data-a="x">✕ 닫기</button>') + "</div>";
+    return '<div class="cq-top"><span class="cq-tag">🍎 ' + apples() + '</span><span class="cq-tag g">' + CI + ' ' + st.c + "</span>" + (st.g ? '<span class="cq-tag g">✨🍎 ' + st.g + "</span>" : "") + (extra || "") + (noX ? '<span class="cq-tag" style="margin-left:auto;background:#fff;color:#8a96a8">' + noX + "</span>" : '<button type="button" class="cq-x" data-a="x">✕ 닫기</button>') + "</div>";
   }
   // 사과가 없을 때 · 고르기 · 문제
   function open(want) {
@@ -409,7 +422,7 @@
     cur = { done: true };
     c.innerHTML = topHtml() +
       '<div class="cq-big no" style="margin-top:14px">🍎 사과가 없어요</div>' +
-      '<div class="cq-tip">사과나무 앞에서 <b>「🌳 흔들기」</b>를 눌러 사과를 모아요.<br>빨간 사과가 열린 나무를 찾아봐요. 사과는 조금씩 다시 열려요.<br>사과 1개로 문제 ' + CFG.APPLE_Q + '개 · <b>' + CFG.NEED + '문제를 맞히면 🪙 1코인</b> · 코인으로 게임에 들어가요!</div>' +
+      '<div class="cq-tip">사과나무 앞에서 <b>「🌳 흔들기」</b>를 눌러 사과를 모아요.<br>빨간 사과가 열린 나무를 찾아봐요. 사과는 조금씩 다시 열려요.<br>사과 1개로 문제 ' + CFG.APPLE_Q + '개 · <b>' + CFG.NEED + '문제를 맞히면 ' + CI + ' 1코인</b> · 코인으로 게임에 들어가요!</div>' +
       '<div class="cq-btns"><button type="button" class="cq-go" data-a="x">알겠어요</button></div>';
     wire();
   }
@@ -482,8 +495,8 @@
       sound("beep");
     }
     if (got) {
-      h += '<div class="cq-coin">🎉 🪙 코인 ' + got + "개를 받았어요! 이제 게임에 들어갈 수 있어요</div>";
-      try { var GG = G(); if (GG && GG.fns) { GG.fns.Kt(GG.Y, "🪙 +" + got, 2.2); if (GG.fns.fs) GG.fns.fs(GG.Y.x, 1.6, GG.Y.z, 26, 16766011, 2.6); } if (NET.emo) NET.emo("🪙"); } catch (e) {}
+      h += '<div class="cq-coin">🎉 ' + CI + ' 코인 ' + got + "개를 받았어요! 이제 게임에 들어갈 수 있어요</div>";
+      try { var GG = G(); if (GG && GG.fns) { GG.fns.Kt(GG.Y, "코인 +" + got, 2.2); if (GG.fns.fs) GG.fns.fs(GG.Y.x, 1.6, GG.Y.z, 26, 16766011, 2.6); } if (NET.emo) NET.emo("🎉"); } catch (e) {}
     }
     h += barHtml(got ? st.p : Math.max(p0, st.p));
     var a = apples(), lf = qLeft();
@@ -549,13 +562,13 @@
     var e = entry(T);
     if (e.why === "teacher") return "<div style='margin-top:6px;font-size:13px;color:#7048e8;font-weight:800'>🧑‍🏫 선생님은 코인 없이 들어가요</div>";
     if (e.why === "off") return "<div style='margin-top:6px;font-size:13px;color:#2f9e44;font-weight:800'>🎉 오늘은 코인 없이 들어가요</div>";
-    if (e.why === "pass") return "<div style='margin-top:6px;font-size:13px;color:#2f9e44;font-weight:800'>🪙 방금 낸 코인으로 다시 들어가요</div>";
-    if (e.have >= 1) return "<div style='margin-top:6px;font-size:14px;color:#8a4b00;font-weight:900'>🪙 1개를 내고 들어가요 (내 코인 " + e.have + "개)</div>";
-    return "<div style='margin-top:8px;padding:8px 10px;border-radius:12px;background:#fff4e0;font-size:14px;color:#8a4b00;font-weight:900;line-height:1.5'>🪙 코인이 없어요!<br>사과로 문제를 " + CFG.NEED + "개 맞히면 1코인 (지금 " + st.p + "/" + CFG.NEED + ")</div>";
+    if (e.why === "pass") return "<div style='margin-top:6px;font-size:13px;color:#2f9e44;font-weight:800'>" + CI + " 방금 낸 코인으로 다시 들어가요</div>";
+    if (e.have >= 1) return "<div style='margin-top:6px;font-size:14px;color:#8a4b00;font-weight:900'>" + CI + " 1개를 내고 들어가요 (내 코인 " + e.have + "개)</div>";
+    return "<div style='margin-top:8px;padding:8px 10px;border-radius:12px;background:#fff4e0;font-size:14px;color:#8a4b00;font-weight:900;line-height:1.5'>" + CI + " 코인이 없어요!<br>사과로 문제를 " + CFG.NEED + "개 맞히면 1코인 (지금 " + st.p + "/" + CFG.NEED + ")</div>";
   }
   function label(T) {
     var e = entry(T);
-    return e.free ? "🚪 들어가기" : e.have >= 1 ? "🪙1 내고 들어가기" : "📝 문제 풀러 가기";
+    return e.free ? "🚪 들어가기" : e.have >= 1 ? "코인 1개 내고 들어가기" : "📝 문제 풀러 가기";
   }
   // 코인 내기: cb(true) = 들어가요 · cb(false) = 못 들어감(코인 없음 → 문제 카드)
   function pay(T, cb) {
@@ -577,7 +590,7 @@
   function refuse() {
     var c = frame(false);
     cur = { done: true };
-    c.innerHTML = topHtml() + '<div class="cq-big no" style="margin-top:14px">🪙 코인이 없어요</div><div class="cq-tip">사과로 문제를 ' + CFG.NEED + "개 맞히면 1코인이에요. 지금 " + st.p + "/" + CFG.NEED + '</div><div class="cq-btns"><button type="button" class="cq-go" data-a="n"' + (!canQ() ? " disabled" : "") + '>📝 문제 풀기</button><button type="button" class="cq-go n" data-a="x">닫기</button></div>';
+    c.innerHTML = topHtml() + '<div class="cq-big no" style="margin-top:14px">' + CI + ' 코인이 없어요</div><div class="cq-tip">사과로 문제를 ' + CFG.NEED + "개 맞히면 1코인이에요. 지금 " + st.p + "/" + CFG.NEED + '</div><div class="cq-btns"><button type="button" class="cq-go" data-a="n"' + (!canQ() ? " disabled" : "") + '>📝 문제 풀기</button><button type="button" class="cq-go n" data-a="x">닫기</button></div>';
     wire();
   }
 
@@ -588,14 +601,26 @@
     if (!panel || tPanel) return;
     tPanel = document.createElement("div");
     tPanel.id = "coinSec";
-    tPanel.innerHTML = '<h3>🪙 사과 코인</h3><div class="cS"></div><div class="pg"><button class="pb" type="button" id="csOn"></button><button class="pb" type="button" id="csGive">🪙 코인 주기<small>학생 고르고 숫자</small></button></div>';
+    // 2026-11-30 선생님: 설명 두 줄을 빼고, 켜기·끄기 단추 하나 대신 「자유 입장」·「코인 입장」 둘 중 고르기(고른 쪽이 파랗게), 코인 주기의 작은 글 뺌
+    tPanel.innerHTML = '<h3>' + CI + ' 사과 코인</h3><div class="cS"></div>' +
+      '<div class="pg cEnt"><button class="pb" type="button" id="csFree">자유 입장<small>자유롭게 입장하기</small></button><button class="pb" type="button" id="csCoin">코인 입장<small>공부해서 입장하기</small></button></div>' +
+      '<div class="pg"><button class="pb wide" type="button" id="csGive">' + CI + ' 코인 주기</button></div>';
     var ws = document.getElementById("worldSec"), gs = document.getElementById("gradeSec"), after = ws || gs;
     if (after && after.nextSibling) panel.insertBefore(tPanel, after.nextSibling);
     else panel.insertBefore(tPanel, panel.firstChild);
-    tPanel.querySelector("#csOn").onclick = function () {
-      if (!srv) return alert("코인 입장 켜기·끄기는 서버 반(반 코드로 들어온 광장)에서 돼요.\n서버가 없는 주소에서는 광장 주소 끝에 ?coin=0 을 붙이면 그 기기만 코인 없이 들어가요.");
-      try { NET.cloud.send({ t: "con", on: !srvOn }); } catch (e) {}
+    // 자유 입장 = 열린 월드에 코인·문제 없이 들어감(잠긴 월드는 그대로 잠김) · 코인 입장 = 코인 1개를 내고 들어감. 서버 편지는 예전 켜기·끄기와 같음({t:"con", on})
+    var setEntry = function (on) {
+      if (!srv) return alert("자유 입장·코인 입장 고르기는 서버 반(반 코드로 들어온 광장)에서 돼요.\n서버가 없는 주소에서는 광장 주소 끝에 ?coin=0 을 붙이면 그 기기만 코인 없이 들어가요.");
+      if (on === srvOn) return;
+      var sent = false;
+      try { sent = NET.cloud.send({ t: "con", on: on }); } catch (e) {}
+      if (!sent) return alert("서버와 잠깐 연결이 끊겼어요. 조금 뒤 다시 눌러 주세요.");
+      srvOn = on; // 바로 고른 쪽을 보여 줌(서버 답 coinon/coins가 오면 그 값으로)
+      tDraw();
+      draw(true);
     };
+    tPanel.querySelector("#csFree").onclick = function () { setEntry(false); };
+    tPanel.querySelector("#csCoin").onclick = function () { setEntry(true); };
     tPanel.querySelector("#csGive").onclick = function () { giveOpen(); };
     tDraw();
     setInterval(function () { if (tPanel) tDraw(); }, 2500);
@@ -605,21 +630,18 @@
     var t = isT();
     tPanel.hidden = !t;
     if (!t) return;
-    var sEl = tPanel.querySelector(".cS"), on = tPanel.querySelector("#csOn");
-    if (srv) {
-      sEl.innerHTML = "사과 1개 = 문제 " + CFG.APPLE_Q + "개 · " + CFG.NEED + "문제 맞히면 🪙1 · 게임 입장 🪙1<br>코인 입장: <b>" + (srvOn ? "켜짐 (코인을 내고 들어가요)" : "꺼짐 (자유 놀이: 코인 없이)") + "</b>";
-      on.innerHTML = srvOn ? "🔓 코인 입장 끄기<small>자유 놀이 날</small>" : "🪙 코인 입장 켜기<small>공부하고 들어가기</small>";
-    } else {
-      sEl.innerHTML = "사과 1개 = 문제 " + CFG.APPLE_Q + "개 · " + CFG.NEED + "문제 맞히면 🪙1 · 게임 입장 🪙1<br><span style='color:#c2410c'>지금은 서버가 없는 광장이라 코인은 기기마다 따로 저장돼요. 코인 주기·켜기·끄기는 서버 반에서만 돼요.</span>";
-      on.innerHTML = "🪙 코인 입장 " + (OFF ? "꺼짐" : "켜짐") + "<small>이 기기: 주소 ?coin=0 이면 끔</small>";
-    }
+    var sEl = tPanel.querySelector(".cS"), coinOn = srv ? srvOn : !OFF;
+    tPanel.querySelector("#csFree").classList.toggle("on", !coinOn);
+    tPanel.querySelector("#csCoin").classList.toggle("on", coinOn);
+    var note = srv ? "" : "<span style='color:#c2410c'>서버가 없는 광장이라 코인은 기기마다 따로 저장돼요(이 기기: 주소 ?coin=0 이면 자유 입장).</span>";
+    if (sEl.innerHTML !== note) sEl.innerHTML = note;
   }
   function giveOpen() {
     if (!srv) return alert("코인 주기는 서버 반(반 코드로 들어온 광장)에서만 학생 기기로 가요.\n지금은 서버가 없는 광장이에요.");
     if (gv) return;
     gv = document.createElement("div");
     gv.id = "cgOv";
-    gv.innerHTML = '<div id="cgCard"><div class="cgH"><b>🪙 코인 주기</b><button type="button" class="cgX" data-a="x">✕</button></div>' +
+    gv.innerHTML = '<div id="cgCard"><div class="cgH"><b>' + CI + ' 코인 주기</b><button type="button" class="cgX" data-a="x">✕</button></div>' +
       '<div class="cgN">학생을 눌러 고르고(여러 명 가능) 숫자를 정해 「주기」. 빼기(−)도 돼요(0 아래로는 안 내려가요). 초록 점 = 지금 들어와 있음</div><div class="cgL"></div>' +
       '<div class="cgF"><button type="button" data-a="dn">−</button><input type="number" id="cgNum" value="1" min="-99" max="99" step="1" inputmode="numeric"><button type="button" data-a="up">+</button>' +
       '<button type="button" class="m" data-a="give">고른 학생에게 주기</button><button type="button" class="a" data-a="all">모두에게</button><button type="button" data-a="none">고르기 지우기</button></div><div class="cgMsg"></div></div>';
@@ -641,11 +663,11 @@
         var names = Object.keys(gvSel);
         if (!names.length) { gvMsg = "먼저 학생을 골라 주세요"; return gvDraw(); }
         NET.cloud.send({ t: "cgive", names: names, n: n });
-        gvMsg = names.length + "명에게 🪙" + (n > 0 ? "+" : "") + n + " 보냈어요";
+        gvMsg = names.length + "명에게 코인 " + (n > 0 ? "+" : "") + n + "개 보냈어요";
       } else if (a === "all") {
-        if (!confirm("우리 반 모두에게 🪙" + (n > 0 ? "+" : "") + n + "개를 줄까요?")) return;
+        if (!confirm(n > 0 ? "우리 반 모두에게 코인 " + n + "개를 줄까요?" : "우리 반 모두에게서 코인 " + -n + "개를 뺄까요?")) return;
         NET.cloud.send({ t: "cgive", all: true, n: n });
-        gvMsg = "모두에게 🪙" + (n > 0 ? "+" : "") + n + " 보냈어요";
+        gvMsg = "모두에게 코인 " + (n > 0 ? "+" : "") + n + "개 보냈어요";
       }
       gvDraw();
     });
@@ -665,15 +687,15 @@
     else {
       var h = "";
       list.forEach(function (s) {
-        h += '<button type="button" class="cgS' + (gvSel[s.name] ? " on" : "") + '" data-n="' + esc(s.name) + '"><span class="dot' + (s.on ? " y" : "") + '"></span>' + esc(s.name) + "<small>🪙 " + s.c + " · " + s.p + "/" + (tList.need || CFG.NEED) + (s.g ? " · ✨🍎" + s.g : "") + "</small></button>";
+        h += '<button type="button" class="cgS' + (gvSel[s.name] ? " on" : "") + '" data-n="' + esc(s.name) + '"><span class="dot' + (s.on ? " y" : "") + '"></span>' + esc(s.name) + "<small>" + CI + " " + s.c + " · " + s.p + "/" + (tList.need || CFG.NEED) + (s.g ? " · ✨🍎" + s.g : "") + "</small></button>";
       });
       L.innerHTML = h;
     }
     var n = parseInt(gv.querySelector("#cgNum").value, 10) || 0, k = Object.keys(gvSel).length;
     var gb = gv.querySelector('[data-a="give"]');
-    gb.textContent = (k ? "고른 " + k + "명에게 " : "고른 학생에게 ") + "🪙" + (n > 0 ? "+" : "") + n;
+    gb.textContent = (k ? "고른 " + k + "명에게 " : "고른 학생에게 ") + "코인 " + (n > 0 ? "+" : "") + n;
     gb.disabled = !k || !n;
-    gv.querySelector('[data-a="all"]').textContent = "모두에게 🪙" + (n > 0 ? "+" : "") + n;
+    gv.querySelector('[data-a="all"]').textContent = "모두에게 코인 " + (n > 0 ? "+" : "") + n;
     gv.querySelector(".cgMsg").textContent = gvMsg;
   }
 
@@ -688,8 +710,8 @@
       var n = gift, g = G();
       gift = 0;
       try {
-        g.fns.Ln("🪙 선생님 선물", n > 0 ? "선생님이 🪙" + n + "개를 주셨어요!" : "선생님이 코인을 " + -n + "개 가져가셨어요", null, 4);
-        if (n > 0) { sound("fanfare"); g.fns.Kt(g.Y, "🪙 +" + n, 2.4); if (g.fns.fs) g.fns.fs(g.Y.x, 1.6, g.Y.z, 26, 16766011, 2.6); }
+        g.fns.Ln("🎁 선생님 선물", n > 0 ? "선생님이 코인 " + n + "개를 주셨어요!" : "선생님이 코인을 " + -n + "개 가져가셨어요", null, 4);
+        if (n > 0) { sound("fanfare"); g.fns.Kt(g.Y, "코인 +" + n, 2.4); if (g.fns.fs) g.fns.fs(g.Y.x, 1.6, g.Y.z, 26, 16766011, 2.6); }
       } catch (e) { gift = n; }
     }
     // 사과가 생기면 문제 모음을 미리 받아 둠(처음 누를 때 기다리지 않게)

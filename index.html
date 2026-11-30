@@ -114,7 +114,7 @@ input{font:inherit;outline:none}
 <div id="panel" class="card ui" hidden>
   <h3>📣 모이기</h3>
   <div class="pg"><button class="pb wide main" id="pGather">📣 광장으로 모여라!</button></div>
-  <div class="pg"><button class="pb wide" id="pOxT" onclick="var b=document.getElementById('oxBox');b.hidden=!b.hidden;this.classList.toggle('sel',!b.hidden);this.querySelector('small').textContent=b.hidden?'펼치기':'접기'">⭕❌ OX 퀴즈<small>펼치기</small></button></div><div id="oxBox" hidden><div style="font-size:12px;color:#5a6a80;font-weight:700;line-height:1.45;margin:2px 4px 6px">틀린 학생은 원 밖 관중석으로 나가서 이번 퀴즈가 끝날 때까지 응원해요</div><div class="pg">
+  <div class="pg"><button class="pb wide" id="pOxT" onclick="var b=document.getElementById('oxBox');b.hidden=!b.hidden;this.classList.toggle('sel',!b.hidden);this.querySelector('small').textContent=b.hidden?'펼치기':'접기'"><span style="color:#e03131;font-weight:900">OX</span> 퀴즈<small>펼치기</small></button></div><div id="oxBox" hidden><div style="font-size:12px;color:#5a6a80;font-weight:700;line-height:1.45;margin:2px 4px 6px">틀린 학생은 원 밖 관중석으로 나가서 이번 퀴즈가 끝날 때까지 응원해요</div><div class="pg">
     <button class="pb main" id="pQuiz">▶ 퀴즈 시작</button>
     <button class="pb" id="pNext">⏭ 다음 문제</button>
     <button class="pb wide" id="pQuizEnd">⏹ 퀴즈 끝내기</button>
@@ -122,8 +122,8 @@ input{font:inherit;outline:none}
   <h3>✏️ 내가 문제 내기</h3>
   <input id="qIn" type="text" maxlength="40" placeholder="예: 고양이는 다리가 4개예요">
   <div class="pg">
-    <button class="pb ox sel" id="pAO">⭕ 정답 O</button>
-    <button class="pb ox" id="pAX">❌ 정답 X</button>
+    <button class="pb ox sel" id="pAO">정답 <b style="font-weight:900">O</b></button>
+    <button class="pb ox" id="pAX">정답 <b style="font-weight:900">X</b></button>
     <button class="pb wide" id="pAsk">이 문제 내기</button>
   </div></div>
   <h3>🚪 월드로 다 같이 들어가기</h3>
