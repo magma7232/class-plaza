@@ -10,17 +10,66 @@
  *  - 게임(hold)은 그림 그리기(requestAnimationFrame)를 붙잡아 진행도 멈춰요(퀴즈 카드와 같은 방법).
  *    친구랑 연결된 판(PeerJS·WebSocket으로 자주 보냄)은 붙잡지 않고 입력만 막아요 — 멈추면 친구 연결이 끊긴 것으로 보일 수 있어서
  *  - 배경 음악은 작게(BGM.duck)
- *  - 30분이 지나면 저절로 풀려요(선생님이 깜빡해도 다음 시간까지 얼어 있지 않게. 서버도 같은 30분)
+ *  - 30분이 지나면 저절로 풀려요(선생님이 깜빡해도 다음 시간까지 얼어 있지 않게. 서버도 같은 30분 — 서버가 남은 시간 left를 주면 그만큼만)
+ *  - 얼음을 켜는 순간 누르고 있던 손가락·마우스는 pointercancel·touchcancel·mouseup으로 '놓음'을 보내요(조이스틱이 계속 밀리지 않게)
  */
 (function () {
   "use strict";
   if (window.PLAZA_FREEZE) return;
   var on = false, since = 0, ov = null, held = null, rafO = null, cafO = null, fakeN = 0, fakeMap = {}, holding = false, safeT = null;
   var MAX_MS = 30 * 60 * 1000;
-  var BLOCK = ["pointerdown", "mousedown", "touchstart", "touchmove", "click", "dblclick", "contextmenu", "keydown", "keypress", "wheel", "gesturestart"];
+  // 움직임(pointermove·mousemove·touchmove)도 막아요(2026-12-01 점검: 얼음 직전에 누르던 손가락으로 조이스틱을 계속 밀 수 있었음).
+  // 손 떼기(pointerup·pointercancel·touchend·touchcancel·mouseup·keyup)는 막지 않아요 — 게임이 누르던 것을 놓을 수 있게
+  var BLOCK = ["pointerdown", "pointermove", "mousedown", "mousemove", "touchstart", "touchmove", "click", "dblclick", "auxclick", "contextmenu", "keydown", "keypress", "wheel", "gesturestart"];
 
   // 손가락 움직임·바퀴는 passive로(창 전체에 passive가 아닌 touchmove를 걸면 낡은 패드에서 화면 넘기기가 느려짐)
   var PASSIVE = { touchstart: 1, touchmove: 1, wheel: 1 };
+
+  // ---------- 지금 누르고 있는 손가락·마우스 기억(얼음을 켤 때 게임에 '놓았어요'를 보내려고) ----------
+  // 광장·게임 조이스틱은 누르는 동안 방향(dx·dy)을 기억하고 있어서, 움직임 편지를 막아도 그 방향으로 계속 걸었어요.
+  // 그래서 얼음을 켜는 순간, 누르고 있던 것마다 pointercancel(+ lostpointercapture)·touchcancel·mouseup을 그 물건에 보내요.
+  // 모든 게임(광장·꿈빛 성·하트섬·방탈출·요리사·하트 특공대·사랑둥이·새게임4종)이 pointercancel을 '손 뗌'으로 받아요.
+  // 이 기억은 얼음 판(stop)보다 먼저 걸어야 해요(stopImmediatePropagation에 안 막히게)
+  var ptrs = {}, tchs = {}, mouseT = null;
+  function track(e) {
+    var t = e.type;
+    if (t === "pointerdown") { if (!on) ptrs[e.pointerId] = { t: e.target, type: e.pointerType, prim: e.isPrimary, x: e.clientX, y: e.clientY }; }
+    else if (t === "pointerup" || t === "pointercancel") delete ptrs[e.pointerId];
+    else if (t === "touchstart") { if (!on) for (var i = 0; i < e.changedTouches.length; i++) { var c = e.changedTouches[i]; tchs[c.identifier] = { t: c.target, x: c.clientX, y: c.clientY }; } }
+    else if (t === "touchend" || t === "touchcancel") { for (var j = 0; j < e.changedTouches.length; j++) delete tchs[e.changedTouches[j].identifier]; }
+    else if (t === "mousedown") { if (!on) mouseT = e.target; }
+    else if (t === "mouseup") mouseT = null;
+  }
+  ["pointerdown", "pointerup", "pointercancel", "touchstart", "touchend", "touchcancel", "mousedown", "mouseup"].forEach(function (t) {
+    window.addEventListener(t, track, { capture: true, passive: true });
+  });
+  function live(el) { return el && el.isConnected ? el : window; }
+  function letGo() {
+    var k, a;
+    for (k in ptrs) {
+      a = ptrs[k];
+      delete ptrs[k];
+      var o = { pointerId: +k, pointerType: a.type || "touch", isPrimary: !!a.prim, clientX: a.x, clientY: a.y, bubbles: true, cancelable: false, composed: true };
+      try { live(a.t).dispatchEvent(new PointerEvent("pointercancel", o)); } catch (e) {}
+      try { live(a.t).dispatchEvent(new PointerEvent("lostpointercapture", o)); } catch (e) {}
+      try { if (a.t && a.t.releasePointerCapture && a.t.hasPointerCapture && a.t.hasPointerCapture(+k)) a.t.releasePointerCapture(+k); } catch (e) {}
+    }
+    var ts = [];
+    for (k in tchs) {
+      a = tchs[k];
+      delete tchs[k];
+      try { ts.push({ el: live(a.t), tc: new Touch({ identifier: +k, target: a.t && a.t.isConnected ? a.t : document.body, clientX: a.x, clientY: a.y }) }); } catch (e) {}
+    }
+    ts.forEach(function (x) {
+      try { x.el.dispatchEvent(new TouchEvent("touchcancel", { changedTouches: [x.tc], touches: [], targetTouches: [], bubbles: true, cancelable: false, composed: true })); } catch (e) {}
+    });
+    if (mouseT) {
+      var mt = live(mouseT);
+      mouseT = null;
+      try { mt.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, composed: true })); } catch (e) {}
+    }
+  }
+
   function stop(e) {
     if (!on) return;
     e.stopImmediatePropagation();
@@ -108,19 +157,27 @@
   }
   function hide() { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); }
 
+  // 저절로 풀리는 때: 서버가 남은 시간(left, ms)을 알려 주면 그만큼만(2026-12-01 점검: 늦게 연 게임·다시 들어온 광장이 그때부터 새 30분을 세서
+  // 늦게 온 학생은 최대 60분 얼어 있었음). 옛 서버(left 없음)는 30분
+  function arm(opt) {
+    clearTimeout(safeT);
+    var ms = opt && +opt.left > 0 ? Math.min(+opt.left, MAX_MS) : MAX_MS;
+    safeT = setTimeout(function () { set(false); }, ms + 300);
+  }
   function set(v, opt) {
     v = !!v;
-    if (v === on) return;
+    if (v === on) { if (on && opt && +opt.left > 0) arm(opt); return; }
     on = v;
     clearTimeout(safeT);
     if (on) {
       since = Date.now();
+      letGo(); // 누르고 있던 손가락·마우스를 놓았다고 게임에 알려요(조이스틱이 계속 밀리지 않게)
       fire("blur"); // 누르고 있던 방향키·조이스틱을 놓아요(back.js 수업 문 판과 같은 방법)
       show();
       holding = !!(opt && opt.hold) && !coop();
       if (holding) hold();
       try { if (window.BGM && BGM.duck) BGM.duck(0.15); } catch (e) {}
-      safeT = setTimeout(function () { set(false); }, MAX_MS);
+      arm(opt);
       fire("plaza-freeze", { on: true, hold: holding });
     } else {
       hide();
@@ -132,6 +189,6 @@
       fire("plaza-freeze", { on: false });
     }
   }
-  window.PLAZA_FREEZE = { set: set, on: function () { return on; }, holding: function () { return holding; } };
+  window.PLAZA_FREEZE = { set: set, letGo: letGo, on: function () { return on; }, holding: function () { return holding; } };
   window.PLAZA_FROZEN = function () { return on; };
 })();

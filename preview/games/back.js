@@ -139,12 +139,13 @@
         wsOk = true;
         tries = 0;
         if (m.recall) startRecall(m.recall);
-        if ("frz" in m) freeze(!!m.frz); // 얼음인 동안 새로 연 게임·다시 붙은 게임도 얼어요(옛 서버는 칸 없음)
+        if ("frz" in m) freeze(!!m.frz, m.frzLeft); // 얼음인 동안 새로 연 게임·다시 붙은 게임도 얼어요(옛 서버는 칸 없음). frzLeft: 저절로 풀리기까지 남은 ms(2026-12-01)
         flushClears();
       } else if (m.t === "freeze") {
-        freeze(!!m.on);
+        freeze(!!m.on, m.left);
       } else if (m.t === "closed") {
         dead = true;
+        freeze(false); // 수업 문이 닫히면 얼음도 풀어요(얼음 판이 「수업 시간이 아니에요」를 덮지 않게, 2026-12-01)
         block();
       } else if (m.t === "recall") startRecall(m.sec | 0);
     };
@@ -153,6 +154,7 @@
       wsOk = false;
       if (ev.code === 4001) {
         dead = true;
+        freeze(false);
         block();
         return;
       }
@@ -198,16 +200,18 @@
     if (frzLoading) { if (cb) setTimeout(function () { loadFreeze(cb); }, 300); return; }
     frzLoading = true;
     var sc = document.createElement("script");
-    try { sc.src = new URL("../freeze.js?v=1", me && me.src ? me.src : location.href).href; } catch (e) { sc.src = "../freeze.js?v=1"; }
+    try { sc.src = new URL("../freeze.js?v=2", me && me.src ? me.src : location.href).href; } catch (e) { sc.src = "../freeze.js?v=2"; }
     sc.onload = function () { cb && cb(); };
     sc.onerror = function () { frzLoading = false; };
     (document.head || document.documentElement).appendChild(sc);
   }
-  function freeze(on) {
+  var frzLeft = 0;
+  function freeze(on, left) {
     if (window.PLAZA_TEACHER && PLAZA_TEACHER()) return;
     frzOn = on;
+    frzLeft = on && left > 0 ? left : 0;
     if (!on && !window.PLAZA_FREEZE) return;
-    loadFreeze(function () { PLAZA_FREEZE.set(frzOn, { hold: true }); });
+    loadFreeze(function () { PLAZA_FREEZE.set(frzOn, { hold: true, left: frzLeft }); });
   }
   var helloTries = 0;
   function hello() {
