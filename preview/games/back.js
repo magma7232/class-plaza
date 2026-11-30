@@ -537,31 +537,36 @@
   } catch (e) {}
 })();
 
-/* 8) 난이도 4단계 · 난이도별 첫 클리어 선물(2026-11-26 선생님: "하·중·상·최상, 기본은 상. 하·중·상·최상 모드를 깰 때마다
- *  선물 상자 하나씩 → 애들이 다양하게 깨게. 최상을 깨면 좋은 아이템 상자. 모든 게임에 일괄 적용").
+/* 8) 난이도 3단계 · 난이도별 첫 클리어 선물(2026-11-26 처음 4단계 → 2026-11-30 선생님: "하·중·상 세 가지로.
+ *  새 하 = 예전 하, 새 상 = 예전 최상(가장 어려운 단계는 그대로), 새 중 = 예전 중과 상의 가운데. 좋은 선물은 상을 깰 때").
  *  게임이 쓰는 약속:
  *   - window.PLAZA_DIFF_GAME = '게임이름'  (없으면 파일 이름: castle·heart·island·escape·sarang·jelly…, 3번 WKEY와 같음)
- *   - PLAZA_DIFF(game) → 1 하 · 2 중 · 3 상 · 4 최상(기본 1 하, 2026-11-27부터 들어올 때마다 하에서 시작 — 기기에 기억 안 함). 주소 ?diff=N이 먼저(시험용)
- *   - PLAZA_SET_DIFF(game, d) · PLAZA_DIFF_NAMES {1:'하',…} · PLAZA_DIFF_CLEARED(game) → {1:'날짜',…}
- *   - PLAZA_DIFF_BUTTON(game, 부모요소, onChange) → 처음 화면 공통 단추(누를 때마다 상→최상→하→중→상, 깬 난이도 ✔, 최상은 🌟좋은 선물).
+ *   - PLAZA_DIFF(game) → 1 하 · 2 중 · 3 상(기본 1 하, 2026-11-27부터 들어올 때마다 하에서 시작 — 기기에 기억 안 함). 주소 ?diff=N이 먼저(시험용, 예전 4는 3으로)
+ *   - PLAZA_SET_DIFF(game, d) · PLAZA_DIFF_NAMES {1:'하',2:'중',3:'상'} · PLAZA_DIFF_MAX = 3 · PLAZA_DIFF_CLEARED(game) → {1:'날짜',…}
+ *   - PLAZA_DIFF_BUTTON(game, 부모요소, onChange) → 처음 화면 공통 단추(누를 때마다 하→중→상→하, 깬 난이도 ✔, 상은 🌟좋은 선물).
  *     돌려받은 단추에 .refresh() · .set(d). back.js는 게임 파일보다 늦게 읽히므로 게임은 DOMContentLoaded 뒤에 부르거나
  *     window.PLAZA_DIFF_ON(fn)(back.js가 오면 fn 실행)을 쓴다.
  *   - 친구 판은 방장 난이도: 게임이 시작 소식에 실어 보내고, 친구 기기는 그 값으로 놀고 깼을 때 같은 diff를 보낸다(자기 기억은 안 바꿈).
- *   - 끝까지 깼을 때 'minigame-clear' detail에 diff: 1~4. gift.js가 그 게임을 그 난이도로 '처음' 깼으면 상자 하나(최상은 금빛 좋은 상자),
+ *   - 끝까지 깼을 때 'minigame-clear' detail에 diff: 1~3. gift.js가 그 게임을 그 난이도로 '처음' 깼으면 상자 하나(상은 금빛 좋은 상자),
  *     이미 깬 난이도면 예전 규칙(하루 깬 선물)대로 — 같은 깸에 상자 두 개가 뜨지 않게 gift.js가 하나만 준다.
- *   - 깼을 때 화면 아래 작은 띠 '하 ✔ 중 ✔ 상 ☐ 최상 ☐'. 점검용 window.__diffReset() */
+ *   - 깬 기록: 새 기록은 'plaza.diffClear3'. 예전 4단계 기록 'plaza.diffClear'는 읽기만 해서 하→하, 중·상→중, 최상→상으로 셈
+ *     (예전 최상 좋은 선물을 받은 학생은 새 상도 깬 것 → 좋은 선물을 또 받지 않음, 예전 상만 깬 학생은 새 상(=예전 최상)을 깨면 처음 좋은 선물).
+ *   - 깼을 때 화면 아래 작은 띠 '하 ✔ 중 ✔ 상 ☐'. 점검용 window.__diffReset() */
 (function () {
   if (window.PLAZA_DIFF) return;
-  var NAMES = { 1: "하", 2: "중", 3: "상", 4: "최상" };
-  var COL = { 1: "#2f9e44", 2: "#1c7ed6", 3: "#e8590c", 4: "#9c36b5" };
+  var MAX = 3;
+  var NAMES = { 1: "하", 2: "중", 3: "상" };
+  var COL = { 1: "#2f9e44", 2: "#1c7ed6", 3: "#9c36b5" };
   var parts = location.pathname.split("/").filter(Boolean);
   var WK = (parts[parts.length - 1] || "").replace(/\.html?$/i, "");
   if (!WK || WK === "index") WK = parts[parts.length - 2] || "game";
   function G(g) { return String(g || window.PLAZA_DIFF_GAME || WK); }
-  function ok(d) { d = d | 0; return d >= 1 && d <= 4 ? d : 0; }
+  function ok(d) { d = d | 0; return d === 4 ? 3 : d >= 1 && d <= MAX ? d : 0; }   // 예전 주소·옛 판 소식의 4(최상)는 새 3(상)
   function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   var mem = {}, memClr = {};   // 저장소가 막힌 기기(사생활 모드)에서도 이 판 동안은 기억
   window.PLAZA_DIFF_NAMES = NAMES;
+  window.PLAZA_DIFF_MAX = MAX;
+  var OLD4 = { 1: 1, 2: 2, 3: 2, 4: 3 };   // 예전 4단계 깬 기록 → 새 3단계
   try { localStorage.removeItem("plaza.diff." + G()); } catch (e) {}   // 예전에 기억해 둔 난이도(상 등)를 지움: back.js보다 먼저 저장소를 직접 읽는 게임도 하부터
   window.PLAZA_DIFF = function (g) {
     g = G(g);
@@ -577,8 +582,10 @@
   };
   window.PLAZA_DIFF_CLEARED = function (g) {
     g = G(g);
-    var all = jget("plaza.diffClear", {}), c = (all && typeof all === "object" && all[g]) || {}, o = {};
-    for (var k = 1; k <= 4; k++) if (c[k] || (memClr[g] && memClr[g][k])) o[k] = c[k] || memClr[g][k];
+    var all = jget("plaza.diffClear3", {}), c = (all && typeof all === "object" && all[g]) || {}, o = {};
+    var old = jget("plaza.diffClear", {}), oc = (old && typeof old === "object" && old[g]) || {};
+    for (var j = 1; j <= 4; j++) if (oc[j] && !o[OLD4[j]]) o[OLD4[j]] = oc[j];   // 예전 기록(읽기만)
+    for (var k = 1; k <= MAX; k++) if (c[k] || (memClr[g] && memClr[g][k])) o[k] = c[k] || memClr[g][k];
     return o;
   };
   // 그 게임을 그 난이도로 처음 깼으면 적고 true(gift.js가 부름). 이미 깼으면 false
@@ -589,16 +596,16 @@
     var day = new Date().toISOString().slice(0, 10);
     (memClr[g] = memClr[g] || {})[d] = day;
     try {
-      var all = jget("plaza.diffClear", {}); if (!all || typeof all !== "object") all = {};
+      var all = jget("plaza.diffClear3", {}); if (!all || typeof all !== "object") all = {};
       (all[g] = all[g] || {})[d] = day;
-      localStorage.setItem("plaza.diffClear", JSON.stringify(all));
+      localStorage.setItem("plaza.diffClear3", JSON.stringify(all));
     } catch (e) {}
     return true;
   };
   window.__diffReset = function () {
     mem = {}; memClr = {};
     try {
-      localStorage.removeItem("plaza.diffClear");
+      localStorage.removeItem("plaza.diffClear"); localStorage.removeItem("plaza.diffClear3");
       for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && k.indexOf("plaza.diff.") === 0) localStorage.removeItem(k); }
     } catch (e) {}
     btns.forEach(function (b) { b.refresh(); });
@@ -612,8 +619,8 @@
     ".pdBtn .pdP{display:flex;gap:4px;font-size:12px;font-weight:800;white-space:nowrap}" +
     ".pdBtn .pdP i{font-style:normal;padding:1px 6px;border-radius:999px;background:#eef1f5;color:#8a96a8}" +
     ".pdBtn .pdP i.on{background:var(--pd,#e8590c);color:#fff}.pdBtn .pdP i.ok{box-shadow:inset 0 0 0 2px #40c057}" +
-    ".pdBtn .pdS{font-size:12px;font-weight:800;color:#5a6a80;white-space:nowrap}.pdBtn.d4 .pdS{color:#b8860b}" +
-    ".pdBtn.d4{background:linear-gradient(180deg,#fffaf0,#fff3c4)}" +
+    ".pdBtn .pdS{font-size:12px;font-weight:800;color:#5a6a80;white-space:nowrap}.pdBtn.d3 .pdS{color:#b8860b}" +
+    ".pdBtn.d3{background:linear-gradient(180deg,#fffaf0,#fff3c4)}" +
     "#pdStrip{position:fixed;left:50%;bottom:calc(66px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483350;pointer-events:none;" +
     "display:flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.96);box-shadow:0 6px 18px rgba(30,60,100,.28);" +
     "font:900 15px/1.1 system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#2b3a4f;transition:opacity .5s;white-space:nowrap;max-width:94vw}" +
@@ -630,18 +637,18 @@
     b.type = "button"; b.className = "pdBtn"; b.setAttribute("data-diff-btn", g);
     b.refresh = function () {
       var d = window.PLAZA_DIFF(g), c = window.PLAZA_DIFF_CLEARED(g), p = "";
-      for (var k = 1; k <= 4; k++) p += '<i class="' + (k === d ? "on " : "") + (c[k] ? "ok" : "") + '">' + NAMES[k] + (c[k] ? "✔" : "") + "</i>";
+      for (var k = 1; k <= MAX; k++) p += '<i class="' + (k === d ? "on " : "") + (c[k] ? "ok" : "") + '">' + NAMES[k] + (c[k] ? "✔" : "") + "</i>";
       b.className = "pdBtn d" + d;
       b.style.setProperty("--pd", COL[d]);
       b.innerHTML = '<span class="pdV">난이도 ' + NAMES[d] + "<small>바꾸기 ▶</small></span>" +
         '<span class="pdP">' + p + "</span>" +
-        '<span class="pdS">' + (c[d] ? "✔ 깼어요! 다른 난이도도 선물 있어요" : d === 4 ? "🌟 깨면 좋은 선물 상자!" : "🎁 깨면 선물 상자") + "</span>";
+        '<span class="pdS">' + (c[d] ? "✔ 깼어요! 다른 난이도도 선물 있어요" : d === MAX ? "🌟 깨면 좋은 선물 상자!" : "🎁 깨면 선물 상자") + "</span>";
       b.setAttribute("aria-label", "난이도 " + NAMES[d]);
     };
     b.set = function (d) { window.PLAZA_SET_DIFF(g, d); b.refresh(); };
     b.addEventListener("click", function (e) {
       e.preventDefault(); e.stopPropagation();
-      var d = window.PLAZA_SET_DIFF(g, (window.PLAZA_DIFF(g) % 4) + 1);   // 하→중→상→최상→하
+      var d = window.PLAZA_SET_DIFF(g, (window.PLAZA_DIFF(g) % MAX) + 1);   // 하→중→상→하
       btns.forEach(function (x) { x.getAttribute("data-diff-btn") === g && x.refresh(); });
       try { onChange && onChange(d); } catch (er) {}
     });
@@ -658,7 +665,7 @@
     style();
     if (!strip) { strip = document.createElement("div"); strip.id = "pdStrip"; document.body.appendChild(strip); }
     var c = window.PLAZA_DIFF_CLEARED(g), h = "🏅";
-    for (var k = 1; k <= 4; k++) h += '<i class="' + (c[k] ? "ok" : "") + (k === now ? " now" : "") + '">' + NAMES[k] + " " + (c[k] ? "✔" : "☐") + "</i>";
+    for (var k = 1; k <= MAX; k++) h += '<i class="' + (c[k] ? "ok" : "") + (k === now ? " now" : "") + '">' + NAMES[k] + " " + (c[k] ? "✔" : "☐") + "</i>";
     strip.innerHTML = h;
     strip.style.opacity = "1";
     clearTimeout(stripT);

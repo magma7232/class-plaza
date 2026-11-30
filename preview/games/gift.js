@@ -7,8 +7,8 @@
  * - 화면은 위쪽에 잠깐 뜨는 카드(누르지 않아도 됨, 게임을 막지 않음). 상자가 흔들리다 열리며 받은 것을 보여 준다.
  * 받은 것은 광장과 같은 곳에 저장(localStorage plaza.items 옷 · plaza.props 집 소품) → 광장 옷장·꾸미기에 바로 나온다.
  * 아이템 목록은 ../chars/catalog.js (캐릭터3D/pipeline/make_catalog.mjs가 만든다. 아이템을 더하면 다시 돌린다)
- * - 난이도별 첫 클리어(2026-11-26, back.js 8번): 끝까지 깬 신호에 diff(1 하~4 최상)가 있고 그 게임을 그 난이도로 처음 깼으면
- *   하루 한도와 상관없이 상자 하나(최상은 금빛 '좋은 선물' = 카탈로그 rare 아이템 중 아직 없는 것, 다 가졌으면 보통 뽑기).
+ * - 난이도별 첫 클리어(2026-11-26, back.js 8번, 2026-11-30부터 3단계): 끝까지 깬 신호에 diff(1 하 · 2 중 · 3 상)가 있고 그 게임을 그 난이도로 처음 깼으면
+ *   하루 한도와 상관없이 상자 하나(상은 금빛 '좋은 선물' = 카탈로그 rare 아이템 중 아직 없는 것, 다 가졌으면 보통 뽑기). 옛 판이 보낸 4는 3으로 봄.
  *   이때는 예전 '깬 선물'을 따로 주지 않는다(한 번 깼는데 상자 두 개가 뜨지 않게). 이미 깬 난이도면 예전 규칙 그대로.
  * 시험: window.PLAZA_GIFT.drop('test', {kind:'clear'|'chance'|'diff', chance, game, rare}) / .reset() / .log()
  */
@@ -43,7 +43,7 @@
     if (!pool.length) pool = fresh;
     return pool[Math.floor(Math.random() * pool.length)];
   }
-  // 좋은 선물(최상 첫 클리어): 카탈로그 rare 옷 중 아직 없는 것. rare 표시가 없는 옛 목록이면 전설(3) 옷
+  // 좋은 선물(상 첫 클리어): 카탈로그 rare 옷 중 아직 없는 것. rare 표시가 없는 옛 목록이면 전설(3) 옷
   function pickRare() {
     var C = cat(), o = owned(), ids = Object.keys(C).filter(function (id) { return !C[id].only && C[id].kind === 'wear' }),
       tag = ids.some(function (id) { return C[id].rare }),
@@ -103,7 +103,7 @@
     cardT.push(setTimeout(function () {
       var i = o.querySelector('.i'); i.className = 'i o'; i.textContent = C.emoji;
       if (C.css) i.style.background = C.css;
-      o.querySelector('div:last-child').innerHTML = '<b>' + C.name + '<em class="r' + C.rarity + '">' + R[C.rarity] + (C.kind === 'home' ? ' · 집 소품' : '') + '</em></b><small>' + (gold ? '🌟 최상 모드 좋은 선물 · ' : '') + (isT() ? '🧑‍🏫 선생님 점검 · 옷장에 안 들어가요' : where(C)) + '</small>';
+      o.querySelector('div:last-child').innerHTML = '<b>' + C.name + '<em class="r' + C.rarity + '">' + R[C.rarity] + (C.kind === 'home' ? ' · 집 소품' : '') + '</em></b><small>' + (gold ? '🌟 상 모드 좋은 선물 · ' : '') + (isT() ? '🧑‍🏫 선생님 점검 · 옷장에 안 들어가요' : where(C)) + '</small>';
       chime();
     }, 950));
     var tk = isT() ? 0.5 : 1;   // 선생님 점검 판은 절반만 떠 있게(끝 화면·결과 숫자를 오래 가리지 않게, 2026-11-26 검토)
@@ -121,7 +121,7 @@
       show(tid, '🧑‍🏫 점검 · ' + (opt.kind === 'diff' ? (tn ? tn + ' ' : '') + '「' + (opt.dname || '') + '」 첫 클리어' + (opt.rare ? ' 좋은 선물' : ' 선물') : (opt.title || (tn ? tn + ' ' : '') + '깬 선물')) + '(기록 안 함)', !!opt.rare);
       return null;
     }
-    if (opt.kind === 'diff') {   // 난이도별 첫 클리어: 하루 한도와 상관없이(게임마다 4개까지라 넘치지 않음)
+    if (opt.kind === 'diff') {   // 난이도별 첫 클리어: 하루 한도와 상관없이(게임마다 3개까지라 넘치지 않음)
       var rid = (opt.rare && pickRare()) || pick(); if (!rid) return null;
       give(rid);
       var nm0 = NAMES[String(opt.game || '').split(/[-:]/)[0]];
@@ -153,15 +153,15 @@
     if (d.show || d.practice) return;
     if (!ready) { queue.length < 20 && queue.push(['__clear', d]); return }   // 목록이 오기 전: 난이도 깬 기록도 상자와 같이 나중에(목록을 못 받으면 기록도 안 함)
     var place = d.place || d.level || d.boss || d.world || 'end';
-    // 난이도별 첫 클리어(back.js 8번): 끝까지 깼고 diff가 있으면, 그 난이도를 처음 깼을 때 상자 하나(최상은 좋은 상자) — 예전 깬 선물 대신
-    var dv = d.diff | 0;
-    if (isT() && dv >= 1 && dv <= 4 && (!window.PLAZA_IS_FINAL || window.PLAZA_IS_FINAL(d))) { drop('diff:' + g + ':' + dv, { kind: 'diff', game: g, rare: dv === 4, dname: (window.PLAZA_DIFF_NAMES || {})[dv] || '' }); diffJust[g] = Date.now(); return }
-    if (dv >= 1 && dv <= 4 && window.PLAZA_DIFF_CLAIM && (!window.PLAZA_IS_FINAL || window.PLAZA_IS_FINAL(d))) {
+    // 난이도별 첫 클리어(back.js 8번): 끝까지 깼고 diff가 있으면, 그 난이도를 처음 깼을 때 상자 하나(상은 좋은 상자) — 예전 깬 선물 대신
+    var dv = d.diff | 0; if (dv === 4) dv = 3;   // 옛 판의 최상(4) = 새 상(3)
+    if (isT() && dv >= 1 && dv <= 3 && (!window.PLAZA_IS_FINAL || window.PLAZA_IS_FINAL(d))) { drop('diff:' + g + ':' + dv, { kind: 'diff', game: g, rare: dv === 3, dname: (window.PLAZA_DIFF_NAMES || {})[dv] || '' }); diffJust[g] = Date.now(); return }
+    if (dv >= 1 && dv <= 3 && window.PLAZA_DIFF_CLAIM && (!window.PLAZA_IS_FINAL || window.PLAZA_IS_FINAL(d))) {
       if (window.PLAZA_DIFF_CLAIM(d.diffGame || null, dv)) {
-        var DN = window.PLAZA_DIFF_NAMES || { 1: '하', 2: '중', 3: '상', 4: '최상' };
+        var DN = window.PLAZA_DIFF_NAMES || { 1: '하', 2: '중', 3: '상' };
         var l0 = log(), k0 = 'clear:' + g + ':' + place;   // 같은 깸으로 예전 깬 선물이 또 나오지 않게 오늘 받은 것으로 적어 둠
         if (l0.keys.indexOf(k0) < 0) { l0.keys.push(k0); jput('plaza.giftLog', l0) }
-        drop('diff:' + g + ':' + dv, { kind: 'diff', game: g, rare: dv === 4, dname: DN[dv] });
+        drop('diff:' + g + ':' + dv, { kind: 'diff', game: g, rare: dv === 3, dname: DN[dv] });
         diffJust[g] = Date.now();
         return;
       }

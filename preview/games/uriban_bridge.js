@@ -43,7 +43,7 @@
       if (d.type === "chapter-clear") {
         window.dispatchEvent(new CustomEvent("plaza-gift", { detail: { game: g, place: "ch" + (d.chapter || 0) } }));
       } else if (d.type === "game-clear") {
-        window.dispatchEvent(new CustomEvent("minigame-clear", { detail: { game: g, team: COOP[g] ? 2 : 1, guest: COOP[g] ? isGuest() : false, final: true, diff: (d.diff | 0) >= 1 && (d.diff | 0) <= 4 ? d.diff | 0 : undefined } }));   // diff: 난이도(하1~최상4) → 난이도별 첫 클리어 선물(back.js 8번 · gift.js)
+        window.dispatchEvent(new CustomEvent("minigame-clear", { detail: { game: g, team: COOP[g] ? 2 : 1, guest: COOP[g] ? isGuest() : false, final: true, diff: (d.diff | 0) >= 1 && (d.diff | 0) <= 4 ? Math.min(3, d.diff | 0) : undefined } }));   // diff: 난이도(하1·중2·상3, 옛 판 4는 3) → 난이도별 첫 클리어 선물(back.js 8번 · gift.js)
       } else if (d.type === "item" && g === "pyramid" && d.item) {
         giveWear(PYR[d.item.id]);
       }
