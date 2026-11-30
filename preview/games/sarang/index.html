@@ -185,7 +185,7 @@
   .dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; margin-right: .4em; vertical-align: -1px; border: 2px solid #fff; box-shadow: 0 0 0 1px #c9a; }
   .c-red { background: #ff4a5a; } .c-pink { background: #ff8fc4; } .c-blue { background: #4aa8ff; } .c-gold { background: #ffcf3a; } .c-mint { background: #4fe0b0; }
 
-  #ending { background: linear-gradient(rgba(30,10,50,.62), rgba(30,10,50,.1) 55%, rgba(30,10,50,.35)); justify-content: flex-start; padding-top: 4vh; }
+  #ending { background: linear-gradient(rgba(30,10,50,.62), rgba(30,10,50,.1) 55%, rgba(30,10,50,.35)); justify-content: flex-start; padding-top: max(4vh, calc(56px + env(safe-area-inset-top, 0px))); }   /* 위 8~46px은 광장 공통 단추 줄(🏠·⛶·🧑‍🏫, back.js 가운데 위) — 제목이 그 밑에서 시작 */
   #ending .logo { font-size: clamp(30px, 8vmin, 72px); }
   #ending .btnrow { margin-top: auto; margin-bottom: 4vh; }
   #ending .msg { font-size: clamp(16px, 3.4vmin, 25px); margin: 2vmin 0; line-height: 1.5; text-shadow: 0 2px 0 rgba(80,20,80,.8); }

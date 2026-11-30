@@ -217,7 +217,7 @@ const Mini = (() => {
   }
   const divisors = (n, lo, hi) => { const a = []; for (let d = lo; d <= hi; d++) if (n % d === 0) a.push(d); return a; };
   // =========================================================
-  // 3. 눈금 맞추기 (학년마다 눈금이 다름: 1학년 1씩 · 2학년 5씩 · 3학년 100씩 · 4학년 0.1씩 · 5학년 4분의 1씩 · 6학년 분수와 소수 섞어서)
+  // 3. 눈금 맞추기 (모든 학년 같은 놀이, 2026-11-27 · 3단계 2026-11-30: 하 1씩 1~10 · 중 5씩 5~50 · 상 10씩 10~100)
   // =========================================================
   // 눈금 i(1~10)의 글자: 문자열이거나 분수 {w, n, d}
   // 눈금은 모든 학년이 같은 자연수(난이도에 따라 1씩 · 2씩 · 5씩 · 10씩 뛰어 세기)
@@ -240,7 +240,7 @@ const Mini = (() => {
   }
   const ruler = {
     title: '눈금 맞추기',
-    init() { const s = { round: 0, hearts: 3, g: 2, step: byDiff(RSTEP) }; this.newRound(s); return s; },
+    init() { const s = { round: 0, hearts: 3, step: byDiff(RSTEP) }; this.newRound(s); return s; },
     newRound(s) {
       const vals = []; for (let v = 1; v <= 10; v++) vals.push(v);
       const order = s.round === 0 ? vals.slice() : vals.slice().reverse();
@@ -287,14 +287,14 @@ const Mini = (() => {
     draw(c, s) {
       backdrop(c, '#f6e3b4', '#e2c48a');
       header(c, `눈금 맞추기 · ${s.round + 1}/2`, rulerHead(s.step)[s.round]);
-      // 큰 자: 큰 눈금 10칸, 한 칸마다 작은 눈금 5개
+      // 큰 자: 큰 눈금 10칸 = 뛰어 세는 수 하나씩, 작은 눈금은 1씩(하 = 큰 눈금만, 중 = 큰 칸마다 5개, 상 = 10개 + 가운데 5는 조금 길게). 단위(cm) 없이 수만
       const x0 = 60, x1 = W - 60, y = 118;
       c.save(); Art.roundRect(c, x0, y, x1 - x0, 110, 12); const g = c.createLinearGradient(0, y, 0, y + 110); g.addColorStop(0, '#fff3b8'); g.addColorStop(1, '#ffd96a'); c.fillStyle = g; c.fill(); c.lineWidth = 4; c.strokeStyle = '#8a5b12'; c.stroke(); c.restore();
       c.strokeStyle = '#8a5b12'; c.lineWidth = 2;
-      const sub = s.g === 2 ? 5 : s.g === 3 ? 2 : 1;   // 작은 눈금: 2학년 1 cm, 3학년 50씩, 나머지는 큰 눈금만
-      for (let k = 0; k <= 10 * sub; k++) { const x = this.slotX(k / sub); const hh = k % sub === 0 ? 34 : 16; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + hh); c.stroke(); }
+      const sub = s.step;   // 작은 눈금 한 칸 = 1
+      for (let k = 0; k <= 10 * sub; k++) { const x = this.slotX(k / sub); const hh = k % sub === 0 ? 34 : (sub === 10 && k % 5 === 0) ? 24 : 16; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + hh); c.stroke(); }
       txt(c, '0', this.slotX(0), y + 64, 26, '#5a3a10', 'center', '#fff', 4);
-      const ls = s.g >= 5 ? 24 : s.g === 3 ? 22 : 26;
+      const ls = s.step >= 10 ? 24 : 26;   // 상(100까지)은 세 자리라 조금 작게
       for (let v = 1; v <= 10; v++) {
         const x = this.slotX(v), tl = s.tiles.find((q) => q.v === v);
         if (tl.placed) {
@@ -304,17 +304,16 @@ const Mini = (() => {
           numTxt(c, tl.lab, tx, ty, ls, '#5a3a10', '#fff', 4);
         } else { c.setLineDash([4, 4]); Art.roundRect(c, x - 22, y + 44, 44, 40, 8); c.strokeStyle = 'rgba(138,91,18,0.6)'; c.stroke(); c.setLineDash([]); }
       }
-      if (s.g === 2) txt(c, 'cm', x1 - 18, y + 98, 15, '#8a5b12', 'center', null);
-      // 왕자
+      // 왕자: 자 아래 오른쪽 빈자리(자 오른쪽 끝·'10' 칸을 가리지 않게, 타일 줄 오른쪽 옆)
       const prog = s.next / s.order.length;
-      Art.drawChar(c, Art.CH.prince, W - 70, 290, { t: T, scale: 0.34, erased: s.round === 0 ? 1 - prog * 0.5 : 0.5 - prog * 0.5, expr: s.phase === 'clear' ? 'joy' : 'worried', facing: -1 });
+      Art.drawChar(c, Art.CH.prince, W - 64, 470, { t: T, scale: 0.34, erased: s.round === 0 ? 1 - prog * 0.5 : 0.5 - prog * 0.5, expr: s.phase === 'clear' ? 'joy' : 'worried', facing: -1 });
       // 남은 하트
       for (let i = 0; i < s.maxH; i++) heartIcon(c, 40 + i * 30, 270, 11, i < s.hearts);
       // 타일
       s.tiles.forEach((tl, i) => {
         if (tl.placed) return;
         const r = this.tileRect(s, i), sh = Math.sin(tl.shake * 30) * tl.shake * 8, foc = s.cursor === i;
-        button(c, 't' + i, r.x + sh, r.y, r.w, r.h, tl.lab, { focus: foc, size: s.g === 3 ? 26 : 30, c1: '#fff6c8', c2: '#ffc93c', shadow: '#a86a00' });
+        button(c, 't' + i, r.x + sh, r.y, r.w, r.h, tl.lab, { focus: foc, size: s.step >= 10 ? 28 : 30, c1: '#fff6c8', c2: '#ffc93c', shadow: '#a86a00' });
       });
       if (s.phase === 'clear') txt(c, s.round === 0 ? '좋아요! 이번엔 거꾸로!' : '눈금 완성!', W / 2, 270, 30, '#ff5f9e', 'center', '#fff', 6);
     },
@@ -482,8 +481,12 @@ const Mini = (() => {
     },
     show(s, delay) { Object.assign(s, { phase: 'show', i: 0, t: -delay, pos: 0 }); },
     light(s, k, dur = 0.42) { s.lit[k] = dur; Sound.note(s.tones[k], dur + 0.1, 'sine', 0.2); Sound.note(s.tones[k] + 12, dur, 'triangle', 0.05); },
-    sc(s) { return s.n <= 4 ? 1.05 : s.n <= 6 ? 0.92 : 0.8; },
-    mx(s, i) { const gap = Math.min(190, (W - 150) / s.n); return W / 2 + (i - (s.n - 1) / 2) * gap; },
+    // 거울 자리: 한 줄에 다 들어가면 한 줄(패드 가로), 좁은 화면(세로 720 등)에서 거울끼리 겹치면 두 줄로 작게
+    two(s) { return Math.min(190, (W - 150) / s.n) < 96 * (s.n <= 4 ? 1.05 : s.n <= 6 ? 0.92 : 0.8) + 10; },
+    sc(s) { return this.two(s) ? 0.66 : s.n <= 4 ? 1.05 : s.n <= 6 ? 0.92 : 0.8; },
+    row(s, i) { if (!this.two(s)) return { i, n: s.n, r: 0 }; const n0 = Math.ceil(s.n / 2); return i < n0 ? { i, n: n0, r: 0 } : { i: i - n0, n: s.n - n0, r: 1 }; },
+    mx(s, i) { const q = this.row(s, i), per = this.two(s) ? Math.ceil(s.n / 2) : s.n, gap = Math.min(190, (W - 150) / per); return W / 2 + (q.i - (q.n - 1) / 2) * gap; },
+    my(s, i) { return this.two(s) ? (this.row(s, i).r ? 404 : 240) : 372; },
     update(s, dt, inp, tapId) {
       for (let k = 0; k < s.n; k++) s.lit[k] = Math.max(0, s.lit[k] - dt);
       s.t += dt;
@@ -504,7 +507,7 @@ const Mini = (() => {
       if (k == null && (inp.actP || inp.shootP)) k = s.cursor;
       if (k == null) return;
       if (k === s.seq[s.pos]) {
-        this.light(s, k, 0.28); s.pos++; sparkle(this.mx(s, k), 280, 10);
+        this.light(s, k, 0.28); s.pos++; sparkle(this.mx(s, k), this.my(s, k) - 92, 10);
         if (s.pos >= s.seq.length) { s.phase = 'clear'; s.t = 0; setTimeout(() => Sound.play('pickup'), 200); }
       } else {
         s.miss++; Sound.play('wrong'); s.phase = 'wrong'; s.t = 0;
@@ -514,9 +517,9 @@ const Mini = (() => {
     draw(c, s) {
       backdrop(c, '#24103a', '#4a2a72');
       header(c, `거울 기억 · ${s.seq.length - s.st + 1}/${s.end - s.st + 1}`, `거울 ${s.n}개가 빛나는 순서를 기억했다가 똑같이 눌러요!`);
-      const by = 372, sc = this.sc(s), hw = 48 * sc, top = 176 * sc;
+      const sc = this.sc(s), hw = 48 * sc, top = 176 * sc, two = this.two(s);
       for (let i = 0; i < s.n; i++) {
-        const x = this.mx(s, i), lit = Math.min(1, s.lit[i] * 4);
+        const x = this.mx(s, i), by = this.my(s, i), lit = Math.min(1, s.lit[i] * 4);
         Art2.mirror(c, x, by, sc, T, lit, i, false);
         btns.push({ id: 'm' + i, x: x - hw, y: by - 170 * sc, w: hw * 2, h: 180 * sc + 26 });
         if (s.phase === 'input' && s.cursor === i) { c.strokeStyle = '#fff36a'; c.lineWidth = 4; Art.roundRect(c, x - hw - 4, by - top, hw * 2 + 8, top + 8, 40 * sc); c.stroke(); }
@@ -524,7 +527,7 @@ const Mini = (() => {
       }
       for (let i = 0; i < 3; i++) heartIcon(c, 40 + i * 30, 112, 11, i >= s.miss);
       const msg = s.phase === 'show' ? `잘 보세요… (${s.seq.length}개)` : s.phase === 'input' ? `이제 따라 해요! (${s.pos}/${s.seq.length})` : s.phase === 'clear' ? '맞았어요!' : '앗, 틀렸어요! 다시 보여 줄게요';
-      txt(c, msg, W / 2, 448, 28, s.phase === 'wrong' ? '#ffb3c8' : '#fff36a', 'center', 'rgba(20,0,40,0.85)', 5);
+      txt(c, msg, W / 2, two ? 470 : 448, 28, s.phase === 'wrong' ? '#ffb3c8' : '#fff36a', 'center', 'rgba(20,0,40,0.85)', 5);
       Art.drawChar(c, Mini.heroCh || Art.CH.sarang, 70, 520, { t: T, scale: 0.5, facing: 1, expr: s.phase === 'wrong' ? 'worried' : 'determined', pose: s.phase === 'clear' ? 'cheer' : null });
     },
   };

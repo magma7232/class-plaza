@@ -224,22 +224,18 @@
       toast(touchUI ? '사랑 폭발 준비 완료! 필살 버튼을 눌러요' : '사랑 폭발 준비 완료! F 키를 눌러요', '#ffe680');
     }
   }
-  // 광장 퀴즈(../../quiz/quiz.js, back.js가 불러옴)를 맞히면 게임 속 보너스(2026-11-24):
-  // 처음 고른 답이 정답 → 사랑 게이지 +40·체력 가득 / 힌트를 보고 맞힘 → 사랑 게이지 +15
+  // 광장 퀴즈(../../quiz/quiz.js, back.js가 불러옴)를 맞히면 게임 속 보너스(2026-11-24 선생님: "문제를 풀면 확실한 어드밴티지"):
+  // 맞히면 사랑 게이지 가득 + 체력 가득 + 15초 무적. (2026-11-30부터 카드는 한 번만 — 예전 '힌트 보고 맞힘(second)' 작은 보상은 없어서 뺌)
   addEventListener('plaza-quiz', (e) => {
     const d = (e && e.detail) || {};
-    if (state !== 'play' || !player || player.dead || !(d.correct || d.second)) return;
-    const full = love >= 100;
-    // 2026-11-24 선생님: "문제를 풀면 확실한 어드밴티지" → 처음에 맞히면 사랑 게이지 가득 + 체력 가득 + 15초 무적, 힌트 보고 맞히면 게이지 +30 + 체력 가득
-    if (d.correct) {
-      gainLove(100); player.hp = player.max; player.shieldT = Math.max(player.shieldT || 0, 15); Sound.play('heal');
-      FX.burst(player.x, player.y, 70, 'star', 18, { speed: 200 });
-      toast('퀴즈 정답! 💖 사랑 게이지 가득 + 체력 가득 + 15초 무적!', '#ffe680');
-    } else { gainLove(30); player.hp = player.max; Sound.play('ding'); toast(full ? '퀴즈를 끝까지 풀었어요! 체력 가득' : '퀴즈를 끝까지 풀었어요! 사랑 게이지 +30, 체력 가득', '#d9f5ff'); }
+    if (state !== 'play' || !player || player.dead || !d.correct) return;
+    gainLove(100); player.hp = player.max; player.shieldT = Math.max(player.shieldT || 0, 15); Sound.play('heal');
+    FX.burst(player.x, player.y, 70, 'star', 18, { speed: 200 });
+    toast('퀴즈 정답! 💖 사랑 게이지 가득 + 체력 가득 + 15초 무적!', '#ffe680');
   });
   // '같이 하기'(서버로 친구와 연결)에서는 퀴즈를 열어도 게임을 멈추지 않아요(친구 화면에서 내가 멈춰 보이고, 돌아올 때 공격이 한꺼번에 오지 않게)
   window.PLAZA_QUIZ_NOPAUSE = () => mode === 'multi';
-  window.PLAZA_QUIZ_REWARD = { icon: '💖', big: '사랑 게이지 가득 + 체력 가득 + 15초 무적!', small: '사랑 게이지 +30 + 체력 가득' };
+  window.PLAZA_QUIZ_REWARD = { icon: '💖', big: '사랑 게이지 가득 + 체력 가득 + 15초 무적!' };
   // 꼭 푸는 문제(2026-11-25 선생님: "옆에서 고르는 퀴즈 말고, 하다 보면 꼭 풀어야 하고 풀면 이점"):
   //   ① 새 들판·숲·성에 처음 갈 때 '마음 문' ② 보스가 화나는 순간(빈틈) '심술 방패'. 고르는 ❓ 말풍선은 끔
   //   광장 밖(PLAZA_QUIZ 없음)·퀴즈를 끈 판은 바로 통과
@@ -1651,7 +1647,7 @@
     if (d.lines.length - d.i > 1 && canSkip()) {
       const sw = 112, sh = 30, sxr = x + w - sw - 12, syr = y - 15;
       Art.roundRect(ctx, sxr, syr, sw, sh, 15); ctx.fillStyle = 'rgba(90,60,130,0.92)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
-      ctx.font = F(14); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(touchUI ? '건너뛰기 ▶▶' : 'Esc 건너뛰기', sxr + sw / 2, syr + sh / 2 + 1);
+      ctx.font = F(14); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(touchUI ? '건너뛰기 ▶▶' : mode === 'solo' ? 'Tab 건너뛰기' : 'Esc 건너뛰기', sxr + sw / 2, syr + sh / 2 + 1);   // 혼자 하기의 Esc는 ⏸ 잠깐 멈춤(2026-11-30) → Tab
       d.skipRect = { x: sxr, y: syr, w: sw, h: sh };
     } else d.skipRect = null;
     const maxW = x + w - tx - 28;
@@ -2215,7 +2211,12 @@
   async function boot() {
     layout();
     addEventListener('resize', () => { clearTimeout(boot.rt); boot.rt = setTimeout(layout, 120); });
-    const fontWait = (document.fonts && document.fonts.load) ? Promise.race([document.fonts.load('20px Jua'), new Promise((r) => setTimeout(r, 2500))]) : Promise.resolve();
+    // 구글 주아는 글자 묶음(unicode-range)으로 나뉘어 와서 load('20px Jua')만으로는 한글 묶음을 안 기다린다 → 캔버스에 쓰는 한글을 같이 넘김.
+    // 배경 층(scenes.js '크레파스' 등)은 한 번 그려 두는 그림이라, 2.5초 안에 못 받았으면 받은 뒤 배경을 다시 그림(fontLate)
+    const FONT_TXT = '크레파스풀하~암심술다리가끊어졌어요풀방울3개로고쳐요통통z0123456789';
+    const fontReq = (document.fonts && document.fonts.load) ? document.fonts.load('20px Jua', FONT_TXT) : null;
+    let fontIn = false; if (fontReq) fontReq.then(() => { fontIn = true; }, () => {});
+    const fontWait = fontReq ? Promise.race([fontReq, new Promise((r) => setTimeout(r, 2500))]) : Promise.resolve();
     const pairs = await Promise.all(IMGS.map(loadImage));
     const m = {}; for (const [k, im] of pairs) if (im) m[k] = im;
     Art.setImages(m);
@@ -2224,6 +2225,7 @@
     await fontWait.catch(() => {});
     Q = C.newQ();
     map = Object.assign({ id: 'heart' }, SIM.MAPS.heart); scene = buildScene(map.theme, map.w);
+    if (fontReq && !fontIn) fontReq.then(() => { if (scene && map) { const sc = Scenes.build(map.theme, map.w); sc.rs = builtRS; sc.n = ++sceneN; scene = sc; } }, () => {});   // 늦게 온 글꼴: 지금 배경을 주아로 다시
     window.__warmMs = await warmUp(Object.values(m));
     $('loading').classList.add('hidden');
     showTitle();
