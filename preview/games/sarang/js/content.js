@@ -64,8 +64,8 @@ function makeContent(G) {
         G.say([
           L('sparkle', '와아, 멋진 큰 하트다! 안녕? 나는 꿈 요정 반짝이야.', 'joy'),
           L('sparkle', '하트 조각 하나가 꿈나라 쪽으로 떨어지는 걸 봤어. 내가 길을 알려 줄게!'),
-          L('sparkle', '몬스터들은 심술 기운에 물든 것뿐이야. 하트를 맞히면 착해져서 날아가! 계속 맞히면 콤보, 사랑 게이지가 가득 차면 "사랑 폭발"을 쓸 수 있어.'),
-          L('sparkle', G.touch ? '바닥에 동그란 표시가 생기면 얼른 피해! 대시 버튼으로 휙 피할 수 있고, 퍼지는 충격파는 점프로 넘어.' : '바닥에 동그란 표시가 생기면 얼른 피해! Shift로 휙 대시할 수 있고, 퍼지는 충격파는 점프로 넘어.'),
+          L('sparkle', '몬스터들은 심술 기운에 물든 것뿐이야. 하트를 맞히면 착해져서 날아가!'),
+          L('sparkle', '하트를 계속 맞히면 사랑 게이지가 가득 차. 사랑 게이지가 가득 차면 "사랑 폭발"을 쓸 수 있어!'),
           L('sparkle', '오른쪽 끝 포털을 타면 솜사탕 마을이야. 양 촌장님을 찾아가 봐! 가는 길에 상자도 부수고 버섯에서 통통 뛰어 봐~', 'joy'),
         ]);
       });
@@ -87,21 +87,7 @@ function makeContent(G) {
     if (is('clouds')) { G.say([L('mayor', `투덜 구름이 아직 ${8 - (Q().kills.cloud || 0)}마리 남았구나. 구름이 비를 뿌리는 자리를 잘 보렴.`)]); return; }
     G.say([L('mayor', '고맙다! 졸음이 싹 가시는구나. 공주님을 꼭 깨워 다오.', 'joy')]);
   }
-  function talkPink() {   // 예전 '양 세기' 미니게임은 없앰(2026-11-27 선생님) → 학년에 맞는 문제 카드 하나
-    if (!flag('sheepDone')) {
-      G.say([L('v4', '으앙… 잠이 안 와서 양을 세는데 자꾸 헷갈려. 머리를 쓰는 문제를 하나 풀면 잠이 솔솔 올 것 같아!', 'worried')], () =>
-        G.ask('분홍둥이와 문제를 같이 풀까요?', ['같이 풀자!', '나중에'], (i) => {
-          if (i !== 0) return;
-          G.quiz({ why: '분홍둥이와 같이 푸는 문제! 풀면 수면 모자를 받아요', icon: '🌙' }).then((r) => {
-            if (!r || !(r.correct || r.skipped)) { G.say([L('v4', '아깝다! 다음에 또 같이 풀자~', 'worried')]); return; }
-            setFlag('sheepDone'); G.giveHat('nightcap', '수면 모자');
-            G.say([L('v4', '고마워! 이제 꿀잠 잘 수 있겠다. 이건 내 수면 모자야. 선물!', 'joy')]);
-          });
-        }));
-      return;
-    }
-    G.say([L('v4', '수면 모자 잘 어울린다! 덕분에 꿀잠 잤어~', 'joy')]);
-  }
+  // 분홍둥이 문제 활동은 없앰(2026-11-30 선생님: "재미없어") — 그냥 말 거는 마을 친구
 
   // ================= 뒤척이 숲 =================
   const PART_SPOTS = { t1: 1, t3: 1, t5: 1 };
@@ -111,7 +97,7 @@ function makeContent(G) {
         L('owl', '후우~ 후우~ 밤손님이로구나. 나는 뭐든 고치는 부엉 장인이란다.'),
         L('me', '베개 성에 가야 해요! 잠든 공주님을 깨워야 하거든요.', 'determined'),
         L('owl', '베개 성 문은 "기상 나팔" 소리를 들어야 열린단다. 그런데 내 나팔이 그만 망가져 버렸어.', 'worried'),
-        L('owl', '코골이 버섯들이 내 맑은 방울을 꿀꺽 삼켜 버렸지 뭐냐. 버섯을 맑게 해 주면 방울을 돌려받을 수 있을 거야. 방울 5개!'),
+        L('owl', '코골이 버섯들이 내 맑은 방울을 꿀꺽 삼켜 버렸지 뭐냐. 버섯에게 사랑을 주면 방울을 돌려받을 수 있을 거야.'),
         L('owl', '그리고 나팔 부품 3개가 숲 어딘가로 흩어졌어. 수상한 덤불이나 바위, 상자를 "살펴보기" 해 보렴.'),
       ], () => step('trumpet'));
       return;
@@ -368,7 +354,7 @@ function makeContent(G) {
         G.npc('mayor', 820, 440, { talk: talkMayor, mark: () => (is('toCotton') ? '!' : null), chat: ['으아암~', '졸려… 쿨…', '구름 좀 걷어 다오~'] }),
         G.pad('pad_c1', 1300, 482, 'cloud', 1040), ...G.starArc(1300, 482, 5, 200),
         G.breakable('pil_c1', 260, 420, 'pillow'), G.breakable('pil_c2', 1000, 488, 'pillow'),
-        G.npc('villager4', 430, 462, { facing: 1, chat: ['양이 한 마리, 양이 두 마리…', '아, 또 헷갈렸다! 잠이 안 와~'], talk: talkPink, mark: () => (!flag('sheepDone') && at('toCotton') ? '?' : null) }),
+        G.npc('villager4', 430, 462, { facing: 1, chat: ['구름 침대는 폭신폭신해~', '솜사탕 마을 최고!'], talk: () => G.say([L('v4', '양 촌장님은 마을 가운데에 계셔. 졸음을 걷어 줄 친구를 찾고 계신대!')]) }),
         G.npc('villager2', 1150, 470, { chat: ['솜사탕 먹고 싶다~', '구름 위에서 통통!'], talk: () => G.say([L('v2', '뒤척이 숲에는 부엉 장인이 살아. 망가진 건 뭐든 고쳐 준대!')]) }),
         G.portal(90, 'heart', { toX: 1500 }),
         G.portal(1510, 'drowsy', { toX: 170, locked: () => !at('clouds'), lockMsg: '양 촌장 뭉게에게 먼저 이야기를 들어요!' }),
@@ -392,7 +378,7 @@ function makeContent(G) {
         G.breakable('t_b1', 760, 476, 'crate'), G.breakable('t_b2', 1450, 486, 'crate'), G.breakable('t_b3', 2100, 470, 'crate'),
         G.pad('t_p1', 1150, 480, 'mushroom'), ...G.starArc(1150, 480, 5), G.pad('t_p2', 1850, 440, 'mushroom'), ...G.starArc(1850, 440, 5),
         ...G.starLine(600, 740, 470, 4),
-        G.npc('owl', 1300, 430, { chat: ['후우~ 후우~', '버섯을 맑게 하면 방울이 나온단다!'], talk: talkOwl, mark: () => ((is('toOwl') || (is('trumpet') && inv('bell') >= 5 && inv('part') >= 3)) ? '!' : null) }),
+        G.npc('owl', 1300, 430, { chat: ['후우~ 후우~', '버섯에게 사랑을 주면 방울이 나온단다!'], talk: talkOwl, mark: () => ((is('toOwl') || (is('trumpet') && inv('bell') >= 5 && inv('part') >= 3)) ? '!' : null) }),
         forestSpot('t1', 480, 396, 'bush', ''),
         forestSpot('t2', 950, 392, 'rock', '도토리만 잔뜩 있어요. 다람쥐의 비밀 창고인가 봐요!'),
         forestSpot('t3', 1580, 400, 'box', ''),

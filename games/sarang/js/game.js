@@ -574,7 +574,7 @@
     if (combo >= 5 && combo % 5 === 0) Sound.play('combo', combo / 5);
     if (combo % 10 === 0) {
       const w = combo >= 50 ? '전설!' : combo >= 30 ? '최고예요!' : combo >= 20 ? '멋져요!' : '좋아요!';
-      FX.word(player.x, player.y, 180, `${combo} 콤보 ${w}`, '#ffe14a', 30); gainLove(10);
+      FX.word(player.x, player.y, 180, w, '#ffe14a', 30); gainLove(10);
     }
   }
   function updateShots(dt) {
@@ -1438,8 +1438,8 @@
     if (questPulse > 0) { ctx.save(); ctx.globalAlpha = Math.min(1, questPulse) * (0.5 + 0.5 * Math.sin(t * 14)); Art.roundRect(ctx, qx - 3, qy - 3, qw + 6, qh + 6, 16); ctx.lineWidth = 4; ctx.strokeStyle = '#fff36a'; ctx.stroke(); ctx.restore(); }
     ctx.fillStyle = '#ffb3d9'; ctx.font = F(13); ctx.textAlign = 'left'; ctx.fillText('★ 퀘스트', qx + 14, qy + 16);
     ql.forEach((l, i) => { ctx.fillStyle = i === 0 ? '#fff' : 'rgba(255,255,255,0.72)'; ctx.font = F(i === 0 ? 17 : 14); ctx.fillText(l, qx + 14, qy + 38 + i * 22, qw - 24); });
-    // 콤보
-    if (combo >= 2) {
+    // 콤보 숫자 표시는 없앰(2026-11-30 선생님: '콤보'라는 말 빼기) — 연속으로 맞히면 사랑 게이지 보너스만 그대로
+    if (false) {
       const cx = W - 70, cy = qy + qh + 52, sc = 1 + comboPop * 0.35, col = combo >= 30 ? '#ff7ad1' : combo >= 20 ? '#ffb02e' : combo >= 10 ? '#fff36a' : '#ffffff';
       ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.rotate(-0.06);
       ctx.font = F(44); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
@@ -1718,7 +1718,7 @@
   function showEnding() {
     const s = Q.stats, secs = Math.round(s.play), gr = s.grades || {};
     const gl = ['snoreKing', 'eraserBoss', 'devil'].map((k) => gr[k] || '-').join(' · ');
-    $('endStat').innerHTML = `플레이 시간 ${Math.floor(secs / 60)}분 ${secs % 60}초 · 맑게 한 몬스터 ${s.purified}마리<br>최고 콤보 ${s.bestCombo || 0} · 보스 등급 ${gl} · 기절 ${s.deaths}번`;
+    $('endStat').innerHTML = `플레이 시간 ${Math.floor(secs / 60)}분 ${secs % 60}초 · 맑게 한 몬스터 ${s.purified}마리<br>보스 등급 ${gl} · 기절 ${s.deaths}번`;
     $('ending').classList.remove('hidden'); document.body.classList.add('menu');
     Sound.playMusic('happy');
   }
