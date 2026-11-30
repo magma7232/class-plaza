@@ -709,7 +709,7 @@
     if (Y.lab) Y.lab.textContent = NET.name;
     Y.fur = FUR[NET.look[0]];
     Y.shirt = SHIRT[NET.look[1]];
-    if (NET.role === "teacher") { Y.fur = 16774374; Y.shirt = 3890139; } // 선생님이 '원래 모습'을 고르면 학생 화면의 원래 선생님 자리(Ct)와 같은 색(2026-11-30)
+    if (NET.role === "teacher") { Y.fur = 16774374; Y.shirt = 3890139; Y.sc = 1.18; } // 크기도 학생 화면의 선생님 자리(Ct.sc 1.18)와 같게(2026-11-30: 내 화면 = 학생 화면) · 선생님이 '원래 모습'을 고르면 학생 화면의 원래 선생님 자리(Ct)와 같은 색(2026-11-30)
     G.setLook(Y);
     if (NET.role === "teacher") {
       Y.hidden = NET.teacherWatching(G); // 반 활동(모이기·OX 퀴즈·월드)을 진행할 때만 보이지 않는 카메라, 자유 시간에는 내 캐릭터로 포털도 들어가요(2026-11-26)
@@ -907,18 +907,19 @@
       // 2026-11-30: 선생님도 고른 모습 그대로(하트 선생님 = "teacher" · 동물 · 원래 모습). 동물·원래 모습이면 입은 옷도
       var tc = null, tw = [];
       try {
-        tc = window.CHARS && NET.G ? CHARS.cur : store("plaza.tchar");
-        if (tc && tc !== "teacher" && window.CHARS && NET.G) { var tm = CHARS.wearMap(); for (var ts in tm) tw.push(tm[ts]); }
+        // 2026-11-30: 내 화면에 지금 그린 모습 그대로(CHARS.look: 바꾸는 중이면 앞 모습, 옷은 실제로 입힌 것) — 내 화면 = 학생 화면
+        if (window.CHARS && CHARS.look && NET.G) { var tl = CHARS.look(); tc = tl.c; tw = tl.w; }
+        else tc = store("plaza.tchar");
       } catch (e) {}
       if (!(tc === "orig" || known(tc))) { tc = "teacher"; tw = []; }
       return { c: tc, w: tw.slice(0, 10), v: NET.tvisible() && !(NET.G && NET.teacherWatching(NET.G)) ? 1 : 0, cr: NET.tcrown() ? 1 : 0 };
     }
     var C = window.CHARS, c = null, w = [];
     try {
-      if (C && NET.G) {
-        c = C.cur;
-        var m = C.wearMap();
-        for (var s in m) w.push(m[s]);
+      if (C && NET.G && C.look) {
+        var L2 = C.look(); // 내 화면에 지금 그린 모습 그대로(2026-11-30)
+        c = L2.c;
+        w = L2.w;
       } else {
         c = store("plaza.char");
         var m2 = JSON.parse(store("plaza.wear") || "{}"), own = JSON.parse(store("plaza.items") || "[]");
