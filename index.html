@@ -9477,7 +9477,7 @@ return{
   if(S.loc==="village"&&(cur==="night"&&stage>=4||celebT>0)){celebT-=dt,fwT-=dt;if(fwT<=0){fwT=celebT>0?.5:3+Math.random()*4,fire(de.x+(Math.random()-.5)*16,de.z-8+(Math.random()-.5)*8),Math.random()<.5&&ht.pop()}}}
 }})();
 /* 랜드마크 놀이: 우물·시계탑·분수·풍차 앞에서 단추를 누르면 작은 일이 생겨요 */
-let LMT=0,LMP=[["wish",32.5,6.4,2.2],["bell",-32.5,6.6,2],["coin",0,40.6,2.6],["coin",0,34.4,2.6],["spin",-30,-41.6,2.4]];
+let LMT=0,LMP=[["bell",-32.5,6.6,2],["coin",0,40.6,2.6],["coin",0,34.4,2.6],["spin",-30,-41.6,2.4]];
 function LMK(){for(let[k,x,z,r]of LMP)if(Math.hypot(Y.x-x,Y.z-z)<r)return k;return""}
 function LMA(k){if(!k||!LMP.some(a=>a[0]===k))return!1;if(C<LMT)return!0;LMT=C+1.4;let em=window.NET&&NET.emo?e2=>NET.emo(e2):()=>{};
 if(k==="wish"){fs(32.5,1.3,5,18,16766011,2.6),ht.ding(),Kt(Y,["소원이 이루어질 거야! ✨","오늘도 행복하게! 🍀","친구랑 사이좋게! 💕","맛있는 급식 나와라! 🍚","키가 쑥쑥! 🌱"][Math.random()*5|0],2.6),em("🪙")}

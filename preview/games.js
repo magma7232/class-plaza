@@ -410,7 +410,7 @@
   // 게임 파일은 games/ 안(원본은 games/원본_*.html, back.js·uriban_bridge.js를 붙인 것은 캐릭터3D/pipeline/uriban_inject.py가 만듦)
   var COOP = "둘이서 방 번호 4자리로 만나요.";
   var DOORS = [
-    { key: "pyramid", name: "피라미드 대탈출", emoji: "🏺", goal: "미라를 피해 출구까지 달려요!", ext: "games/pyramid_run.html", wid: "pyramid_run", color: 0xffc37a, params: { play: "" }, acc: "pyramid", noChar: true, wish: true },   // noChar: 피라미드는 char=0/1(사랑둥이/왕자)이라 광장 동물 이름을 넘기면 고른 왕자가 풀림 · wish: 소원 우물이라 카드에 소원 빌기도
+    { key: "pyramid", name: "피라미드 대탈출", emoji: "🏺", goal: "미라를 피해 출구까지 달려요!", ext: "games/pyramid_run.html", wid: "pyramid_run", color: 0xffc37a, params: { play: "" }, acc: "pyramid", noChar: true },   // noChar: 피라미드는 char=0/1(사랑둥이/왕자)이라 광장 동물 이름을 넘기면 고른 왕자가 풀림 (소원 빌기는 2026-11-30 없앰)
     { key: "giant", name: "거인과 꼬마", emoji: "👣", goal: "거인과 꼬마가 힘을 합쳐요. " + COOP, ext: "games/giant.html", wid: "giant", color: 0xb197fc },
     { key: "jelly", name: "젤리와 팡", emoji: "🍯", goal: "꿀젤리와 불꽃 친구가 힘을 합쳐요. " + COOP, ext: "games/jelly.html", wid: "jelly", color: 0xffc94d },
     { key: "magnet", name: "자석 친구", emoji: "🧲", goal: "N과 S 자석이 당기고 밀어요. " + COOP, ext: "games/magnet.html", wid: "magnet", color: 0x8ec5ff },
@@ -548,18 +548,6 @@
         },
       },
     ];
-    // 소원 우물: 원래 있던 '소원 빌기'와 같은 자리라 두 가지를 한 창에서 고르게(검토: 소원 빌러 온 아이에게 게임 창만 떴다)
-    if (best.wish)
-      btns.push({
-        label: "🌠 소원 빌기",
-        fn: function () {
-          dSkip = dAsk;
-          dAsk = null;
-          G.fns.$i();
-          var a = document.getElementById("act");
-          if (a) a.click();
-        },
-      });
     G.fns.sa(best.emoji + " " + best.name, "들어갈까요?", "<div>" + best.goal + "</div>" + lockNote(best) + coinNote(best), btns.concat([
       {
         label: coinLabel(best),
