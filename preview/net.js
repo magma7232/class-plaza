@@ -551,6 +551,8 @@
         if (typeof m.board === "string") NET.boardText = m.board;
         NET.recallLeft = m.recall || 0;
         NET.fr3d = m.fr3d !== false; // 옛 서버(칸 없음)는 켬 — 그래도 친구 모습(lk)이 안 오니 모두 구슬 캐릭터
+        NET.frz = !!m.frz; // 얼음(2026-11-30, 옛 서버는 칸 없음 = 얼음 아님)
+        NET.frzKnown = "frz" in m;
         if (m.grade >= 1 && m.grade <= 6 && window.PLAZA_SET_GRADE) PLAZA_SET_GRADE(m.grade, "server"); // 선생님이 정한 우리 반 학년(grade.js)
         else if (m.role === "teacher" && window.PLAZA_GRADE && NET.cloud) { try { NET.cloud.send({ t: "grade", g: PLAZA_GRADE() }); } catch (e) {} } // 반 학년을 아직 안 정했으면 선생님 기기의 학년(🎓 표시)을 반 학년으로(검토)
         if (window.PLAZA_WORLDS) { if (m.worlds) PLAZA_WORLDS.onServer(m.worlds, true); else if (PLAZA_WORLDS.noServer) PLAZA_WORLDS.noServer(); } // 월드 잠금(worlds.js)
@@ -569,6 +571,18 @@
           NET.setBoard(NET.boardText, false);
           NET.applyProg(false);
           if (NET.recallLeft) NET.startRecall(NET.recallLeft);
+          NET.setFreeze(NET.frz);
+        }
+        return;
+      case "freeze":
+        NET.frzKnown = true;
+        NET.setFreeze(!!m.on);
+        return;
+      case "yard": // 친구가 마당을 바꿈(2026-11-30) → 그 집 앞 마당을 다시 그림
+        NET.yards = NET.yards || {};
+        if (typeof m.k === "number") {
+          NET.yards[m.k] = m.yard || [];
+          NET.drawYard(m.k);
         }
         return;
       case "join":
@@ -640,10 +654,14 @@
         if (window.PLAZA_WORLDS) PLAZA_WORLDS.onServer(m.w, false); // 월드 잠금: 선생님이 바꿨거나 순서대로 모드로 저절로 열림
         return;
       case "plot":
+        var oldK = NET.plots[m.name];
         for (var pn in NET.plots) if (NET.plots[pn] === m.k && pn !== m.name) delete NET.plots[pn]; // 돌려받은 집은 옛 주인 이름을 지워요
         if (m.k == null) delete NET.plots[m.name];
         else NET.plots[m.name] = m.k;
         NET.relabel();
+        // 내가 들어온 뒤 새로 주인이 생긴 집에도 울타리·마당(2026-11-30: 예전엔 다시 들어와야 보였음). 돌려받은 집은 마당을 비움
+        if (typeof m.k === "number") { if (NET.yards) delete NET.yards[m.k]; NET.drawYard(m.k); }
+        if (typeof oldK === "number" && oldK !== m.k && ownerOf(oldK) == null) NET.drawYard(oldK, true);
         return;
       case "recall":
         NET.startRecall(m.sec | 0);
@@ -654,7 +672,8 @@
         NET.applyProg(m.stars > before && m.name ? m : null);
         return;
       case "home":
-        NET.onHome(m);
+        if (m.up) NET.onHomeUp(m);
+        else NET.onHome(m);
         return;
     }
   };
@@ -680,6 +699,66 @@
     d.style.cssText = "position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(30,45,70,.72);font-family:inherit";
     d.innerHTML = '<div style="background:#fff;border-radius:24px;padding:26px 24px;max-width:88vw;width:420px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.3)"><div style="font-size:44px">🔒</div><div style="font-size:24px;font-weight:900;margin:6px 0">수업 문이 닫혔어요</div><div style="font-size:16px;color:#5a6b80;font-weight:700;line-height:1.5">오늘 활동은 여기까지예요.<br>다음 수업 때 다시 만나요!</div></div>';
     document.body.appendChild(d);
+  };
+
+  // ---------------------------------------------------------------- 얼음(2026-11-30)
+  // 선생님 판 「❄️ 얼음」 하나: 누르면 얼음, 다시 누르면 풀림. 서버가 기억해서 얼음인 동안 새로 들어오거나 다시 붙은 학생도 얼어요(hi.frz).
+  // 학생 화면은 freeze.js(광장·게임 같이 씀)가 덮는 판 + 누르기·자판 막기. 광장은 그림은 계속 돌고(친구 연결·위치), 내 캐릭터만 멈춰요
+  NET.frz = false;
+  NET.loadFreeze = function (cb) {
+    if (window.PLAZA_FREEZE) return cb && cb();
+    (NET.frzWait = NET.frzWait || []).push(cb);
+    if (NET.frzLoading) return;
+    NET.frzLoading = true;
+    var sc = document.createElement("script");
+    sc.src = "freeze.js?v=1";
+    sc.onload = function () { var w = NET.frzWait; NET.frzWait = []; w.forEach(function (f) { f && f(); }); };
+    sc.onerror = function () { NET.frzLoading = false; };
+    document.head.appendChild(sc);
+  };
+  NET.setFreeze = function (on) {
+    NET.frz = !!on;
+    if (NET.role === "teacher") return NET.updateFreezeBtn();
+    if (!on && !window.PLAZA_FREEZE) return;
+    NET.loadFreeze(function () {
+      var was = PLAZA_FREEZE.on();
+      PLAZA_FREEZE.set(NET.frz, { hold: false });
+      var G = NET.G;
+      if (NET.frz && !was && G && G.Y) {
+        try { G.tp(G.Y.x, G.Y.z, G.Y.ang); } catch (e) {} // 누르고 간 걷기 목표(톡 눌러 걷기)를 멈춰요
+        NET.lastSent = null;
+      }
+    });
+  };
+  // 선생님 판 단추·얼음 중 표시
+  NET.updateFreezeBtn = function () {
+    var b = $("npFreeze");
+    if (b) {
+      b.classList.toggle("sel", NET.frz);
+      b.innerHTML = NET.frz ? "☀️ 얼음 풀기 (땡!)<small>지금 학생 화면이 얼어 있어요</small>" : "❄️ 얼음<small>누르면 학생 화면이 모두 멈춰요</small>";
+      b.style.background = NET.frz ? "#ffe066" : "";
+    }
+    var c = $("frzChip");
+    if (NET.role === "teacher" && NET.frz) {
+      if (!c) {
+        c = document.createElement("button");
+        c.id = "frzChip";
+        c.type = "button";
+        c.style.cssText = "position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:59;border:3px solid #74c0fc;border-radius:999px;background:#e7f5ff;color:#1864ab;font-weight:900;font-size:16px;line-height:1.2;font-family:inherit;padding:8px 16px;box-shadow:0 6px 18px rgba(30,60,100,.25)";
+        c.onclick = function () { NET.freezeToggle(); };
+        document.body.appendChild(c);
+      }
+      c.textContent = "❄️ 얼음 중 · 누르면 풀기";
+      c.hidden = false;
+    } else if (c) c.hidden = true;
+  };
+  NET.freezeToggle = function () {
+    if (NET.role !== "teacher" || !NET.cloud) return;
+    if (!NET.frzKnown) {
+      NET.G && NET.G.fns.Ln("❄️ 얼음", "서버를 새로 올려야 쓸 수 있어요", "수업이 끝난 뒤 서버를 다시 올리면 생겨요", 5);
+      return;
+    }
+    NET.cloud.send({ t: "freeze", on: !NET.frz });
   };
 
   NET.onCloudClosed = function () {
@@ -750,6 +829,8 @@
     NET.setBoard(NET.boardText, false);
     NET.applyProg(false);
     if (NET.recallLeft) NET.startRecall(NET.recallLeft);
+    NET.setFreeze(NET.frz);
+    if (NET.role === "student") NET.loadFreeze(); // 얼음이 오면 바로 덮을 수 있게 미리(작은 파일)
     if (NET.role === "student" && new URLSearchParams(location.search).get("gather") === "1") {
       try {
         var u2 = new URL(location.href);
@@ -857,9 +938,10 @@
   };
   // 선생님 기기: 반 활동을 진행하는 동안만 내 캐릭터를 숨기고(보이지 않는 카메라), 자유 시간에는 보여요.
   // 예전에는 늘 숨겨서, 패드 화면을 껐다 켜며 다시 들어오면(새로 불러오기) 갑자기 내 캐릭터가 사라지고 포털에도 못 들어갔어요(2026-11-26 선생님)
+  // 2026-11-30: 모이기(gather)는 빼요 — 학생들이 선생님 앞에 모이는 때라 선생님 캐릭터가 보여야 하고, 예전에는 모이기 45초 동안 선생님이 사라졌어요
   NET.teacherWatching = function (G) {
     var S = G && G.S;
-    return !!S && (S.mode !== "free" || S.loc === "arena");
+    return !!S && ((S.mode !== "free" && S.mode !== "gather") || S.loc === "arena");
   };
   // ---------------------------------------------------------------- OX 퀴즈: 틀리면 원 밖에서 구경(2026-11-30 선생님)
   // "틀린 학생은 자동으로 원 밖으로 나가고, 그 퀴즈가 끝날 때까지 원 안에 다시 못 들어오게"
@@ -1234,6 +1316,8 @@
       switch (e.f) {
         case "ua":
           NET.allow.ua = t + 4;
+          // 학생이 집·월드 안이면 하지 않아요: 같이 온 recall이 gatherNow로 데리고 나오는데, ua도 문을 나서게 하면 화면 전환(ra)이 겹쳐 앞 것이 사라짐(2026-11-30)
+          if (NET.role === "student" && (G.S.loc !== "village" || G.S.deco)) break;
           G.fns.ua();
           break;
         case "ho":
@@ -1846,7 +1930,7 @@
     if (NET.statusMsgUntil && now() < NET.statusMsgUntil) return;
     var ok = NET.cloud && NET.cloud.ready;
     var n = NET.studentCount();
-    var txt = ok ? "🟢 " + NET.room + " · 친구 " + n + "명" : "🔄 다시 연결하는 중…";
+    var txt = ok ? "💚 " + NET.room + " · 친구 " + n + "명" : "🔄 다시 연결하는 중…";
     if (NET.groupLink && NET.arena && NET.arena.mode === "group") {
       var s = NET.groupLink.status();
       txt += s === "p2p" ? " · 모둠 직접 연결" : s === "cloud" ? " · 모둠 서버 연결" : " · 모둠 연결 중";
@@ -1868,6 +1952,8 @@
     var gbox = document.createElement("div");
     gbox.id = "netGate";
     gbox.innerHTML =
+      // 얼음(2026-11-30): 패널 맨 위 단추 하나(누르면 얼음, 다시 누르면 풀림)
+      '<div class="pg"><button class="pb wide main" id="npFreeze"></button></div>' +
       '<h3>🚪 수업 문</h3><div id="npGateTxt" style="font-size:14px;font-weight:800;margin:2px 2px 8px"></div>' +
       '<div class="pg"><button class="pb" data-h="1">1시간 열기</button><button class="pb" data-h="2">2시간 열기</button><button class="pb" data-h="3">3시간 열기</button><button class="pb" data-h="0">지금 닫기</button></div>' +
       // 선생님 캐릭터(2026-11-29 선생님: "집중할 때는 선생님 캐릭터를 보고, 숨기면 몰래 관리 감독") — 반 활동(모이기·OX·월드) 중에는 언제나 숨김
@@ -1923,6 +2009,8 @@
       NET.cloud.send({ t: "fr3d", on: false });
     };
     NET.updateFr3dBtn();
+    $("npFreeze").onclick = function () { NET.freezeToggle(); };
+    NET.updateFreezeBtn();
     gbox.querySelectorAll("[data-h]").forEach(function (b) {
       b.onclick = function () {
         NET.cloud.send({ t: "gate", hours: +b.getAttribute("data-h") });
@@ -2011,7 +2099,7 @@
     for (var n in NET.plots || {}) owned[NET.plots[n]] = 1;
     for (var k = 0; k < D.length; k++) {
       D[k].owned = !!owned[k];
-      if (owned[k]) delete D[k].fence; // 마당과 겹치지 않게
+      delete D[k].fence; // 마당과 겹치지 않게 — 나중에 주인이 생기는 집도 있어서(2026-11-30) 서버 반에서는 모든 집의 작은 울타리를 뺌
     }
     var mk = NET.role === "student" && NET.myPlot != null && D[NET.myPlot] ? NET.myPlot : -1;
     if (mk >= 0) {
@@ -2103,6 +2191,27 @@
   NET.visitDoor = function () {
     var h = NET.G.D[NET.visiting ? NET.visiting.k : 0];
     return { x: h.x, z: h.z + 2.05 };
+  };
+  // 구경하는 동안 친구가 방을 바꿈(2026-11-30) → 지금 보고 있는 방을 새것으로. 서버는 그 집 안(l = h:집 번호)에 있는 사람에게만 보내요
+  NET.onHomeUp = function (m) {
+    var G = NET.G, V = NET.visiting;
+    if (!G || !V || V.owner !== m.name || G.S.loc !== "room" || !m.home) return;
+    G.loadRoom(Array.isArray(m.home.room) ? m.home.room : G.Wi.room.start, m.home.rs);
+    if (window.HOME && HOME.showWall) HOME.showWall(m.home.wall);
+    NET.homeUpN = (NET.homeUpN || 0) + 1; // 점검용
+  };
+  // 집 k의 마당을 서버 기록대로 다시 그림(친구 집: 원본 '친구들의 마당' PLAZA_YARD · 선생님 화면의 '내 집' 자리: loadHome)
+  NET.drawYard = function (k, gone) {
+    var G = NET.G;
+    if (!G || !G.D || !G.D[k]) return;
+    var y = NET.yards && NET.yards[k];
+    if (G.D[k].mine) {
+      if (NET.role === "teacher") G.loadHome({ yard: Array.isArray(y) ? y : null, room: [] });
+      return; // 학생의 내 집은 내 기기 것 그대로
+    }
+    if (window.PLAZA_YARD) {
+      try { PLAZA_YARD(k, gone ? false : Array.isArray(y) ? y : null); } catch (e) { console.warn("yard", e); }
+    }
   };
   NET.endVisit = function () {
     if (!NET.visiting) return;
@@ -2330,11 +2439,32 @@
   };
 
   // ---------------------------------------------------------------- 10초 뒤 모두 광장으로
+  // 2026-11-30 선생님: 「광장으로 모이기」를 누르면 걸어오는 게 아니라 순간이동으로 바로 모이게(집 안에 있는 학생도 나와서).
+  // 광장에 있는 학생은 바로(수 세기 없음), 포털 게임 안의 학생은 back.js가 짧게(4초) "선생님이 불러요!"를 보여 준 뒤 광장으로 돌아와 순간이동(gather=1).
+  // 옛 서버도 recall {sec}을 알아서 그대로 돼요(옛 광장은 4초를 센 뒤 모임)
+  // 4초 안에 한 번 더 누르면 게임 속 친구 부르기만 취소(광장 학생은 이미 모였음)
   NET.recall = function () {
     if (NET.role !== "teacher") return;
-    NET.cloud.send({ t: "recall", sec: NET.recallT ? 0 : 10 }); // 세는 중에 한 번 더 누르면 취소
+    if (NET.recallAt && Date.now() - NET.recallAt < 4000) {
+      NET.recallAt = 0;
+      NET.cloud.send({ t: "recall", sec: 0 });
+    } else {
+      NET.recallAt = Date.now();
+      NET.cloud.send({ t: "recall", sec: 4 });
+      setTimeout(NET.updateGatherBtn, 4100);
+    }
+    NET.updateGatherBtn();
   };
   NET.startRecall = function (sec) {
+    if (sec > 0 && NET.G) { // 광장에 있으면 수를 세지 않고 바로 모여요
+      clearInterval(NET.recallT);
+      NET.recallT = null;
+      NET.recallLeft = 0;
+      var rb = $("recallBox");
+      if (rb) rb.hidden = true;
+      NET.gatherNow(false);
+      return;
+    }
     clearInterval(NET.recallT);
     NET.recallT = null;
     var el = $("recallBox");
@@ -2376,7 +2506,24 @@
   };
   NET.updateGatherBtn = function () {
     var b = $("pGather");
-    if (b && NET.online) b.textContent = NET.recallT ? "⏹ 모이기 취소" : "📣 모두 광장으로 (10초)";
+    if (b && NET.online) b.innerHTML = NET.recallAt && Date.now() - NET.recallAt < 4000 ? "⏹ 게임 속 친구 부르기 취소<small>광장 친구는 이미 모였어요</small>" : "📣 광장으로 모이기<small>바로 순간이동 · 게임 속 친구도</small>";
+  };
+  // 모이는 자리(2026-11-30): 예전엔 무작위 원 안이라 20명이 모이면 서로 겹쳐서 캐릭터가 묻혔어요 → 이름 순서로 줄을 서요(한 줄에 7명, 무대 쪽을 봄)
+  // 기기마다 같은 학생 목록이면 같은 자리(서버가 이름 순서를 따로 정하지 않아도 됨). 막힌 곳(나무·의자)이면 조금 옆·뒤로
+  var GATHER = { z0: 1.6, dx: 1.35, dz: 1.6, row: 7, tx: 0, tz: -1.2 }; // 뒷줄(카메라 쪽)은 반 칸 비켜 서서 앞줄 친구를 가리지 않게
+  NET.gatherSpot = function () {
+    var names = [NET.name];
+    for (var id in NET.peers) if (NET.peers[id].role === "student" && NET.peers[id].name !== NET.name) names.push(NET.peers[id].name);
+    names.sort(function (a, b) { return a < b ? -1 : a > b ? 1 : 0; });
+    var i = Math.max(0, names.indexOf(NET.name)), n = names.length, R = GATHER.row;
+    var row = Math.floor(i / R), col = i % R, cnt = Math.min(R, n - row * R);
+    var x = (col - (cnt - 1) / 2) * GATHER.dx + (row % 2 ? GATHER.dx / 2 : 0), z = GATHER.z0 + row * GATHER.dz;
+    var G = NET.G;
+    if (G && G.blk) {
+      var tries = [[0, 0], [0.45, 0], [-0.45, 0], [0, 0.5], [0.6, 0.5], [-0.6, 0.5], [0, -0.5], [0.9, 0], [-0.9, 0]];
+      for (var k = 0; k < tries.length; k++) if (!G.blk(x + tries[k][0], z + tries[k][1], 0.35)) { x += tries[k][0]; z += tries[k][1]; break; }
+    }
+    return { x: x, z: z, i: i, n: n };
   };
   NET.gatherNow = function (quiet) {
     var G = NET.G;
@@ -2385,15 +2532,17 @@
       NET.allow.ua = 0;
       G.fns.uc(function () {
         G.fns.ua();
-        G.tp(0, 10, Math.PI);
+        G.tp(GATHER.tx, GATHER.tz, 0); // 학생들 앞(무대 쪽)에 서서 학생들을 봐요. 모이기 동안에도 숨지 않음(teacherWatching)
+        NET.lastSent = null;
       });
       return;
     }
     G.fns.uc(function () {
-      var a = Math.random() * Math.PI * 2,
-        r = Math.sqrt(Math.random()) * 5.2;
-      G.tp(Math.cos(a) * r, 4.5 + Math.sin(a) * r * 0.75, Math.PI);
-      if (!quiet) G.fns.Ln("📣 선생님", "모두 광장에 모였어요!", "무대 앞 칠판을 봐요", 5);
+      var sp = NET.gatherSpot();
+      G.tp(sp.x, sp.z, Math.PI);
+      NET.lastSent = null; // 새 자리를 바로 친구들에게
+      NET.sendT = 0;
+      if (!quiet) G.fns.Ln("📣 선생님", "모두 광장에 모였어요!", "선생님을 봐요", 5);
     });
   };
 

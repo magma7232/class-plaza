@@ -139,7 +139,10 @@
         wsOk = true;
         tries = 0;
         if (m.recall) startRecall(m.recall);
+        if ("frz" in m) freeze(!!m.frz); // 얼음인 동안 새로 연 게임·다시 붙은 게임도 얼어요(옛 서버는 칸 없음)
         flushClears();
+      } else if (m.t === "freeze") {
+        freeze(!!m.on);
       } else if (m.t === "closed") {
         dead = true;
         block();
@@ -186,6 +189,26 @@
       }
     }
   }
+  // 얼음(2026-11-30 선생님: "얼음이면 학생 패드는 광장·집·게임 어디에 있든 선생님이 풀 때까지 아무것도 못 하게"):
+  // 서버가 이 지켜보기 연결로 {t:'freeze', on}을 보내면 ../freeze.js(광장과 같이 씀)가 화면을 덮고 누르기를 막고 게임을 멈춰요(친구 판은 입력만 막음).
+  // 선생님 기기(teacher=1)는 얼지 않아요. 받는 편지만 늘어서(보내는 편지는 그대로) 무료 사용량은 그대로예요
+  var frzOn = false, frzLoading = false;
+  function loadFreeze(cb) {
+    if (window.PLAZA_FREEZE) return cb && cb();
+    if (frzLoading) { if (cb) setTimeout(function () { loadFreeze(cb); }, 300); return; }
+    frzLoading = true;
+    var sc = document.createElement("script");
+    try { sc.src = new URL("../freeze.js?v=1", me && me.src ? me.src : location.href).href; } catch (e) { sc.src = "../freeze.js?v=1"; }
+    sc.onload = function () { cb && cb(); };
+    sc.onerror = function () { frzLoading = false; };
+    (document.head || document.documentElement).appendChild(sc);
+  }
+  function freeze(on) {
+    if (window.PLAZA_TEACHER && PLAZA_TEACHER()) return;
+    frzOn = on;
+    if (!on && !window.PLAZA_FREEZE) return;
+    loadFreeze(function () { PLAZA_FREEZE.set(frzOn, { hold: true }); });
+  }
   var helloTries = 0;
   function hello() {
     fetch("/api/hello", { cache: "no-store" })
@@ -200,6 +223,7 @@
         if (!j || j.app !== "uriban-plaza") return; // 광장 서버가 없는 곳
         if (!ROOM || !q.get("ticket")) return block();
         connect();
+        if (!(window.PLAZA_TEACHER && PLAZA_TEACHER())) loadFreeze(); // 얼음 판을 미리(작은 파일 하나)
       })
       .catch(function () {
         // 인터넷이 잠깐 끊겼으면 조금 뒤에 다시 물어봐요
@@ -324,7 +348,7 @@
     fsIcon();
     onBody(function () { document.body.appendChild(fs); dodge(); });
   }
-  // 옆에 붙는 작은 동그라미 단추들(⛶ 전체 화면, 🧑‍🏫 선생님 점검 10번): '광장으로' 옆에 차례로 붙고 함께 비켜 앉음
+  // 옆에 붙는 작은 동그라미 단추들(⛶ 전체 화면, 👩‍🏫 선생님 점검 10번): '광장으로' 옆에 차례로 붙고 함께 비켜 앉음
   var side = [];
   function sideOn() { var n = 0; if (fs && fs.isConnected) n++; side.forEach(function (x) { if (x.isConnected) n++; }); return n; }
   function isSide(el) { if (fs && (el === fs || fs.contains(el))) return true; for (var i = 0; i < side.length; i++) if (el === side[i] || side[i].contains(el)) return true; return false; }
@@ -337,7 +361,7 @@
       k++;
     });
   }
-  window.__plazaDock = function (btn) {   // 10번이 🧑‍🏫 단추를 여기 붙임
+  window.__plazaDock = function (btn) {   // 10번이 👩‍🏫 단추를 여기 붙임
     side.push(btn);
     onBody(function () { document.body.appendChild(btn); placeFs(); dodge(); });
   };
@@ -394,7 +418,7 @@
     placeFs();
     if (!b || !b.isConnected || armed) return;
     var r0 = b.getBoundingClientRect();
-    var fw = 44 * sideOn();   // ⛶·🧑‍🏫 단추 자리까지 함께 비킴
+    var fw = 44 * sideOn();   // ⛶·👩‍🏫 단추 자리까지 함께 비킴
     // 퀴즈 카드처럼 이 단추보다 위에 덮인 판이 있으면 그동안은 자리를 그대로 둬요(덮인 동안 게임 단추가 '안 보임'으로 재져서 단추 위로 돌아오던 것)
     if (document.elementFromPoint) {
       var top = document.elementFromPoint(Math.min(Math.max(r0.left + r0.width / 2, 0), innerWidth - 1), Math.min(Math.max(r0.top + r0.height / 2, 0), innerHeight - 1));
@@ -703,7 +727,7 @@
 
 /* 10) 선생님 점검 도구(2026-11-26 선생님: "마지막 장소·마지막 레벨·깼을 때 화면을 확인하려면 30분씩 걸린다. 선생님 모드로 들어가면
  *  모든 게 해제돼 있고 바로 원하는 판·마지막 단계·끝 화면으로").
- *  - 선생님 기기(PLAZA_TEACHER(), 0-2번)에만 작은 「🧑‍🏫」 단추: '🏠 광장으로'·⛶ 옆(4번 비켜 앉기 규칙 그대로).
+ *  - 선생님 기기(PLAZA_TEACHER(), 0-2번)에만 작은 「👩‍🏫」 단추: '🏠 광장으로'·⛶ 옆(4번 비켜 앉기 규칙 그대로).
  *    광장으로 단추가 없는 게임(새 게임 4개·파일로 연 것)은 왼쪽 가운데. 누르면 '바로 가기' 창.
  *  - 게임이 주는 약속: window.PLAZA_TEACHER_JUMPS = function () { return [{ label: '3층부터', fn: function () {…}, group: '층', icon: '🏰' }, …]; }
  *    (배열도 됨, 창을 열 때마다 다시 물음 → 지금 화면에 맞는 목록을 줄 수 있음). back.js는 게임 파일보다 늦게 읽혀도 상관없음(창을 열 때 읽음).
@@ -755,7 +779,7 @@
     close();
     var items = list();
     ov = document.createElement("div"); ov.id = "ptOv";
-    var h = '<div class="ptC" role="dialog" aria-label="선생님 점검"><div class="ptH"><b>🧑‍🏫 선생님 점검 · 바로 가기</b><button type="button" class="ptX" aria-label="닫기">✕</button></div>' +
+    var h = '<div class="ptC" role="dialog" aria-label="선생님 점검"><div class="ptH"><b>👩‍🏫 선생님 점검 · 바로 가기</b><button type="button" class="ptX" aria-label="닫기">✕</button></div>' +
       '<div class="ptS">선생님 기기에서만 보여요 · 반 별·선물·깬 기록에 안 들어가요</div>';
     if (!items.length) h += '<div class="ptS" style="font-size:15px;color:#2b3a4f">이 화면에는 바로 가기가 없어요. 게임을 시작한 뒤 다시 눌러 보세요.</div>';
     var g0 = null, open0 = false;
@@ -782,7 +806,7 @@
         if (!it.keep) close();
         var r = it.fn();
         if (r && typeof r.then === "function") r.then(null, fail);
-        toast("🧑‍🏫 " + it.label);
+        toast("👩‍🏫 " + it.label);
       } catch (er) { fail(er); }
     });
     (document.body || document.documentElement).appendChild(ov);
@@ -790,7 +814,7 @@
   open.close = close;
   window.PLAZA_TEACHER_MENU = open;
   var tb = document.createElement("button");
-  tb.id = "plazaTeach"; tb.type = "button"; tb.textContent = "🧑‍🏫"; tb.setAttribute("aria-label", "선생님 점검");
+  tb.id = "plazaTeach"; tb.type = "button"; tb.textContent = "👩‍🏫"; tb.setAttribute("aria-label", "선생님 점검");
   tb.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); ov ? close() : open(); });
   ["pointerdown", "touchstart", "mousedown", "touchend"].forEach(function (t) { tb.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
   if (window.__plazaDock) window.__plazaDock(tb);

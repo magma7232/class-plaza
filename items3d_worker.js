@@ -1418,7 +1418,7 @@ self.window = self;
       m.ell(0.024, 0.04, 0.02, Gd, X([0, y0 + D.r * 0.06, D.cz + D.r * 1.03]), { nu: 10, nv: 7 });                              // 이마 장식
       m.ell(0.014, 0.014, 0.01, C.ruby, X([0, y0 + D.r * 0.07, D.cz + D.r * 1.05]), { nu: 8, nv: 5 });
     } },
-    kinball_hat: { slot: 'head', name: '꼬마 킨볼 모자', emoji: '🩷', rarity: 3, only: 'pyramid', bone: 'head', holes: true, make: function (m, D) {
+    kinball_hat: { slot: 'head', name: '꼬마 킨볼 모자', emoji: '💗', rarity: 3, only: 'pyramid', bone: 'head', holes: true, make: function (m, D) {
       var y0 = D.top - D.r * 0.08, R = D.r * 0.5, Pk = hex(0xff7fb6), Pk2 = hex(0xff5c9d);
       m.ring(D.r * 0.5, D.r * 0.5, 0.014, hex(0xfff0f6), X([0, y0, D.cz]), { nu: 28 });                                         // 받침 고리
       m.ell(R, R, R, function (u, v, P) { var a = Math.atan2(P[2] - D.cz, P[0]); return Math.abs(Math.sin(a * 2)) < 0.12 ? Pk2 : Pk; }, X([0, y0 + R * 0.92, D.cz]), { nu: 28, nv: 16 });   // 분홍 큰 공

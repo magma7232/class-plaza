@@ -481,7 +481,11 @@
       var cq = cur;
       cq.tmT = setInterval(function () {   // 실제 시계로(화면이 바빠도)
         if (cur !== cq || cq.done || !card) return clearInterval(cq.tmT);
-        var ms = cq.end - performance.now(), bi = card.querySelector(".cq-tm i"), tr = card.querySelector(".cq-tr"), sl = card.querySelector(".cq-sec");
+        var tn = performance.now(), fr = window.PLAZA_FROZEN && PLAZA_FROZEN();   // 얼음(freeze.js) 동안은 시간이 안 흐름(2026-11-30)
+        if (fr && cq.fz) cq.end += tn - cq.fz;
+        cq.fz = fr ? tn : 0;
+        if (fr) return;
+        var ms = cq.end - tn, bi = card.querySelector(".cq-tm i"), tr = card.querySelector(".cq-tr"), sl = card.querySelector(".cq-sec");
         if (bi) bi.style.transform = "scaleX(" + Math.max(0, Math.min(1, ms / (cq.sec * 1000))).toFixed(3) + ")";
         var s2 = Math.max(0, Math.ceil(ms / 1000));
         if (s2 !== cq.last) { cq.last = s2; if (sl) sl.textContent = s2 + "초"; if (s2 <= 5 && tr) tr.classList.add("low"); }
@@ -583,7 +587,7 @@
   }
   function note(T) {
     var e = entry(T);
-    if (e.why === "teacher") return "<div style='margin-top:6px;font-size:13px;color:#7048e8;font-weight:800'>🧑‍🏫 선생님은 코인 없이 들어가요</div>";
+    if (e.why === "teacher") return "<div style='margin-top:6px;font-size:13px;color:#7048e8;font-weight:800'>👩‍🏫 선생님은 코인 없이 들어가요</div>";
     if (e.why === "off") return "<div style='margin-top:6px;font-size:13px;color:#2f9e44;font-weight:800'>🎉 오늘은 코인 없이 들어가요</div>";
     if (e.why === "pass") return "<div style='margin-top:6px;font-size:13px;color:#2f9e44;font-weight:800'>" + CI + " 방금 낸 코인으로 다시 들어가요</div>";
     if (e.have >= 1) return "<div style='margin-top:6px;font-size:14px;color:#8a4b00;font-weight:900'>" + CI + " 1개를 내고 들어가요 (내 코인 " + e.have + "개)</div>";

@@ -116,7 +116,7 @@
     var o = document.getElementById('pgCard'); o && o.remove();
     o = document.createElement('div'); o.id = 'pgCard'; if (gold) o.className = 'gold';
     o.innerHTML = '<div class="i s">' + (gold ? '🌟' : '🎁') + '</div><div><b>' + title + '</b><small>상자를 여는 중…</small></div>';
-    var FF = window.PLAZA_FONTFOR, full = title + C.name + (R[C.rarity] || '') + ' · 집 소품 🌟 상 모드 좋은 선물 · 🧑‍🏫 선생님 점검 · 옷장에 안 들어가요' + where(C) + '상자를 여는 중…';
+    var FF = window.PLAZA_FONTFOR, full = title + C.name + (R[C.rarity] || '') + ' · 집 소품 🌟 상 모드 좋은 선물 · 👩‍🏫 선생님 점검 · 옷장에 안 들어가요' + where(C) + '상자를 여는 중…';
     var opened = false;
     o.style.fontFamily = FF('상자를 여는 중…' + title);
     FF.prep(full).then(function () { if (opened && o.parentNode) o.style.fontFamily = FF(full); });   // 이 카드에 나올 글자를 미리 받아 둠(0.95초 뒤 이름이 나올 때 다시 재고, 늦게 받아지면 그때 주아로)
@@ -125,7 +125,7 @@
       o.style.fontFamily = FF(full); opened = true;
       var i = o.querySelector('.i'); i.className = 'i o'; i.textContent = C.emoji;
       if (C.css) i.style.background = C.css;
-      o.querySelector('div:last-child').innerHTML = '<b>' + C.name + '<em class="r' + C.rarity + '">' + R[C.rarity] + (C.kind === 'home' ? ' · 집 소품' : '') + '</em></b><small>' + (gold ? '🌟 상 모드 좋은 선물 · ' : '') + (isT() ? '🧑‍🏫 선생님 점검 · 옷장에 안 들어가요' : where(C)) + '</small>';
+      o.querySelector('div:last-child').innerHTML = '<b>' + C.name + '<em class="r' + C.rarity + '">' + R[C.rarity] + (C.kind === 'home' ? ' · 집 소품' : '') + '</em></b><small>' + (gold ? '🌟 상 모드 좋은 선물 · ' : '') + (isT() ? '👩‍🏫 선생님 점검 · 옷장에 안 들어가요' : where(C)) + '</small>';
       chime();
     }, 950));
     var tk = isT() ? 0.5 : 1;   // 선생님 점검 판은 절반만 떠 있게(끝 화면·결과 숫자를 오래 가리지 않게, 2026-11-26 검토)
@@ -140,7 +140,7 @@
       if (opt.kind === 'chance') return null;
       var tid = (opt.rare && pickRare()) || pick() || Object.keys(cat())[0]; if (!tid) return null;
       var tn = NAMES[String(opt.game || source).split(/[-:]/)[0]];
-      show(tid, '🧑‍🏫 점검 · ' + (opt.kind === 'diff' ? (tn ? tn + ' ' : '') + '「' + (opt.dname || '') + '」 첫 클리어' + (opt.rare ? ' 좋은 선물' : ' 선물') : (opt.title || (tn ? tn + ' ' : '') + '깬 선물')) + '(기록 안 함)', !!opt.rare);
+      show(tid, '👩‍🏫 점검 · ' + (opt.kind === 'diff' ? (tn ? tn + ' ' : '') + '「' + (opt.dname || '') + '」 첫 클리어' + (opt.rare ? ' 좋은 선물' : ' 선물') : (opt.title || (tn ? tn + ' ' : '') + '깬 선물')) + '(기록 안 함)', !!opt.rare);
       return null;
     }
     if (opt.kind === 'diff') {   // 난이도별 첫 클리어: 하루 한도와 상관없이(게임마다 3개까지라 넘치지 않음)

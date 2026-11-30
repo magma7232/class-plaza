@@ -538,7 +538,12 @@
   }
   function tickTimer() {
     if (!cur || cur.done || !cur.tmEnd) return;
-    var ms = cur.tmEnd - performance.now(), left = ms / (cur.sec * 1000);
+    // 얼음(freeze.js, 2026-11-30): 선생님이 얼린 동안은 시간이 흐르지 않게 끝나는 때를 그만큼 뒤로 미뤄요
+    var tn = performance.now(), fr = window.PLAZA_FROZEN && PLAZA_FROZEN();
+    if (fr && cur.tmFz) cur.tmEnd += tn - cur.tmFz;
+    cur.tmFz = fr ? tn : 0;
+    if (fr) return;
+    var ms = cur.tmEnd - tn, left = ms / (cur.sec * 1000);
     cur.tmBar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, left)).toFixed(3) + ')';
     var s = Math.max(0, Math.ceil(ms / 1000));
     if (s !== cur.tmLast) { cur.tmLast = s; cur.tmSec.textContent = s + '초'; if (s <= 5) cur.tmBox.classList.add('low') }
@@ -688,6 +693,7 @@
     answer: function (k) { choose(k) },
     correctIndex: function () { return cur ? cur.order.indexOf(0) : -1 },
     timeUp: function () { if (cur && !cur.done) done(false, null, true) },   // 점검: 시간 끝을 바로
+    coop: coop,   // 친구와 연결된 판인지(얼음 freeze.js가 게임을 붙잡을지 정할 때 씀, 2026-11-30)
     close: closeQuiz,
     load: loadBank,
     reset: function () { jdel('plaza.quizLog'); jdel('plaza.quizSeen'); active = 0; target = rnd(); if (phase !== 'open') { hideBubble(false); phase = 'wait' } },
