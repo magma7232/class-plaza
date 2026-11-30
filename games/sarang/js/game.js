@@ -245,6 +245,7 @@
   //   광장 밖(PLAZA_QUIZ 없음)·퀴즈를 끈 판은 바로 통과
   window.PLAZA_QUIZ_GATES = true;
   let gating = false;
+  const gateLock = {}, GATE_LOCK = 10;   // 마음 문을 못 맞히면 그 문만 10초 잠김(게임 시간 t)
   const isTeacher = () => { try { return !!(window.PLAZA_TEACHER && window.PLAZA_TEACHER()); } catch (e) { return false; } };   // 선생님 기기(광장이 teacher=1을 붙여 줌)
   let teachWin = false;
   function gateQuiz(o) {
@@ -388,15 +389,15 @@
     const dest = SIM.MAPS[e.to];
     if (dest && !dest.safe && Q && !Q.flags['gate_' + e.to]) {   // 처음 가는 곳: 마음 문 문제
       if (gating) return;
+      // 2026-11-30: 카드는 시간 제한 + 한 번만 — 맞히면 문이 열리고 사랑 게이지 +40·체력 가득, 못 맞히면 마음 문이 10초 잠김(그 뒤 다시 오면 새 문제)
+      if (gateLock[e.to] > t) { Sound.play('wrong'); toast(`🔒 마음 문이 잠겨 있어요! ${Math.ceil(gateLock[e.to] - t)}초 뒤에 다시 와요`, '#ffb3c8'); return; }
       gating = true; clearPresses();
-      gateQuiz({ why: `${dest.name} 가는 마음 문! 문제를 풀면 열려요`, icon: '🚪', big: '사랑 게이지 +40 · 체력 가득', small: '체력 가득' }).then((r) => {
+      gateQuiz({ title: '마음 문 문제!', sub: `맞히면 ${dest.name}(으)로 가는 문이 열려요`, why: `${dest.name} 가는 마음 문! 문제를 풀면 열려요`, icon: '🚪', big: '🚪 문이 열려요 + 💖 사랑 게이지 +40 · 체력 가득', lose: `🔒 마음 문이 ${GATE_LOCK}초 동안 잠겨요` }).then((r) => {
         gating = false;
         if (state !== 'play' || !player) return;
+        if (!r.skipped && !r.first) { gateLock[e.to] = t + GATE_LOCK; Sound.play('wrong'); toast(`🔒 마음 문이 ${GATE_LOCK}초 동안 잠겼어요. 조금 뒤에 다시 와서 새 문제를 맞혀요!`, '#ffb3c8'); return; }
         Q.flags['gate_' + e.to] = true;
-        if (!r.skipped) {
-          player.hp = player.max; Sound.play('heal');
-          if (r.first) { gainLove(40); toast('정답! 마음 문이 활짝 — 사랑 게이지 +40, 체력 가득!', '#ffe680'); } else toast('마음 문이 열렸어요! 체력 가득', '#d9f5ff');
-        }
+        if (!r.skipped) { player.hp = player.max; Sound.play('heal'); gainLove(40); toast('정답! 마음 문이 활짝 — 사랑 게이지 +40, 체력 가득!', '#ffe680'); }
         save(); usePortal(e);
       });
       return;
@@ -512,7 +513,7 @@
       //   맞힘 = 보스 체력 -8% + 6초 무적 · 틀림·시간 끝 = 보스 체력 +12%(최대까지, 단계는 그대로) + 방패 그대로(다음 단계에서 또 나옴)
       if (b && !player.dead && !teachWin) {   // 선생님 '보스 바로 이기기' 중에는 방패 문제를 건너뜀
         const bid = b.id, bn = (SIM.MON[b.type] || {}).name || '보스', josa = U.josa ? U.josa(bn) : ((bn.charCodeAt(bn.length - 1) - 0xac00) % 28 ? '이' : '가');
-        gateQuiz({ why: '보스의 심술 방패! 문제를 풀어 깨뜨려요', icon: '💥', time: 15, big: `${bn}의 체력을 조금 깎고 6초 동안 무적이 됐어요!`, lose: `${bn}${josa} 힘을 되찾았어요!` }).then((r) => {
+        gateQuiz({ title: '심술 방패 문제!', sub: '맞히면 방패가 와장창!', why: '보스의 심술 방패! 문제를 풀어 깨뜨려요', icon: '💥', time: 15, big: `${bn}의 체력을 조금 깎고 6초 동안 무적이 됐어요!`, lose: `${bn}${josa} 힘을 되찾았어요!` }).then((r) => {
           if (r.skipped || state !== 'play' || !player || player.dead) return;
           const bb = mons.get(bid);
           if (r.first) {

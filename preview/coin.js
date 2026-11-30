@@ -4,7 +4,7 @@
  *  황금 사과가 랜덤으로 뜨는데, 황금 사과 문제를 맞히면 5문제 정답으로. 선생님은 원하는 학생에게 코인을 원하는 만큼 줄 수 있게."
  *
  * - 광장 왼쪽 위 🍎 아래 줄: 「📝 문제 풀기」 · 🪙 내 코인 · 코인까지 13/20 · ✨🍎 황금 사과.
- *   📝를 누르면 사과 1개를 쓰고 학년 문제(quiz/bank.js QUIZ_BANK[PLAZA_GRADE()]) 5개를 차례로(사과 하나로 5문제). 맞히면 +1, 틀리면 정답과 힌트를 보여 줌.
+ *   📝를 누르면 사과 1개를 쓰고 학년 문제(quiz/bank.js QUIZ_BANK[PLAZA_GRADE()]) 5개를 차례로(사과 하나로 5문제). 맞히면 +1, 틀리면 정답을 보여 줌. 2026-11-30: 하트 특공대 퀴즈 카드 모양 + 시간 제한 20초(1~2학년 30초) + 한 번만(시간 끝 = 못 맞힘).
  *   황금 사과가 있으면 「✨ 황금 사과 문제(맞히면 +5)」를 고를 수 있음. 20이 되면 🪙 +1(남는 수는 다음 코인으로).
  * - 포털·명소 문·꿈빛 성 문 「들어갈까요?」: 🪙 1개를 내고 들어감(games.js가 PLAZA_COIN.entry/pay를 씀).
  *   코인이 없으면 못 들어가고 「📝 문제 풀러 가기」. 선생님 기기·코인 입장 끔(선생님 판, 서버 반) · 주소 ?coin=0 은 그냥 들어감.
@@ -205,45 +205,56 @@
     "#coinBar .cbG{font-size:14px;color:#9a6b00;padding-right:6px;white-space:nowrap}#coinBar .cbG[hidden]{display:none}" +
     "#coinBar .cbOff{font-size:11px;color:#5a6a80;padding-right:8px;white-space:nowrap}#coinBar .cbOff[hidden]{display:none}" +
     "@media (max-width:520px){#coinBar .cbP{width:84px}#coinBar .cbP em{font-size:10px}#cbQuiz{padding:7px 10px;font-size:14px}}" +
-    // 문제 카드(게임 퀴즈 카드 quiz.js와 같은 모양)
-    "#cqOv{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;background:rgba(24,30,58,.55);animation:cqFade .2s ease-out;-webkit-tap-highlight-color:transparent;touch-action:none;overscroll-behavior:contain;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif}" +
-    "#cqOv *{box-sizing:border-box}" +
-    "#cqCard{position:relative;width:520px;max-width:100%;max-height:100%;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#fffdf6;border-radius:24px;padding:12px 16px 16px;color:#2b3a4f;box-shadow:0 14px 40px rgba(0,0,0,.35),inset 0 0 0 4px #ffd8a8;animation:cqIn .35s cubic-bezier(.2,1.3,.4,1)}" +
-    "#cqCard.gold{box-shadow:0 14px 40px rgba(0,0,0,.35),inset 0 0 0 4px #ffd43b;background:linear-gradient(180deg,#fff8dc,#fffdf6 40%)}" +
-    ".cq-top{display:flex;flex-wrap:wrap;row-gap:4px;align-items:center;gap:6px;font-size:15px;color:#6a55a8;line-height:1}" +
-    ".cq-tag{background:#efe8ff;border-radius:999px;padding:6px 10px;white-space:nowrap;font-weight:700}.cq-tag.s{background:#ffefd9;color:#b0560f}.cq-tag.g{background:#fff1c2;color:#8a4b00}" +
-    ".cq-x{margin-left:auto;border:0;background:#eef1f6;border-radius:999px;padding:8px 12px;font:inherit;font-size:15px;color:#5a6a80;cursor:pointer;touch-action:manipulation;white-space:nowrap}" +
-    ".cq-q{font-size:22px;font-weight:800;line-height:1.4;margin:10px 2px 12px;word-break:keep-all;overflow-wrap:break-word}" +
-    ".cq-cs{display:grid;grid-template-columns:1fr 1fr;gap:8px}" +
-    ".cq-c{position:relative;min-height:54px;margin:0;border:3px solid #dbe3f0;border-radius:16px;background:#fff;font:inherit;font-size:19px;font-weight:700;line-height:1.3;color:#24334a;padding:6px 10px 6px 36px;text-align:left;word-break:keep-all;overflow-wrap:break-word;cursor:pointer;touch-action:manipulation;box-shadow:0 3px 0 #dbe3f0}" +
-    ".cq-c i{position:absolute;left:8px;top:50%;margin-top:-12px;width:24px;height:24px;border-radius:50%;background:#eef2f8;color:#6b7a90;font-style:normal;font-size:15px;line-height:24px;text-align:center}" +
-    ".cq-c:active{transform:translateY(2px);box-shadow:none}.cq-c[disabled]{cursor:default}" +
-    ".cq-c.ok{background:#e5f8e9;border-color:#37b24d;box-shadow:0 3px 0 #2f9e44;color:#1b6e2c}.cq-c.ok i{background:#37b24d;color:#fff}" +
-    ".cq-c.no{background:#fff0f0;border-color:#ff8787;box-shadow:none;color:#c92a2a;animation:cqShake .4s}.cq-c.no i{background:#ff8787;color:#fff}" +
-    ".cq-c.dim{opacity:.5}" +
-    ".cq-msg{margin-top:10px;font-size:17px;font-weight:700;line-height:1.45;word-break:keep-all}.cq-msg:empty{display:none}" +
+    // 문제 카드(게임 퀴즈 카드 quiz.js와 같은 모양 — 2026-11-30 하트 특공대 퀴즈 카드처럼: 둥근 분홍 카드 · 그림 + 보라 제목 · 점선 상자 문제 · 분홍 번호 보기 2×2 · 시간 막대)
+    "#cqOv{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;background:radial-gradient(ellipse at center,rgba(90,40,110,.4),rgba(60,20,80,.66));animation:cqFade .2s ease-out;-webkit-tap-highlight-color:transparent;touch-action:none;overscroll-behavior:contain;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR','Noto Sans CJK KR',sans-serif}" +
+    "#cqOv *{box-sizing:border-box;font-family:inherit}" +
+    "#cqCard{position:relative;width:640px;max-width:100%;max-height:100%;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:linear-gradient(#fffdfe,#fff0f7);border:5px solid #fff;border-radius:30px;padding:12px 18px 16px;color:#3b1d42;box-shadow:0 8px 0 rgba(200,90,150,.4),0 16px 30px rgba(50,10,70,.35);animation:cqIn .32s cubic-bezier(.2,1.5,.4,1)}" +
+    "#cqCard.gold{background:linear-gradient(#fffbe8,#fff3cc);box-shadow:0 8px 0 rgba(214,160,30,.45),0 16px 30px rgba(50,10,70,.35)}" +
+    ".cq-top{display:flex;flex-wrap:wrap;row-gap:4px;align-items:center;gap:6px;font-size:15px;color:#7a6a94;line-height:1}" +
+    ".cq-tag{background:#fff;border:2px solid #f3dcee;border-radius:999px;padding:5px 10px;white-space:nowrap;font-weight:800}.cq-tag.s{background:#ffefd9;color:#b0560f}.cq-tag.g{background:#fff8dc;border-color:#ffe08a;color:#8a4b00}" +
+    ".cq-x{margin-left:auto;border:0;background:#f3e8f6;border-radius:999px;padding:8px 12px;font:inherit;font-size:15px;font-weight:800;color:#8a6a94;cursor:pointer;touch-action:manipulation;white-space:nowrap}" +
+    ".cq-h{display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0 10px}" +
+    ".cq-ic{flex:none;width:54px;height:54px;border-radius:50%;background:#fff;border:3px solid #ecdcff;display:flex;align-items:center;justify-content:center;font-size:31px;line-height:1;box-shadow:0 4px 0 rgba(122,68,216,.18)}" +
+    ".cq-h div{text-align:left;min-width:0}.cq-h b{display:block;font-size:27px;font-weight:900;line-height:1.15;color:#7a44d8}.cq-h small{display:block;margin-top:2px;font-size:15px;font-weight:700;color:#7a6a94}" +
+    ".cq-q{font-size:23px;font-weight:800;line-height:1.42;color:#3b1d42;background:#fff;border-radius:20px;padding:14px 16px;border:3px dashed #ffc2dc;margin:0 0 14px;text-align:center;word-break:keep-all;overflow-wrap:break-word}" +
+    ".cq-cs{display:grid;grid-template-columns:1fr 1fr;gap:12px}" +
+    ".cq-c{display:flex;align-items:center;gap:10px;min-height:60px;margin:0;padding:8px 12px;border-radius:18px;background:#fff;border:3px solid #ffd0e3;box-shadow:0 5px 0 #ffc0da;font:inherit;font-size:20px;font-weight:800;line-height:1.3;color:#3b1d42;text-align:left;word-break:keep-all;overflow-wrap:break-word;cursor:pointer;touch-action:manipulation}" +
+    ".cq-c i{flex:none;width:30px;height:30px;border-radius:50%;background:#ff6fae;color:#fff;font-style:normal;font-size:17px;font-weight:900;line-height:30px;text-align:center}" +
+    ".cq-c:active{transform:translateY(4px);box-shadow:0 1px 0 #ffc0da}.cq-c[disabled]{cursor:default}" +
+    ".cq-c.ok{background:linear-gradient(#e8fff3,#bff5da);border-color:#48d394;box-shadow:0 5px 0 #2fb57a;color:#17603f}.cq-c.ok i{background:#2fb57a}" +
+    ".cq-c.no{background:#ffe6ec;border-color:#ff8aa3;box-shadow:0 5px 0 #ff6f8f;color:#b02a4f;animation:cqShake .4s}.cq-c.no i{background:#ff6f8f}" +
+    ".cq-c.dim{opacity:.45}" +
+    ".cq-tr{display:flex;align-items:center;gap:10px;margin-top:16px}.cq-tm{flex:1;height:12px;border-radius:9px;background:#f4e3ee;overflow:hidden}" +
+    ".cq-tm i{display:block;height:100%;width:100%;border-radius:9px;background:linear-gradient(90deg,#ffd34e,#ff8fb8);transform-origin:left center}.cq-tr.low .cq-tm i{background:linear-gradient(90deg,#ff5c7a,#ff9f43)}" +
+    ".cq-sec{flex:none;min-width:46px;font-size:17px;font-weight:900;color:#b0306a;text-align:right}.cq-tr.low .cq-sec{color:#e8590c}" +
+    ".cq-msg{margin-top:12px;font-size:17px;font-weight:700;line-height:1.45;word-break:keep-all}.cq-msg:empty{display:none}" +
+    ".cq-fb{padding:9px 14px;border-radius:18px;animation:cqPop .3s ease-out}.cq-fb b{display:block;font-size:24px;font-weight:900;line-height:1.2}.cq-fb span{display:block;font-size:16px;font-weight:800;margin-top:2px}" +
+    ".cq-fb.ok{background:#eafff4;color:#1f8a5a;border:3px solid #9be8c2}.cq-fb.no{background:#fff1f4;color:#c33a5e;border:3px solid #ffc0cf}" +
     ".cq-hint{background:#fff4cc;border-radius:14px;padding:8px 12px;color:#6e5200}" +
-    ".cq-big{font-size:30px;font-weight:900;color:#e8590c;text-align:center;line-height:1.2;animation:cqPop .45s ease-out}.cq-big.no{color:#5a6a80;font-size:24px}" +
-    ".cq-sub{text-align:center;color:#5a6a80;font-size:16px;margin-top:4px;font-weight:700}" +
-    ".cq-bar{position:relative;height:22px;margin:10px 4px 2px;border-radius:999px;background:#eef1f6;overflow:hidden;box-shadow:inset 0 0 0 2px #e2e6ee}" +
+    ".cq-big{font-size:30px;font-weight:900;color:#d23d7c;text-align:center;line-height:1.2;animation:cqPop .45s ease-out}.cq-big.no{color:#7a6a94;font-size:24px}" +
+    ".cq-sub{text-align:center;color:#7a6a94;font-size:16px;margin-top:4px;font-weight:700}" +
+    ".cq-bar{position:relative;height:22px;margin:10px 4px 2px;border-radius:999px;background:#f4e3ee;overflow:hidden}" +
     ".cq-bar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#ffd43b,#ffa94d);border-radius:999px;transition:width .6s}" +
     ".cq-bar em{position:absolute;left:0;right:0;top:0;bottom:0;font-style:normal;font-size:13px;font-weight:900;line-height:22px;text-align:center;color:#5b4300}" +
     ".cq-coin{margin:6px auto 2px;padding:8px 14px;border-radius:14px;background:linear-gradient(90deg,#fff1c2,#ffe3f1);color:#8a4b00;font-size:21px;font-weight:900;text-align:center;animation:cqPop .5s ease-out}" +
     ".cq-btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}" +
-    ".cq-go{border:0;border-radius:999px;padding:12px 22px;font:inherit;font-size:18px;font-weight:800;background:#2f8cff;color:#fff;box-shadow:0 4px 0 #1c6fd6;cursor:pointer;touch-action:manipulation;white-space:nowrap}" +
-    ".cq-go.g{background:linear-gradient(135deg,#ffc94d,#ff9f1c);box-shadow:0 4px 0 #d97f00;color:#5b3000}.cq-go.n{background:#eef1f6;color:#4b5d75;box-shadow:0 4px 0 #cfd6e0}" +
-    ".cq-go:active{transform:translateY(2px);box-shadow:none}.cq-go[disabled]{opacity:.45}" +
-    ".cq-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}" +
-    ".cq-pk{border:3px solid #ffd8a8;border-radius:18px;background:#fff;padding:12px 8px;font:inherit;font-size:18px;font-weight:900;color:#5b3000;cursor:pointer;touch-action:manipulation;line-height:1.3}" +
-    ".cq-pk small{display:block;font-size:13px;color:#8a6a40;font-weight:700;margin-top:3px}.cq-pk.g{border-color:#ffd43b;background:#fff8dc}.cq-pk[disabled]{opacity:.45}" +
-    ".cq-tip{margin-top:10px;font-size:16px;line-height:1.55;color:#4b5d75;font-weight:700;word-break:keep-all}" +
+    ".cq-go{min-height:48px;border:4px solid #fff;border-radius:999px;padding:0 20px;font:inherit;font-size:18px;font-weight:900;background:linear-gradient(#ffa3cd,#ff6aa8 55%,#f2508f);color:#fff;box-shadow:0 5px 0 #c33a76;cursor:pointer;touch-action:manipulation;white-space:nowrap}" +
+    ".cq-go.g{background:linear-gradient(#ffe27a,#ffbf2e);box-shadow:0 5px 0 #c4820a;color:#5b3000}.cq-go.n{background:#f3e8f6;color:#6a4a74;box-shadow:0 5px 0 #dccbe3}" +
+    ".cq-go:active{transform:translateY(4px);box-shadow:none}.cq-go[disabled]{opacity:.45}" +
+    ".cq-pick{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}" +
+    ".cq-pk{border:3px solid #ffd0e3;border-radius:18px;background:#fff;box-shadow:0 5px 0 #ffc0da;padding:12px 8px;font:inherit;font-size:18px;font-weight:900;color:#3b1d42;cursor:pointer;touch-action:manipulation;line-height:1.3}" +
+    ".cq-pk small{display:block;font-size:13px;color:#7a6a94;font-weight:700;margin-top:3px}.cq-pk.g{border-color:#ffd43b;background:#fff8dc;box-shadow:0 5px 0 #f0c43a}.cq-pk[disabled]{opacity:.45}" +
+    ".cq-tip{margin-top:10px;font-size:16px;line-height:1.55;color:#6a4a74;font-weight:700;word-break:keep-all}" +
     ".cq-fx{position:absolute;left:0;top:0;right:0;bottom:0;overflow:hidden;pointer-events:none;border-radius:inherit}" +
     ".cq-sp{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;pointer-events:none;animation:cqSp .9s ease-out forwards}" +
     "@keyframes cqSp{0%{transform:translate(0,0) scale(.4);opacity:1}100%{transform:translate(var(--x),var(--y)) scale(1);opacity:0}}" +
-    "@keyframes cqFade{0%{opacity:0}100%{opacity:1}}@keyframes cqIn{0%{transform:scale(.85);opacity:0}100%{transform:scale(1);opacity:1}}" +
-    "@keyframes cqPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}" +
-    "@keyframes cqShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}" +
-    "@media (max-height:460px){#cqCard{padding:8px 12px 10px;border-radius:18px}.cq-q{font-size:19px;margin:6px 2px 8px}.cq-c{min-height:44px;font-size:17px}.cq-msg{font-size:15px;margin-top:6px}.cq-big{font-size:24px}.cq-go{padding:9px 18px;font-size:16px}.cq-btns{margin-top:8px}.cq-top{font-size:13px}}" +
+    "@keyframes cqFade{0%{opacity:0}100%{opacity:1}}@keyframes cqIn{0%{transform:scale(.75);opacity:0}100%{transform:scale(1);opacity:1}}" +
+    "@keyframes cqPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}" +
+    "@keyframes cqShake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}" +
+    "@media (max-height:620px){#cqCard{padding:10px 14px 12px;border-radius:26px}.cq-h{margin:6px 0 8px}.cq-ic{width:44px;height:44px;font-size:26px}.cq-h b{font-size:23px}.cq-q{font-size:21px;padding:10px 14px;margin-bottom:10px}.cq-cs{gap:10px}.cq-c{min-height:50px;font-size:19px}.cq-tr{margin-top:12px}.cq-fb b{font-size:21px}.cq-go{min-height:44px;font-size:17px}.cq-bar{height:20px;margin-top:8px}.cq-bar em{line-height:20px}.cq-btns{margin-top:8px}}" +
+    "@media (max-height:460px){#cqOv{padding:4px}#cqCard{padding:7px 11px 9px;border-width:4px;border-radius:20px}.cq-top{font-size:12px}.cq-tag{padding:3px 8px}.cq-x{padding:5px 9px;font-size:13px}.cq-h{margin:4px 0 5px;gap:8px}.cq-ic{width:32px;height:32px;font-size:19px;border-width:2px}.cq-h b{font-size:18px}.cq-h small{font-size:12px}" +
+    ".cq-q{font-size:17px;padding:6px 10px;margin-bottom:6px;border-radius:14px}.cq-cs{gap:7px}.cq-c{min-height:40px;font-size:16px;padding:4px 9px;border-radius:14px;box-shadow:0 3px 0 #ffc0da}.cq-c i{width:24px;height:24px;font-size:14px;line-height:24px}.cq-tr{margin-top:7px}.cq-msg{font-size:15px;margin-top:6px}.cq-fb{padding:5px 10px}.cq-fb b{font-size:17px}.cq-fb span{font-size:13px}.cq-big{font-size:22px}.cq-go{min-height:36px;padding:0 14px;font-size:15px;border-width:3px}.cq-btns{margin-top:6px}.cq-bar{height:18px;margin-top:5px}.cq-bar em{font-size:11px;line-height:18px}}" +
+    "@media (max-width:420px){.cq-h b{font-size:21px}.cq-q{font-size:19px}.cq-c{font-size:17px}}" +
     // 선생님 판 · 코인 주기 창
     ".pcoin{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.22em;margin:0 .06em;font-style:normal;background:url(\"data:image/svg+xml," + encodeURIComponent(COIN_SVG) + "\") center/contain no-repeat}" +
     "#coinSec .cS{font-size:13px;font-weight:800;color:#4b5d75;margin:2px 2px 6px;line-height:1.5}#coinSec .cS:empty{display:none}" +
@@ -397,6 +408,7 @@
     window.removeEventListener("keyup", keyGuard, true);
     if (ov.parentNode) ov.parentNode.removeChild(ov);
     ov = card = null;
+    if (cur && cur.tmT) clearInterval(cur.tmT);
     cur = null;
     busy = false;
     draw(true);
@@ -455,23 +467,35 @@
         setLeft(qLeft() - 1);
       }
       var no = CFG.APPLE_Q - qLeft(); // 이 사과의 몇 번째 문제
-      cur = { q: q, gold: gold, done: false, t0: Date.now(), no: no };
+      // 2026-11-30 선생님: 모든 퀴즈를 하트 특공대 카드처럼 — 시간 제한(20초, 1~2학년 30초) + 한 번만. 시간이 다 되면 못 맞힌 것(+0)
+      var sec = q.g <= 2 ? 30 : 20;
+      cur = { q: q, gold: gold, done: false, t0: Date.now(), no: no, sec: sec, end: performance.now() + sec * 1000, last: sec };
       var c = frame(gold);
-      var h = topHtml('<span class="cq-tag s">📚 ' + esc(q.s) + " · " + q.g + "학년</span>" + (gold ? '<span class="cq-tag g">✨ 황금 사과 문제 · 맞히면 +' + CFG.GOLD_STEP + "</span>" : ""), gold ? "✨🍎 1개를 썼어요" : (fresh ? "🍎 1개 → " : "🍎 ") + "문제 " + no + "/" + CFG.APPLE_Q); // 문제를 푸는 동안은 닫기 없음(답을 골라야 끝)
+      var h = topHtml("", gold ? "✨🍎 1개를 썼어요" : (fresh ? "🍎 1개 → " : "🍎 ") + "문제 " + no + "/" + CFG.APPLE_Q); // 문제를 푸는 동안은 닫기 없음(답을 골라야 끝)
+      h += '<div class="cq-h"><span class="cq-ic">' + (gold ? "✨" : "🍎") + "</span><div><b>" + (gold ? "황금 사과 문제!" : "사과 문제!") + "</b><small>맞히면 +" + (gold ? CFG.GOLD_STEP : 1) + " · " + CFG.NEED + "개 모으면 코인 1개</small></div></div>";
       h += '<div class="cq-q">' + esc(q.q) + '</div><div class="cq-cs">';
       q.ch.forEach(function (o, i) { h += '<button type="button" class="cq-c" data-i="' + i + '"><i>' + (i + 1) + "</i>" + esc(o.t) + "</button>"; });
-      h += '</div><div class="cq-msg"></div><div class="cq-fx"></div>';
+      h += '</div><div class="cq-tr"><div class="cq-tm"><i></i></div><span class="cq-sec">' + sec + '초</span></div><div class="cq-msg"></div><div class="cq-fx"></div>';
       c.innerHTML = h;
       wire();
+      var cq = cur;
+      cq.tmT = setInterval(function () {   // 실제 시계로(화면이 바빠도)
+        if (cur !== cq || cq.done || !card) return clearInterval(cq.tmT);
+        var ms = cq.end - performance.now(), bi = card.querySelector(".cq-tm i"), tr = card.querySelector(".cq-tr"), sl = card.querySelector(".cq-sec");
+        if (bi) bi.style.transform = "scaleX(" + Math.max(0, Math.min(1, ms / (cq.sec * 1000))).toFixed(3) + ")";
+        var s2 = Math.max(0, Math.ceil(ms / 1000));
+        if (s2 !== cq.last) { cq.last = s2; if (sl) sl.textContent = s2 + "초"; if (s2 <= 5 && tr) tr.classList.add("low"); }
+        if (ms <= 0) { clearInterval(cq.tmT); answer(-1); }
+      }, 100);
     });
   }
-  function answer(i) {
+  function answer(i) {   // i = -1: 시간이 다 됨
     if (!cur || cur.done || !cur.q) return;
-    if (Date.now() - cur.t0 < 350) return; // 📝를 두 번 톡톡 누른 것이 답이 되지 않게
-    var q = cur.q, o = q.ch[i];
-    if (!o) return;
-    cur.done = true;
-    var ok = !!o.ok, gold = cur.gold, okIdx = 0;
+    if (i >= 0 && Date.now() - cur.t0 < 350) return; // 📝를 두 번 톡톡 누른 것이 답이 되지 않게
+    var q = cur.q, o = i >= 0 ? q.ch[i] : null;
+    if (i >= 0 && !o) return;
+    cur.done = true; clearInterval(cur.tmT);
+    var ok = !!(o && o.ok), gold = cur.gold, okIdx = 0;
     q.ch.forEach(function (x, j) { if (x.ok) okIdx = j; });
     card.querySelectorAll(".cq-c").forEach(function (b, j) {
       b.disabled = true;
@@ -482,16 +506,15 @@
     var p0 = st.p, c0 = st.c;
     op({ k: "q", ok: ok, gold: gold }, null);
     var got = st.c - c0;
-    try { var tp = card.querySelector(".cq-top"); if (tp) tp.outerHTML = topHtml('<span class="cq-tag s">📚 ' + esc(q.s) + " · " + q.g + "학년</span>"); } catch (e) {} // 위 칸 숫자를 새로(🪙·✨🍎) + 이제 닫기
+    try { var tp = card.querySelector(".cq-top"); if (tp) tp.outerHTML = topHtml(""); var trr = card.querySelector(".cq-tr"); if (trr) trr.style.display = "none"; } catch (e) {} // 위 칸 숫자를 새로(🪙·✨🍎) + 이제 닫기 · 시간 막대 자리에 결과
     if (gold) { try { if (G() && G().fns && G().fns.Kt) G().fns.Kt(G().Y, ok ? "✨ +" + CFG.GOLD_STEP : "✨", 1.4); } catch (e) {} }
     var msg = card.querySelector(".cq-msg"), h = "";
     if (ok) {
-      h += '<div class="cq-big">정답! ' + (gold ? "✨ +" + CFG.GOLD_STEP : "+1") + "</div>";
+      h += '<div class="cq-fb ok"><b>⭕ 정답! ' + (gold ? "✨ +" + CFG.GOLD_STEP : "+1") + "</b></div>";
       sound(got ? "fanfare" : "ding");
       sparkle(okIdx, gold ? 22 : 12);
     } else {
-      h += '<div class="cq-big no">아쉬워요! 정답은 「' + esc(q.ch[okIdx].t) + "」</div>";
-      if (q.hint) h += '<div class="cq-hint" style="margin-top:6px">💡 ' + esc(q.hint) + "</div>";
+      h += '<div class="cq-fb no"><b>' + (i < 0 ? "⏰ 시간이 다 됐어요!" : "❌ 아쉬워요!") + "</b><span>초록색이 정답이에요 · 이번 문제는 +0</span></div>";
       sound("beep");
     }
     if (got) {

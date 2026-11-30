@@ -6,10 +6,10 @@
  *   누르지 않아도 돼요. 1분 30초 동안 안 누르면 살짝 사라졌다가 나중에 다시 와요. 게임을 막지 않아요.
  * - 누르면 퀴즈 카드가 열리고 게임은 잠깐 멈춰요(친구와 연결된 판은 친구 화면이 멈추지 않게 멈추지 않고 손만 놓아요).
  *   게임이 바쁠 때(하트 특공대 레벨 업 문제처럼 그 게임의 시간 제한 창이 떠 있을 때)는 말풍선을 숨겨요(GAME_BUSY).
- *   보기 4개는 섞여서 나와요. 맞히면 반짝 + "정답!", 틀리면 힌트를 보여 주고 한 번 더 골라요(벌칙 없음).
+ *   보기 4개는 섞여서 나와요. 2026-11-30부터 모든 카드가 하트 특공대 퀴즈 모양 + 시간 제한(기본 20초, 1~2학년 30초) + 한 번만 골라요(힌트·다시 고르기 없음).
  * - 하루 6문제까지(드문드문). 처음에 맞힌 문제 2개마다 선물 상자(맞힌 그때 gift.js에 'plaza-gift', 하루 3개까지).
  * - 카드를 닫을 때 'plaza-quiz' 신호 {correct, second, grade, subject, game}를 보내요 → 게임이 받아서 게임 속 보너스를 줄 수 있어요.
- *   correct: 처음 고른 답이 정답 · second: 힌트를 보고 두 번째에 맞힘
+ *   correct: 고른 답이 정답(한 번만) · second: 이제 늘 false(예전 이름) · timeout: 시간이 다 됨
  * - 학년: window.PLAZA_GRADE()(back.js·광장 grade.js — 선생님이 광장에서 고른 학년, 주소 ?grade=3). 없으면 예전처럼 ?grade·plaza.quizGrade·기본 4학년(DEFAULT_GRADE).
  *   다른 학교·학년에서 쓸 때는 아래 DEFAULT_GRADE 숫자 하나만 바꾸면 돼요. 문제는 quiz/bank.js.
  * - 끄기: 주소 ?quiz=0, 또는 게임의 <script src="back.js" data-quiz="off">.
@@ -239,59 +239,79 @@
   }
 
   // ---------- 화면 ----------
-  // 게임마다 주아 글꼴을 필요한 글자만 잘라 넣은 곳이 있어서(하트 특공대 등) 퀴즈는 기기 글꼴로 써요(글자가 섞여 보이지 않게)
-  var FONT = "system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif";
+  // 게임마다 주아 글꼴을 필요한 글자만 잘라 넣은 곳이 있어서(하트 특공대 등) 퀴즈는 기기 글꼴로 써요(없는 글자만 다른 글꼴로 섞여 '글자 깨짐'처럼 보이지 않게)
+  var FONT = "system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR','Noto Sans CJK KR',sans-serif";
+  // 2026-11-30 선생님: "모든 월드의 퀴즈를 하트 특공대 「보스 약점 분석」·「LEVEL UP 힘내기」 카드처럼" →
+  //   큰 둥근 분홍 카드 · 위에 그림 + 굵은 보라 제목 + 작은 설명 · 점선 상자 안 문제 · 분홍 동그라미 번호 1~4 보기 2×2 · 줄어드는 시간 막대(남은 초) · 짧은 결과 한 줄
+  //   낡은 갤럭시탭을 생각해 흐림·큰 그림자 없이(카드 그림자 하나, 움직임은 transform·opacity만)
   var CSS =
     '#pqBub{position:fixed;z-index:2147482900;display:flex;align-items:center;gap:5px;margin:0;padding:7px 14px 7px 9px;border-radius:999px;' +
     'border:3px solid #fff;background:linear-gradient(135deg,#8a63ff,#ff6fae);color:#fff;font:800 18px/1 ' + FONT + ';white-space:nowrap;' +
-    'box-shadow:0 5px 14px rgba(70,30,130,.38);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;' +
+    'box-shadow:0 4px 0 rgba(120,40,140,.35);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;' +
     'animation:pqPop .45s ease-out,pqBob 2.6s ease-in-out .45s infinite}' +
     '#pqBub.mid{margin-top:-22px}#pqBub b{display:inline-block;width:26px;height:26px;border-radius:50%;background:#fff;color:#8a63ff;font-size:19px;line-height:26px;text-align:center;font-weight:normal}' +
     '#pqBub[hidden]{display:none}#pqBub.out{transition:opacity .35s,transform .35s;opacity:0;transform:scale(.5);pointer-events:none;animation:none}' +
-    '@keyframes pqPop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}' +
+    '#pqBub em{font-style:normal;font-size:18px;margin-left:1px}' +
     '@keyframes pqBob{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-4px) rotate(-3deg)}75%{transform:translateY(2px) rotate(3deg)}}' +
+    // 막 + 카드
     '#pqOv{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483200;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;' +
-    'background:rgba(24,30,58,.55);font-family:' + FONT + ';animation:pqFade .2s ease-out;-webkit-tap-highlight-color:transparent;' +
-    'touch-action:none;overscroll-behavior:contain}' +   // 쓸어내려도 화면이 새로고침되지 않게(크롬 당겨서 새로고침)
-    '#pqOv *{box-sizing:border-box}' +
-    '#pqCard{position:relative;width:520px;max-width:100%;max-height:100%;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;background:#fffdf6;border-radius:24px;' +
-    'padding:12px 16px 16px;color:#2b3a4f;box-shadow:0 14px 40px rgba(0,0,0,.35),inset 0 0 0 4px #e6dcff;animation:pqIn .35s cubic-bezier(.2,1.3,.4,1)}' +
-    '.pq-top{display:flex;flex-wrap:wrap;row-gap:4px;align-items:center;gap:6px;font-size:15px;color:#6a55a8;line-height:1}' +   // 좁은 휴대폰: 보상 칩이 붙어도 ✕가 카드 밖으로 밀려나지 않게 줄바꿈(검토)
-    '.pq-tag{background:#efe8ff;border-radius:999px;padding:6px 10px;white-space:nowrap;font-weight:700}.pq-tag.s{background:#ffefd9;color:#b0560f}' +
-    '.pq-x{margin-left:auto;border:0;background:#eef1f6;border-radius:999px;padding:8px 12px;font:inherit;font-size:15px;color:#5a6a80;cursor:pointer;touch-action:manipulation;white-space:nowrap}' +
-    '.pq-q{font-size:22px;font-weight:800;line-height:1.4;margin:10px 2px 12px;word-break:keep-all;overflow-wrap:break-word}' +
-    '.pq-cs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pq-cs.one{grid-template-columns:1fr}' +
-    '.pq-c{position:relative;min-height:54px;margin:0;border:3px solid #dbe3f0;border-radius:16px;background:#fff;font:inherit;font-size:19px;font-weight:700;line-height:1.3;color:#24334a;' +
-    'padding:6px 10px 6px 36px;text-align:left;word-break:keep-all;overflow-wrap:break-word;cursor:pointer;touch-action:manipulation;box-shadow:0 3px 0 #dbe3f0}' +
-    '.pq-c i{position:absolute;left:8px;top:50%;margin-top:-12px;width:24px;height:24px;border-radius:50%;background:#eef2f8;color:#6b7a90;font-style:normal;font-size:15px;line-height:24px;text-align:center}' +
-    '.pq-c:active{transform:translateY(2px);box-shadow:none}' +
-    '.pq-c.ok{background:#e5f8e9;border-color:#37b24d;box-shadow:0 3px 0 #2f9e44;color:#1b6e2c}.pq-c.ok i{background:#37b24d;color:#fff}' +
-    '.pq-c.no{background:#f3f4f7;border-color:#d4d8e0;box-shadow:none;color:#a0a8b4;animation:pqShake .4s}.pq-c.no i{background:#d4d8e0;color:#fff}' +
-    '.pq-c[disabled]{cursor:default}' +
-    '.pq-msg{margin-top:10px;font-size:17px;font-weight:700;line-height:1.45;word-break:keep-all}.pq-msg:empty{display:none}' +
-    '#pqBub em{font-style:normal;font-size:18px;margin-left:1px;animation:pqGlow 1.2s ease-in-out infinite alternate}@keyframes pqGlow{from{transform:scale(1)}to{transform:scale(1.25)}}' +
-    '.pq-rw{margin:2px 0 8px;padding:7px 12px;border-radius:14px;background:linear-gradient(90deg,#fff1c2,#ffe3f1);color:#8a4b00;font-size:16px;font-weight:900;text-align:center}' +
-    '.pq-got{margin:4px auto 2px;padding:8px 14px;border-radius:14px;background:#fff1c2;color:#8a4b00;font-size:18px;font-weight:900;text-align:center;animation:pqPop .5s ease-out}@keyframes pqPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}' +
-    '.pq-tm{height:12px;margin:2px 2px 10px;border-radius:999px;background:#ece6f6;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.12)}.pq-tm i{display:block;height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#ff8a3d,#ffd23f);transform-origin:left center}' +
-    '.pq-tm.low i{background:linear-gradient(90deg,#ff3b5c,#ff8a3d)}.pq-lose{margin:6px auto 2px;padding:8px 14px;border-radius:14px;background:#ffe3e8;color:#a3243e;font-size:18px;font-weight:900;text-align:center;animation:pqPop .5s ease-out}' +
-    '.pq-hint{background:#fff4cc;border-radius:14px;padding:8px 12px;color:#6e5200}' +
-    '.pq-big{font-size:30px;font-weight:900;color:#e8590c;text-align:center;line-height:1.2;animation:pqPop .45s ease-out}' +
-    '.pq-sub{text-align:center;color:#5a6a80;font-size:16px;margin-top:2px}' +
-    '.pq-go{display:block;margin:12px auto 0;border:0;border-radius:999px;padding:12px 28px;font:inherit;font-size:19px;font-weight:800;background:#2f8cff;color:#fff;box-shadow:0 4px 0 #1c6fd6;cursor:pointer;touch-action:manipulation}' +
+    'background:radial-gradient(ellipse at center,rgba(90,40,110,.4),rgba(60,20,80,.66));font-family:' + FONT + ';animation:pqFade .2s ease-out;-webkit-tap-highlight-color:transparent;' +
+    'touch-action:none;overscroll-behavior:contain;-webkit-user-select:none;user-select:none}' +   // 쓸어내려도 화면이 새로고침되지 않게(크롬 당겨서 새로고침)
+    '#pqOv *{box-sizing:border-box;font-family:inherit}' +
+    '#pqCard{position:relative;width:640px;max-width:100%;max-height:100%;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;' +
+    'background:linear-gradient(#fffdfe,#fff0f7);border:5px solid #fff;border-radius:30px;padding:16px 20px 18px;color:#3b1d42;text-align:center;' +
+    'box-shadow:0 8px 0 rgba(200,90,150,.4),0 16px 30px rgba(50,10,70,.35);animation:pqIn .32s cubic-bezier(.2,1.5,.4,1)}' +
+    '#pqCard.qz{background:linear-gradient(#fdfaff,#efe6ff)}' +   // 고르는 반짝이 퀴즈(보라)
+    // 위: 그림 + 굵은 보라 제목 + 작은 설명
+    '.pq-h{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 30px 12px}' +
+    '.pq-ic{flex:none;width:58px;height:58px;border-radius:50%;background:#fff;border:3px solid #ecdcff;display:flex;align-items:center;justify-content:center;font-size:34px;line-height:1;box-shadow:0 4px 0 rgba(122,68,216,.18);animation:pqWob 1s ease-in-out infinite alternate}' +
+    '.pq-h div{text-align:left;min-width:0}' +
+    '.pq-h b{display:block;font-size:28px;font-weight:900;line-height:1.15;color:#7a44d8;word-break:keep-all}' +
+    '.pq-h small{display:block;margin-top:2px;font-size:15px;font-weight:700;line-height:1.3;color:#7a6a94;word-break:keep-all}.pq-h small:empty{display:none}' +
+    '.pq-x{position:absolute;right:10px;top:10px;width:38px;height:38px;border:0;border-radius:50%;background:#f3e8f6;color:#8a6a94;font-size:18px;font-weight:900;line-height:38px;padding:0;cursor:pointer;touch-action:manipulation}' +
+    // 점선 상자 안 문제
+    '.pq-q{font-size:23px;font-weight:800;line-height:1.42;color:#3b1d42;background:#fff;border-radius:20px;padding:14px 16px;border:3px dashed #ffc2dc;margin-bottom:14px;word-break:keep-all;overflow-wrap:break-word}' +
+    // 보기 2×2 · 분홍 동그라미 번호
+    '.pq-cs{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pq-cs.one{grid-template-columns:1fr}' +
+    '.pq-c{display:flex;align-items:center;gap:10px;min-height:60px;margin:0;padding:8px 12px;border-radius:18px;background:#fff;border:3px solid #ffd0e3;box-shadow:0 5px 0 #ffc0da;' +
+    'font-size:20px;font-weight:800;line-height:1.3;color:#3b1d42;text-align:left;word-break:keep-all;overflow-wrap:break-word;cursor:pointer;touch-action:manipulation;transition:transform .08s}' +
+    '.pq-c i{flex:none;width:30px;height:30px;border-radius:50%;background:#ff6fae;color:#fff;font-style:normal;font-size:17px;font-weight:900;line-height:30px;text-align:center}' +
+    '.pq-c:active{transform:translateY(4px);box-shadow:0 1px 0 #ffc0da}.pq-c[disabled]{cursor:default}' +
+    '.pq-c.ok{background:linear-gradient(#e8fff3,#bff5da);border-color:#48d394;box-shadow:0 5px 0 #2fb57a;color:#17603f;animation:pqRight .4s}.pq-c.ok i{background:#2fb57a}' +
+    '.pq-c.no{background:#ffe6ec;border-color:#ff8aa3;box-shadow:0 5px 0 #ff6f8f;color:#b02a4f;animation:pqShake .4s}.pq-c.no i{background:#ff6f8f}' +
+    '.pq-c.dim{opacity:.45}' +
+    // 줄어드는 시간 막대 + 남은 초
+    '.pq-tr{display:flex;align-items:center;gap:10px;margin-top:16px}' +
+    '.pq-tm{flex:1;height:12px;border-radius:9px;background:#f4e3ee;overflow:hidden}' +
+    '.pq-tm i{display:block;height:100%;width:100%;border-radius:9px;background:linear-gradient(90deg,#ffd34e,#ff8fb8);transform-origin:left center}' +
+    '.pq-tr.low .pq-tm i{background:linear-gradient(90deg,#ff5c7a,#ff9f43)}' +
+    '.pq-sec{flex:none;min-width:46px;font-size:17px;font-weight:900;color:#b0306a;text-align:right}.pq-tr.low .pq-sec{color:#e8590c}' +
+    // 결과 한 줄
+    '.pq-fb{display:flex;align-items:center;gap:12px;margin-top:14px;padding:10px 12px 10px 16px;border-radius:18px;text-align:left;animation:pqPop .3s ease-out}' +
+    '.pq-fb div{flex:1;min-width:0}.pq-fb b{display:block;font-size:24px;font-weight:900;line-height:1.2}' +
+    '.pq-fb span{display:block;margin-top:2px;font-size:17px;font-weight:800;line-height:1.4;word-break:keep-all}.pq-fb span:empty{display:none}' +
+    '.pq-fb.ok{background:#eafff4;color:#1f8a5a;border:3px solid #9be8c2}' +
+    '.pq-fb.no{background:#fff1f4;color:#c33a5e;border:3px solid #ffc0cf}' +
+    '.pq-go{flex:none;min-height:48px;padding:0 20px;border-radius:999px;border:4px solid #fff;background:linear-gradient(#ffa3cd,#ff6aa8 55%,#f2508f);color:#fff;font-size:18px;font-weight:900;' +
+    'box-shadow:0 5px 0 #c33a76;cursor:pointer;touch-action:manipulation;white-space:nowrap}.pq-go:active{transform:translateY(4px);box-shadow:0 1px 0 #c33a76}' +
+    // 반짝이
     '.pq-fx{position:absolute;left:0;top:0;right:0;bottom:0;overflow:hidden;pointer-events:none;border-radius:inherit}' +
     '.pq-sp{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;pointer-events:none;animation:pqSp .9s ease-out forwards}' +
     '.pq-sp.st{width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:2px;transform:rotate(45deg)}' +
     '@keyframes pqSp{0%{transform:translate(0,0) scale(.4) rotate(0);opacity:1}100%{transform:translate(var(--x),var(--y)) scale(1) rotate(160deg);opacity:0}}' +
     '@keyframes pqFade{0%{opacity:0}100%{opacity:1}}' +
-    '@keyframes pqIn{0%{transform:scale(.85);opacity:0}100%{transform:scale(1);opacity:1}}' +
-    '@keyframes pqShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}' +
-    // 낮은 화면(휴대폰 가로, 1024×600 패드의 주소창 등): 글자와 칸을 조금 줄여서 한 화면에
-    '@media (max-height:460px){#pqCard{padding:8px 12px 10px;border-radius:18px}.pq-q{font-size:19px;margin:6px 2px 8px}.pq-c{min-height:44px;font-size:17px}' +
-    '.pq-msg{font-size:16px;margin-top:6px}.pq-big{font-size:24px}.pq-go{padding:9px 24px;font-size:18px;margin-top:8px}.pq-top{font-size:13px}.pq-x{padding:6px 10px}}' +
-    '@media (max-width:360px){.pq-q{font-size:19px}.pq-c{font-size:17px}}' +
-    '.pq-tag.rw{background:#fff1c2;color:#8a4b00}@media (min-height:461px) and (min-width:381px){.pq-tag.rw{display:none}}' +
-    '@media (max-height:460px),(max-width:380px){.pq-rw{display:none}.pq-got{font-size:15px;padding:3px 10px;margin:2px auto 0}}' +
-    '@media (max-height:400px){.pq-got+.pq-sub{display:none}}';   // 아주 낮은 화면: 받은 힘을 보여 주면 아래 한 줄은 뺌(한 화면에 들어가게)
+    '@keyframes pqIn{0%{transform:scale(.75);opacity:0}100%{transform:scale(1);opacity:1}}' +
+    '@keyframes pqPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}' +
+    '@keyframes pqWob{0%{transform:rotate(-6deg)}100%{transform:rotate(6deg) scale(1.05)}}' +
+    '@keyframes pqRight{50%{transform:scale(1.05)}}' +
+    '@keyframes pqShake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}' +
+    // 1024×600 패드(주소창 빼면 높이 약 520) · 휴대폰 가로: 한 화면에 들어가게 조금씩 줄임
+    '@media (max-height:620px){#pqCard{padding:12px 16px 14px;border-radius:26px}.pq-h{margin-bottom:8px}.pq-ic{width:48px;height:48px;font-size:28px}.pq-h b{font-size:24px}.pq-h small{font-size:14px}' +
+    '.pq-q{font-size:21px;padding:10px 14px;margin-bottom:10px}.pq-cs{gap:10px}.pq-c{min-height:52px;font-size:19px}.pq-tr{margin-top:12px}.pq-fb{margin-top:10px;padding:8px 10px 8px 14px}.pq-fb b{font-size:21px}.pq-fb span{font-size:16px}.pq-go{min-height:44px;font-size:17px}}' +
+    '@media (max-height:460px){#pqOv{padding:4px}#pqCard{padding:8px 12px 10px;border-width:4px;border-radius:20px}.pq-h{margin:0 34px 6px;gap:8px}.pq-ic{width:36px;height:36px;font-size:21px;border-width:2px}.pq-h b{font-size:19px}.pq-h small{font-size:12px}' +
+    '.pq-q{font-size:18px;padding:7px 10px;margin-bottom:7px;border-radius:14px}.pq-cs{gap:7px}.pq-c{min-height:42px;font-size:16px;padding:5px 9px;border-radius:14px;box-shadow:0 3px 0 #ffc0da}.pq-c i{width:24px;height:24px;font-size:14px;line-height:24px}' +
+    '.pq-tr{margin-top:8px}.pq-tm{height:9px}.pq-sec{font-size:14px}.pq-fb{margin-top:7px;padding:5px 8px 5px 12px;gap:8px}.pq-fb b{font-size:17px}.pq-fb span{font-size:13px}.pq-go{min-height:38px;padding:0 14px;font-size:15px;border-width:3px}.pq-x{width:32px;height:32px;line-height:32px;right:6px;top:6px}}' +
+    '@media (max-width:420px){#pqCard{padding:10px 12px 12px;border-radius:24px}.pq-h{margin:0 28px 8px;gap:8px}.pq-ic{width:42px;height:42px;font-size:24px}.pq-h b{font-size:21px}.pq-q{font-size:18px;padding:9px 11px;margin-bottom:9px}.pq-cs{gap:8px}.pq-c{min-height:46px;font-size:17px;padding:5px 10px}.pq-tr{margin-top:10px}.pq-fb{flex-wrap:wrap;margin-top:9px;padding:7px 10px}.pq-fb b{font-size:19px}.pq-fb span{font-size:14px}.pq-go{margin-left:auto;min-height:40px}}';
   function style() {
     if (document.getElementById('pqCss')) return;
     var s = document.createElement('style'); s.id = 'pqCss'; s.textContent = CSS;
@@ -303,7 +323,6 @@
       el.addEventListener(t, function (e) { e.stopPropagation() }, { passive: true });
     });
   }
-  function keyGuard(e) { if (ov) e.stopPropagation() }
 
   // ---------- 말풍선 ----------
   var bub = null, bubT = null, bubLeft = 0;
@@ -413,9 +432,14 @@
   }, 1000);
 
   // ---------- 퀴즈 카드 ----------
+  // 2026-11-30 선생님: 모든 퀴즈가 하트 특공대 카드처럼 — **시간 제한 + 한 번만**. 힌트·다시 고르기·정답 보여 주고 통과는 없어요.
+  //   맞힘 → 「⭕ 정답!」 + 게임이 준 받는 힘(big) · 틀림·시간 끝 → 정답 보기를 초록으로 잠깐(약 2.8초) + 게임이 준 놓친 것(lose) → 저절로(또는 「계속하기」) 이어서
+  //   시간: 기본 20초(1~2학년 30초), 실제 시계로 재요(게임 그림을 붙잡아 둔 동안에도)
+  var DEF_SEC = 20;
   var ov = null, cur = null, closeT = null;
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
   function shuffle(n) { var a = []; for (var i = 0; i < n; i++) a.push(i); for (i = n - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t } return a }
+  function secFor(sec, g) { sec = +sec > 0 ? +sec : DEF_SEC; return Math.round(sec * (g <= 2 ? 1.5 : 1) * 10) / 10 }   // 1~2학년은 1.5배(하트 특공대 20초 → 30초와 같은 비율)
   function openQuiz(opt) {
     opt = opt || {};
     if (ov) return false;
@@ -426,7 +450,9 @@
     hideBubble(false);
     style();
     var it = pk.item, order = shuffle(4);
-    cur = { g: g, i: pk.i, s: it.s, item: it, order: order, tries: 0, done: false, correct: false, second: false, gift: '', t0: Date.now(), gate: gate };
+    var rw = gate ? null : reward();
+    var sec = gate ? gate.time : secFor(0, g);
+    cur = { g: g, i: pk.i, s: it.s, item: it, order: order, tries: 0, done: false, correct: false, timeout: false, gift: '', t0: Date.now(), gate: gate, rw: rw, sec: sec };
     ov = el('div'); ov.id = 'pqOv';
     guard(ov);
     // 카드 바깥(어두운 곳)을 짧게 톡 = 닫기(2026-11-30): 고르는 퀴즈는 '나중에'와 같고(답으로 안 침), 꼭 푸는 문제는 답을 다 본 뒤에만('계속하기'와 같음).
@@ -442,35 +468,37 @@
       o.addEventListener('pointercancel', function () { d = null });
     })(ov);
     var card = el('div'); card.id = 'pqCard';
-    // 꼭 푸는 문제(2026-11-30 선생님: "더 간단하게"): 위 꼬리표(꼭 푸는 문제 · ○학년 · 과목)와 까닭 띠를 빼고 문제와 보기만. 받는 힘(big/small)·놓치면 생기는 일(lose)은 답한 뒤에 보여 줘요
-    var top = el('div', 'pq-top');
-    top.appendChild(el('span', 'pq-tag', (gate ? (gate.icon || '🔑') + ' 꼭 푸는 문제 · ' : '✨ 반짝이 퀴즈 · ') + g + '학년'));   // 꿈 요정 반짝이(사랑둥이 대모험)가 내는 문제 — 이야기·게임·퀴즈가 한 세계로(2026-11-24)
-    top.appendChild(el('span', 'pq-tag s', it.s));
-    var x = el('button', 'pq-x', '나중에 ✕'); x.type = 'button';
-    x.addEventListener('click', function () { closeQuiz() });
-    if (!gate) top.appendChild(x);   // 꼭 푸는 문제는 '나중에'가 없어요
-    if (!gate) card.appendChild(top);
-    var rw = gate ? null : reward(); cur.rw = rw;
-    if (rw) { top.insertBefore(el('span', 'pq-tag rw', '맞히면 ' + rw.icon), x); card.appendChild(el('div', 'pq-rw', '맞히면 ' + rw.icon + ' ' + rw.big)); }   // 좁거나 낮은 화면은 위 칸의 작은 표시만(카드가 한 화면에 들어가게)
-    if (gate && gate.time > 0) {   // 시간 제한(하트 특공대 LEVEL UP 문제처럼): 줄어드는 막대. 실제 시계로 재요(게임 그림은 멈춰 있어도)
-      var tm = el('div', 'pq-tm'), bar = el('i'); tm.appendChild(bar); card.appendChild(tm);
-      cur.tmEnd = performance.now() + gate.time * 1000; cur.tmBar = bar; cur.tmBox = tm;
-      cur.tmT = setInterval(function () { tickTimer() }, 100);
+    if (!gate) card.className = 'qz';
+    // 위: 그림 + 굵은 보라 제목 + 작은 설명(게임이 준 title·sub, 학년·과목 꼬리표는 없음)
+    var h = el('div', 'pq-h');
+    h.appendChild(el('span', 'pq-ic', gate ? (gate.icon || '📚') : (rw ? rw.icon : '✨')));
+    var hd = el('div');
+    hd.appendChild(el('b', '', gate ? (gate.title || '문제!') : '반짝이 퀴즈!'));   // 꿈 요정 반짝이(사랑둥이 대모험)가 내는 문제 — 이야기·게임·퀴즈가 한 세계로(2026-11-24)
+    hd.appendChild(el('small', '', gate ? (gate.sub || '') : (rw ? '맞히면 ' + rw.big : '시간 안에 하나를 골라요')));
+    h.appendChild(hd);
+    card.appendChild(h);
+    if (!gate) {   // 고르는 퀴즈만 '나중에' ✕ (꼭 푸는 문제는 없음)
+      var x = el('button', 'pq-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', '나중에');
+      x.addEventListener('click', function () { if (!cur || !cur.done) closeQuiz() });
+      card.appendChild(x);
     }
     card.appendChild(el('div', 'pq-q', it.q));
     var cs = el('div', 'pq-cs');
     cur.long = it.c.some(function (c) { return c.length > 8 });
-    var marks = ['1', '2', '3', '4'];
     order.forEach(function (ci, k) {
       var b = el('button', 'pq-c'); b.type = 'button';
-      b.appendChild(el('i', '', marks[k]));
+      b.appendChild(el('i', '', String(k + 1)));
       b.appendChild(document.createTextNode(it.c[ci]));
       b.setAttribute('data-c', ci);
-      b.addEventListener('click', function () { if (Date.now() - cur.t0 >= 350) { b.classList.add('pq-pick'); choose(k) } });   // 말풍선을 두 번 톡톡 누른 손가락이 바로 보기를 고르지 않게(말풍선이 오른쪽 보기 위에 있을 때가 있음)
+      b.addEventListener('click', function () { if (cur && Date.now() - cur.t0 >= 350) choose(k) });   // 말풍선을 두 번 톡톡 누른 손가락이 바로 보기를 고르지 않게
       cs.appendChild(b);
     });
     card.appendChild(cs);
-    card.appendChild(el('div', 'pq-msg'));
+    // 줄어드는 시간 막대 + 남은 초
+    var tr = el('div', 'pq-tr'), tm = el('div', 'pq-tm'), bar = el('i'), sl = el('span', 'pq-sec', Math.ceil(sec) + '초');
+    tm.appendChild(bar); tr.appendChild(tm); tr.appendChild(sl); card.appendChild(tr);
+    cur.tmEnd = performance.now() + sec * 1000; cur.tmBar = bar; cur.tmBox = tr; cur.tmSec = sl; cur.tmLast = Math.ceil(sec);
+    cur.tmT = setInterval(tickTimer, 100);
     card.appendChild(el('div', 'pq-fx'));   // 반짝이 자리(카드 밖으로 튀어나가 스크롤이 생기지 않게)
     ov.appendChild(card);
     document.body.appendChild(ov);
@@ -484,7 +512,7 @@
   function layoutCard() {   // 보기가 긴 문제는 좁은 화면에서 한 줄에 하나씩
     if (!ov || !cur) return;
     var cs = ov.querySelector('.pq-cs');
-    if (cs) cs.className = cur.long && Math.min(window.innerWidth - 16, 520) < 460 ? 'pq-cs one' : 'pq-cs';
+    if (cs) cs.className = cur.long && Math.min(window.innerWidth - 16, 640) < 460 ? 'pq-cs one' : 'pq-cs';
   }
   var rzT = null;
   window.addEventListener('resize', function () {
@@ -493,101 +521,80 @@
     clearTimeout(rzT);
     rzT = setTimeout(function () { if (held) { release(); hold() } }, 350);   // 게임이 바뀐 크기로 한 장 다시 그리게(뒤가 검게 남지 않게)
   });
+  // 컴퓨터 자판: 1~4 = 보기, 답을 본 뒤 Enter·Space·Esc = 계속하기
+  function keyGuard(e) {
+    if (!ov) return;
+    e.stopPropagation();
+    if (e.type !== 'keydown' || !cur) return;
+    if (!cur.done && /^[1-4]$/.test(e.key) && Date.now() - cur.t0 >= 350) { e.preventDefault(); choose(+e.key - 1) }
+    else if (cur.done && /^(Enter| |Escape)$/.test(e.key)) { e.preventDefault(); closeQuiz() }
+  }
   function choose(k) {
     if (!cur || cur.done) return;
     var btns = ov.querySelectorAll('.pq-c'), b = btns[k];
     if (!b || b.disabled) return;
-    var ci = cur.order[k], msg = ov.querySelector('.pq-msg');
-    cur.tries++;
-    if (cur.gate && cur.gate.time > 0) { timedDone(ci === 0 ? b : null, false); return; }
-    if (ci === 0) {
-      b.classList.add('ok');
-      cur.done = true;
-      cur.correct = cur.tries === 1;
-      cur.second = cur.tries === 2;
-      for (var i = 0; i < btns.length; i++) btns[i].disabled = true;
-      sparkle(b, cur.correct ? 18 : 10);
-      chime(cur.correct);
-      var l = log();
-      if (!cur.gate) l.n++;   // 꼭 푸는 문제는 하루 퀴즈 수·선물 상자에 안 셈
-      var giftLine = '';
-      if (cur.correct && !cur.gate) {
+    cur.tries = 1;
+    done(cur.order[k] === 0, b, false);
+  }
+  function tickTimer() {
+    if (!cur || cur.done || !cur.tmEnd) return;
+    var ms = cur.tmEnd - performance.now(), left = ms / (cur.sec * 1000);
+    cur.tmBar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, left)).toFixed(3) + ')';
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    if (s !== cur.tmLast) { cur.tmLast = s; cur.tmSec.textContent = s + '초'; if (s <= 5) cur.tmBox.classList.add('low') }
+    if (ms <= 0) done(false, null, true);
+  }
+  // 한 번 고르면(또는 시간이 다 되면) 끝: 정답 보기는 초록, 고른 틀린 보기는 빨강, 나머지는 흐리게 + 결과 한 줄
+  function done(ok, pickBtn, timeout) {
+    if (!cur || cur.done) return;
+    clearInterval(cur.tmT);
+    var btns = ov.querySelectorAll('.pq-c'), g = cur.gate, okBtn = null;
+    cur.done = true; cur.correct = !!ok; cur.timeout = !!timeout;
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].disabled = true;
+      if (cur.order[i] === 0) { btns[i].classList.add('ok'); okBtn = btns[i] }
+      else if (btns[i] === pickBtn) btns[i].classList.add('no');
+      else btns[i].classList.add('dim');
+    }
+    var big = '', sub = '';
+    if (!g) {   // 고르는 반짝이 퀴즈: 하루 퀴즈 수·선물 상자
+      var l = log(); l.n++;
+      if (ok) {
         l.ok++;
         if (l.ok % GIFT_EVERY === 0 && l.gift < GIFT_MAX && giftOk()) {
           // 맞힌 그때 바로 줘요(카드를 닫기 전에 '모두 광장으로'·창 닫기가 있어도 잃지 않게). 선물 카드는 퀴즈 카드 위에 떠요
           var G = window.PLAZA_GIFT, before = G.log().n;
           fire('plaza-gift', { game: 'quiz', place: 'q' + (l.gift + 1), title: '🎁 퀴즈를 맞힌 선물!' });
-          if (G.log().n > before) { l.gift++; cur.gift = 'q' + l.gift; giftLine = '🎁 선물 상자를 받았어요!' }
-        } else if (l.n < DAY_MAX && l.gift < GIFT_MAX && giftOk()) giftLine = '⭐ 한 문제 더 맞히면 선물 상자!';
+          if (G.log().n > before) { l.gift++; cur.gift = 'q' + l.gift; sub = '🎁 선물 상자를 받았어요!' }
+        } else if (l.n < DAY_MAX && l.gift < GIFT_MAX && giftOk()) sub = '⭐ 한 문제 더 맞히면 선물 상자!';
       }
-      if (!cur.gate) saveLog(l);
-      msg.innerHTML = '';
-      msg.appendChild(el('div', 'pq-big', cur.correct ? '⭕ 정답!' : '👍 맞았어요!'));
-      if (cur.gate && (cur.correct ? cur.gate.big : cur.gate.small)) msg.appendChild(el('div', 'pq-got', (cur.gate.icon || '🔑') + ' ' + (cur.correct ? cur.gate.big : cur.gate.small)));
-      if (cur.rw) msg.appendChild(el('div', 'pq-got', cur.rw.icon + ' ' + (cur.correct ? cur.rw.big : cur.rw.small)));
-      if (!cur.gate) msg.appendChild(el('div', 'pq-sub', cur.correct ? (giftLine || stars(l)) : '힌트를 잘 보고 풀었어요.'));
-      finish();
-    } else {
-      b.classList.add('no'); b.disabled = true;
-      if (cur.tries === 1) {
-        msg.innerHTML = '';
-        var h = el('div', 'pq-hint', '💡 힌트: ' + cur.item.hint);
-        msg.appendChild(h);
-        msg.appendChild(el('div', 'pq-sub', '괜찮아요! 한 번 더 골라 볼까요?'));
-      } else {
-        cur.done = true;
-        for (var j = 0; j < btns.length; j++) { btns[j].disabled = true; if (cur.order[j] === 0) btns[j].classList.add('ok') }
-        if (!cur.gate) { var l2 = log(); l2.n++; saveLog(l2); }
-        msg.innerHTML = '';
-        msg.appendChild(el('div', 'pq-hint', '정답은 ‘' + cur.item.c[0] + '’예요. ' + (cur.gate ? '정답을 기억하고 계속 가요!' : '괜찮아요, 다음에 또 도전해요!')));
-        if (cur.gate && cur.gate.lose) msg.appendChild(el('div', 'pq-lose', cur.gate.lose));
-        finish();
-      }
+      saveLog(l);
+      if (ok && cur.rw) big = cur.rw.icon + ' ' + cur.rw.big;
     }
-  }
-  // 시간 제한 꼭 푸는 문제: 한 번만 골라요(힌트·다시 고르기 없음). 틀리거나 시간이 다 되면 정답을 잠깐 보여 주고 놓치면 생기는 일(lose)
-  function tickTimer() {
-    if (!cur || cur.done || !cur.tmEnd) return;
-    var left = (cur.tmEnd - performance.now()) / (cur.gate.time * 1000);
-    cur.tmBar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, left)).toFixed(3) + ')';
-    if (left < 0.3) cur.tmBox.classList.add('low');
-    if (left <= 0) timedDone(null, true);
-  }
-  function timedDone(okBtn, timeout) {
-    if (!cur || cur.done) return;
-    clearInterval(cur.tmT);
-    var btns = ov.querySelectorAll('.pq-c'), msg = ov.querySelector('.pq-msg'), g = cur.gate;
-    cur.done = true; cur.timeout = !!timeout; cur.correct = !!okBtn; cur.second = false;
-    for (var i = 0; i < btns.length; i++) { btns[i].disabled = true; if (cur.order[i] === 0) btns[i].classList.add('ok'); else if (!okBtn && btns[i].classList.contains('pq-pick')) btns[i].classList.add('no') }
-    msg.innerHTML = '';
-    if (okBtn) {
-      sparkle(okBtn, 18); chime(true);
-      msg.appendChild(el('div', 'pq-big', '⭕ 정답!'));
-      if (g.big) msg.appendChild(el('div', 'pq-got', (g.icon || '🔑') + ' ' + g.big));
+    var fb = el('div', 'pq-fb ' + (ok ? 'ok' : 'no')), tx = el('div');
+    if (ok) {
+      sparkle(okBtn || pickBtn, 18); chime(true);
+      tx.appendChild(el('b', '', '⭕ 정답!'));
+      tx.appendChild(el('span', '', g ? (g.big || '잘했어요!') : [big, sub].filter(Boolean).join(' · ') || '잘했어요!'));
     } else {
-      msg.appendChild(el('div', 'pq-big', timeout ? '⏰ 시간이 다 됐어요' : '❌ 아쉬워요'));
-      msg.appendChild(el('div', 'pq-hint', '정답은 ‘' + cur.item.c[0] + '’예요.'));
-      if (g.lose) msg.appendChild(el('div', 'pq-lose', g.lose));
+      tx.appendChild(el('b', '', timeout ? '⏰ 시간이 다 됐어요!' : '❌ 아쉬워요!'));
+      tx.appendChild(el('span', '', g && g.lose ? g.lose : '초록색이 정답이에요. 꼭 기억해요!'));
     }
-    finish();
-  }
-  function stars(l) {
-    var s = '';
-    for (var i = 0; i < Math.min(l.ok, DAY_MAX); i++) s += '⭐';
-    return '오늘 맞힌 퀴즈 ' + s;
+    fb.appendChild(tx);
+    var go = el('button', 'pq-go', '계속하기 ▶'); go.type = 'button';
+    go.addEventListener('click', function () { closeQuiz() });
+    fb.appendChild(go);
+    var x = ov.querySelector('.pq-x'); if (x) x.remove();
+    cur.tmBox.style.display = 'none';   // 시간 막대 자리에 결과(카드 높이가 늘지 않게)
+    var card = ov.querySelector('#pqCard'); card.insertBefore(fb, card.querySelector('.pq-fx'));
+    try { card.scrollTop = card.scrollHeight } catch (e) { }
+    clearTimeout(closeT);
+    closeT = setTimeout(function () { closeQuiz() }, (g ? (ok ? 2.2 : 2.8) : (ok ? 3.5 : 3)) * 1000);   // 게임 흐름을 위해 빨리 이어서(틀림은 정답을 볼 수 있게 조금 더)
   }
   function giftOk() {
     var G = window.PLAZA_GIFT;
     if (!G || !G.ready || !G.log) return false;
     try { var gl = G.log(); return gl.n < 6 && ((gl.g || {}).quiz || 0) < GIFT_MAX && !!G.pick() } catch (e) { return false }   // pick(): 다 모은 아이는 null
-  }
-  function finish() {
-    var x = ov.querySelector('.pq-x'); if (x) x.remove();
-    var go = el('button', 'pq-go', '계속하기 ▶'); go.type = 'button';
-    go.addEventListener('click', function () { closeQuiz() });
-    ov.querySelector('#pqCard').appendChild(go);
-    clearTimeout(closeT);
-    closeT = setTimeout(function () { closeQuiz() }, (cur && cur.gate ? (cur.correct ? 3 : cur.gate.time > 0 ? 4.5 : 8) : CLOSE_SEC) * 1000);   // 꼭 푸는 문제는 게임 흐름을 위해 빨리 닫힘(맞힘 3초·정답 보기 8초·시간 제한 문제 4.5초)
   }
   function closeQuiz() {
     if (!ov) return;
@@ -600,15 +607,14 @@
     resume();
     active = 0; target = rnd(); phase = 'wait';
     if (c && c.gate) {   // 꼭 푸는 문제: 게임에 결과를 돌려줌('plaza-quiz' 신호는 안 보냄 — 보상이 두 번 되지 않게)
-      var res = { correct: true, first: !!c.correct, tries: c.tries, subject: c.s, grade: c.g, revealed: !c.correct && !c.second };
-      if (c.gate.time > 0) { res.correct = !!c.correct; res.timed = true; res.timeout = !!c.timeout || (!c.done); res.revealed = !c.correct; }   // 시간 제한 문제: 틀림·시간 끝 = correct:false   // revealed: 두 번 틀려 정답을 보여 준 것(덧붙인 값 — 힌트 보고 두 번째에 맞힌 것과 가를 때)
+      // 한 번만 고르니까 first = correct, tries = 1(시간 끝·답 전에 닫힘은 0). revealed는 이제 안 씀(늘 false). 예전 게임 코드가 깨지지 않게 이름은 그대로
+      var res = { correct: !!c.correct, first: !!c.correct, tries: c.tries, subject: c.s, grade: c.g, revealed: false, timed: true, timeout: !!c.timeout, sec: c.sec };
+      if (!c.done) res.closed = true;   // 답하기 전에 닫힘(선생님 바로 가기 등) = 못 맞힘
       try { c.gate.resolve(res) } catch (e) { }
       setTimeout(nextAsk, 0);
       return;
     }
-    if (c && c.done) {
-      fire('plaza-quiz', { correct: c.correct, second: c.second, grade: c.g, subject: c.s, game: GAME, reward: c.correct ? 'big' : c.second ? 'small' : null });
-    }
+    if (c && c.done) fire('plaza-quiz', { correct: c.correct, second: false, timeout: c.timeout, grade: c.g, subject: c.s, game: GAME, reward: c.correct ? 'big' : null });
   }
   function sparkle(btn, n) {
     try {
@@ -639,15 +645,16 @@
   }
 
   // ---------- 꼭 푸는 문제(2026-11-25 선생님: "하다 보면 어쩔 수 없이 문제를 풀어야 하고, 풀었을 때 이점이 있게") ----------
-  // window.PLAZA_QUIZ.ask({game, why, icon, grade?, big?, small?}) → Promise {correct, first, tries, subject, grade, revealed}
-  //   - 그 학년(PLAZA_GRADE) 문제 카드. '나중에 ✕' 없음. 틀리면 힌트 뒤 한 번 더, 두 번 틀리면 정답을 보여 주고 correct:true·first:false로 끝(게임이 막히지 않게)
-  //   - 처음에 맞히면 first:true → 게임이 큰 이점, 아니면 작은 이점. why·icon은 카드 위에(예: '🧩 쪽지 조각을 찾으려면'), big/small은 받을 이점 글(선택)
+  // window.PLAZA_QUIZ.ask({game, title?, sub?, icon?, grade?, big?, lose?, time?}) → Promise {correct, first, tries, timeout, subject, grade, revealed:false, skipped?}
+  //   - 그 학년(PLAZA_GRADE) 문제 카드. '나중에 ✕' 없음. 2026-11-30부터 **시간 제한 + 한 번만**: 맞힘 = correct·first true, 틀림·시간 끝 = correct·first false
+  //     (힌트·두 번째 기회·정답 보여 주고 통과는 없어요 — 게임마다 못 맞히면 확실한 손해가 있게)
+  //   - title: 카드 위 굵은 제목(글자만, 기본 '문제!') · icon: 그 옆 그림(기본 📚) · sub: 제목 아래 작은 한 줄(선택)
+  //   - big: 맞힌 뒤 보여 주는 받은 힘 · lose: 못 맞혔을 때 잃은 것(짧게) · time: 초(기본 20, 1~2학년은 1.5배)
+  //   - why·small은 예전 이름이라 받아도 안 씀
   //   - 하루 퀴즈 수·선물 상자에 안 셈(최근에 낸 문제는 안 겹치게). 혼자 판은 그동안 게임 멈춤, 친구와 연결된 판은 안 멈춤(고르는 퀴즈와 같은 규칙)
   //   - 여러 번 부르면 줄을 서서 하나씩. 고르는 퀴즈 카드가 열려 있으면 그것을 닫고 바로
   //   - 퀴즈를 끈 판(?quiz=0)·문제 모음을 못 받은 판은 {correct:true, first:false, tries:0, skipped:true}로 바로 통과
   //   - 게임이 window.PLAZA_QUIZ_GATES = true 를 두면 고르는 말풍선(❓)은 안 띄움
-  //   - 2026-11-30: 카드는 문제·보기만(위 꼬리표·why 띠 없음). why는 받아 두기만, big/small = 맞힌 뒤 보여 주는 받은 힘, lose = 못 맞혔을 때 생기는 일(선택)
-  //   - time: 초(선택) → 줄어드는 막대 + 한 번만 고름(힌트·다시 없음), 틀림·시간 끝 = {correct:false, first:false, revealed:true, timeout?}. 1~2학년은 1.5배. 지금은 사랑둥이 보스 방패만 씀
   var askQ = [];
   function ask(o) {
     o = o || {};
@@ -661,8 +668,9 @@
       if (ov && cur && cur.gate) { askQ.unshift(a); return }
       if (ov) closeQuiz();   // 고르는 퀴즈 카드가 떠 있으면 닫고(결과 없음) 꼭 푸는 문제를 먼저
       var g = a.o.grade >= 1 && a.o.grade <= 6 ? a.o.grade : undefined;
-      var gg = g || grade(), tsec = +a.o.time > 0 ? +a.o.time * (gg <= 2 ? 1.5 : 1) : 0;   // 시간 제한(초): 1~2학년은 1.5배(하트 특공대 20초 → 30초와 같은 비율)
-      if (!ok || !openQuiz({ grade: g, gate: { why: a.o.why || '', icon: a.o.icon || '', big: a.o.big || '', small: a.o.small || '', lose: a.o.lose || '', time: tsec, game: a.o.game || GAME, resolve: a.resolve } })) {
+      var tsec = secFor(a.o.time, g || grade());
+      var str = function (v) { return v == null ? '' : String(v) };
+      if (!ok || !openQuiz({ grade: g, gate: { title: str(a.o.title), sub: str(a.o.sub), icon: str(a.o.icon), big: str(a.o.big), lose: str(a.o.lose), why: str(a.o.why), time: tsec, game: a.o.game || GAME, resolve: a.resolve } })) {
         a.resolve(PASS()); setTimeout(nextAsk, 0);
       }
     });
@@ -671,7 +679,7 @@
   // ---------- 시험 손잡이 ----------
   window.PLAZA_QUIZ = {
     game: GAME,
-    cfg: { DEFAULT_GRADE: DEFAULT_GRADE, ACTIVE_MIN: ACTIVE_MIN, ACTIVE_MAX: ACTIVE_MAX, DAY_MAX: DAY_MAX, GIFT_EVERY: GIFT_EVERY, GIFT_MAX: GIFT_MAX, BUBBLE_SEC: BUBBLE_SEC },
+    cfg: { DEFAULT_GRADE: DEFAULT_GRADE, ACTIVE_MIN: ACTIVE_MIN, ACTIVE_MAX: ACTIVE_MAX, DAY_MAX: DAY_MAX, GIFT_EVERY: GIFT_EVERY, GIFT_MAX: GIFT_MAX, BUBBLE_SEC: BUBBLE_SEC, DEF_SEC: DEF_SEC },
     ff: function (sec) { tick(sec || 1, true) },
     show: function () { loadBank(function (ok) { ok && showBubble() }) },
     open: openQuiz,
@@ -679,13 +687,14 @@
     asking: function () { return !!(ov && cur && cur.gate) },
     answer: function (k) { choose(k) },
     correctIndex: function () { return cur ? cur.order.indexOf(0) : -1 },
+    timeUp: function () { if (cur && !cur.done) done(false, null, true) },   // 점검: 시간 끝을 바로
     close: closeQuiz,
     load: loadBank,
     reset: function () { jdel('plaza.quizLog'); jdel('plaza.quizSeen'); active = 0; target = rnd(); if (phase !== 'open') { hideBubble(false); phase = 'wait' } },
     busy: busy,
     state: function () {
       return { phase: phase, hidden: !!(bub && bub.hidden), active: active, target: target, bubbleLeft: bub ? bubLeft : 0, grade: grade(), log: log(), paused: pausedBy, held: held ? held.length : -1, coop: coop(), bank: bankState,
-        cur: cur ? { grade: cur.g, index: cur.i, subject: cur.s, q: cur.item.q, tries: cur.tries, done: cur.done, correct: cur.correct, gate: !!cur.gate, why: cur.gate ? cur.gate.why : '', big: cur.gate ? cur.gate.big : '', time: cur.gate ? cur.gate.time : 0 } : null, asks: askQ.length };
+        cur: cur ? { grade: cur.g, index: cur.i, subject: cur.s, q: cur.item.q, tries: cur.tries, done: cur.done, correct: cur.correct, timeout: cur.timeout, gate: !!cur.gate, title: cur.gate ? cur.gate.title : '', why: cur.gate ? cur.gate.why : '', big: cur.gate ? cur.gate.big : '', lose: cur.gate ? cur.gate.lose : '', time: cur.sec, left: cur.done ? 0 : Math.max(0, (cur.tmEnd - performance.now()) / 1000) } : null, asks: askQ.length };
     }
   };
   if (STUB) STUB.__q.splice(0).forEach(function (x) { ask(x[0]).then(x[1]) });   // quiz.js가 오기 전에 부른 꼭 푸는 문제
