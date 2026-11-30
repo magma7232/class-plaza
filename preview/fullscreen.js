@@ -57,6 +57,23 @@
     var touchDev = false;
     try { touchDev = matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints > 0 && matchMedia("(hover: none)").matches); } catch (e) {}
     if (noRot || !touchDev) return;
+    // 글씨 섞임 막기(2026-11-30): 이 글의 글자를 주아가 다 가졌을 때만 주아, 하나라도 없으면(잘라 넣은 주아·아직 안 받아진 구글 주아·인터넷 없음) 기기 글꼴 한 가지로
+    //   — 하트 특공대처럼 쓰는 글자만 잘라 넣은 주아에서 아이템 이름의 '희'·'놓아'만 다른 글꼴로 섞여 보였음. gift.js·room_ui.js·fullscreen.js가 같은 함수를 씀
+    window.PLAZA_FONTFOR = window.PLAZA_FONTFOR || (function () {
+      var JUA = "Jua,system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif",
+        SYS = "system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif", yes = {}, g = null;
+      function hasJua() { var y = false; try { document.fonts.forEach(function (f) { if (/^["']?Jua["']?$/.test(f.family)) y = true; }); } catch (e) { } return y; }
+      function px(font, ch) { g.clearRect(0, 0, 48, 48); g.font = font; g.fillText(ch, 4, 38); var d = g.getImageData(0, 0, 48, 48).data, h = 0; for (var i = 3; i < d.length; i += 8) h = (h * 31 + d[i]) | 0; return h; }
+      function ok(ch) {
+        if (yes[ch]) return true;
+        try { if (!g) { var c = document.createElement('canvas'); c.width = c.height = 48; g = c.getContext('2d', { willReadFrequently: true }); } if (px('36px Jua, monospace', ch) !== px('36px monospace', ch)) yes[ch] = true; } catch (e) { }
+        return !!yes[ch];
+      }
+      function f(text) { if (!hasJua()) return SYS; var s = String(text || ''); for (var i = 0; i < s.length; i++) { var ch = s.charAt(i); if (/[가-힣A-Za-z0-9]/.test(ch) && !ok(ch)) return SYS; } return JUA; }
+      f.prep = function (text) { try { if (hasJua() && document.fonts.load) return document.fonts.load('36px Jua', String(text || '')).catch(function () { }); } catch (e) { } return Promise.resolve(); };
+      f.SYS = SYS; f.JUA = JUA;
+      return f;
+    })();
     var ov = null;
     function build() {
       if (ov || !d.body) return;
@@ -70,6 +87,7 @@
       d.head.appendChild(st);
       ov = d.createElement("div"); ov.id = "plazaRot";
       ov.innerHTML = '<div class="pad"></div><b>패드를 가로로 돌려 주세요</b><span>가로 화면에서만 할 수 있어요</span>';
+      ov.style.fontFamily = window.PLAZA_FONTFOR(ov.textContent);
       d.body.appendChild(ov);
     }
     function check() {

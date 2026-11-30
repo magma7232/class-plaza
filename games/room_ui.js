@@ -2317,6 +2317,23 @@ var qrcode = function() {
 (function () {
   "use strict";
   if (window.PLAZA_ROOM) return;
+  // 글씨 섞임 막기(2026-11-30): 이 글의 글자를 주아가 다 가졌을 때만 주아, 하나라도 없으면(잘라 넣은 주아·아직 안 받아진 구글 주아·인터넷 없음) 기기 글꼴 한 가지로
+  //   — 하트 특공대처럼 쓰는 글자만 잘라 넣은 주아에서 아이템 이름의 '희'·'놓아'만 다른 글꼴로 섞여 보였음. gift.js·room_ui.js·fullscreen.js가 같은 함수를 씀
+  window.PLAZA_FONTFOR = window.PLAZA_FONTFOR || (function () {
+    var JUA = "Jua,system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif",
+      SYS = "system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif", yes = {}, g = null;
+    function hasJua() { var y = false; try { document.fonts.forEach(function (f) { if (/^["']?Jua["']?$/.test(f.family)) y = true; }); } catch (e) { } return y; }
+    function px(font, ch) { g.clearRect(0, 0, 48, 48); g.font = font; g.fillText(ch, 4, 38); var d = g.getImageData(0, 0, 48, 48).data, h = 0; for (var i = 3; i < d.length; i += 8) h = (h * 31 + d[i]) | 0; return h; }
+    function ok(ch) {
+      if (yes[ch]) return true;
+      try { if (!g) { var c = document.createElement('canvas'); c.width = c.height = 48; g = c.getContext('2d', { willReadFrequently: true }); } if (px('36px Jua, monospace', ch) !== px('36px monospace', ch)) yes[ch] = true; } catch (e) { }
+      return !!yes[ch];
+    }
+    function f(text) { if (!hasJua()) return SYS; var s = String(text || ''); for (var i = 0; i < s.length; i++) { var ch = s.charAt(i); if (/[가-힣A-Za-z0-9]/.test(ch) && !ok(ch)) return SYS; } return JUA; }
+    f.prep = function (text) { try { if (hasJua() && document.fonts.load) return document.fonts.load('36px Jua', String(text || '')).catch(function () { }); } catch (e) { } return Promise.resolve(); };
+    f.SYS = SYS; f.JUA = JUA;
+    return f;
+  })();
   var d = document, Q = new URLSearchParams(location.search);
   var css = d.createElement("style");
   css.textContent =
@@ -2364,6 +2381,7 @@ var qrcode = function() {
     if (!d.body) { d.addEventListener("DOMContentLoaded", function () { badge(cur); }); return; }
     ensure();
     badgeEl.querySelector("b").textContent = cur;
+    badgeEl.style.fontFamily = window.PLAZA_FONTFOR(badgeEl.textContent);
     badgeEl.className = cur ? "" : "hide";
   }
   function place(o) {
@@ -2382,6 +2400,7 @@ var qrcode = function() {
     }
     qrEl.innerHTML = '<div class="c">친구는 이 QR을 찍거나<br>「방 들어가기」에 코드를 적어요<div class="code">' + code + "</div>" + qrSVG(link(code), 300) +
       '<div style="font-size:14px;color:#7a5a3a">튕겨도 같은 이름으로 다시 들어오면 이어서 해요</div><button>닫기</button></div>';
+    var qc = qrEl.querySelector(".c"); if (qc) qc.style.fontFamily = window.PLAZA_FONTFOR(qc.textContent);
     qrEl.className = "";
   }
   function hideQR() { if (qrEl) qrEl.className = "hide"; }

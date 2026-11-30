@@ -14,6 +14,23 @@
  */
 (function () {
   if (window.PLAZA_GIFT) return;
+  // 글씨 섞임 막기(2026-11-30): 이 글의 글자를 주아가 다 가졌을 때만 주아, 하나라도 없으면(잘라 넣은 주아·아직 안 받아진 구글 주아·인터넷 없음) 기기 글꼴 한 가지로
+  //   — 하트 특공대처럼 쓰는 글자만 잘라 넣은 주아에서 아이템 이름의 '희'·'놓아'만 다른 글꼴로 섞여 보였음. gift.js·room_ui.js·fullscreen.js가 같은 함수를 씀
+  window.PLAZA_FONTFOR = window.PLAZA_FONTFOR || (function () {
+    var JUA = "Jua,system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif",
+      SYS = "system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif", yes = {}, g = null;
+    function hasJua() { var y = false; try { document.fonts.forEach(function (f) { if (/^["']?Jua["']?$/.test(f.family)) y = true; }); } catch (e) { } return y; }
+    function px(font, ch) { g.clearRect(0, 0, 48, 48); g.font = font; g.fillText(ch, 4, 38); var d = g.getImageData(0, 0, 48, 48).data, h = 0; for (var i = 3; i < d.length; i += 8) h = (h * 31 + d[i]) | 0; return h; }
+    function ok(ch) {
+      if (yes[ch]) return true;
+      try { if (!g) { var c = document.createElement('canvas'); c.width = c.height = 48; g = c.getContext('2d', { willReadFrequently: true }); } if (px('36px Jua, monospace', ch) !== px('36px monospace', ch)) yes[ch] = true; } catch (e) { }
+      return !!yes[ch];
+    }
+    function f(text) { if (!hasJua()) return SYS; var s = String(text || ''); for (var i = 0; i < s.length; i++) { var ch = s.charAt(i); if (/[가-힣A-Za-z0-9]/.test(ch) && !ok(ch)) return SYS; } return JUA; }
+    f.prep = function (text) { try { if (hasJua() && document.fonts.load) return document.fonts.load('36px Jua', String(text || '')).catch(function () { }); } catch (e) { } return Promise.resolve(); };
+    f.SYS = SYS; f.JUA = JUA;
+    return f;
+  })();
   var me = document.currentScript;
   var DAY_MAX = 6, GAME_MAX = 3, GAME_CAP = { castle: 5 }, CHANCE_MAX = 2, PLAY_SEC = 180, PLAY_CHANCE = 0.2;
   var NAMES = { jangteo: '오늘은 내가 요리사!', jangteo3d: '오늘은 내가 요리사!', heart: '하트 특공대', sarang: '사랑둥이 대모험', castle: '꿈빛 성 탐정단', island: '하트섬 원정대', escape: '사랑둥이 방탈출', jelly: '젤리와 팡', giant: '거인과 꼬마', magnet: '자석 친구', pyramid_run: '피라미드 대탈출' };
@@ -59,7 +76,7 @@
   // ---- 화면: 위쪽 카드(게임을 막지 않게 누를 수 없음) ----
   var css = '#pgCard{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2147483300;pointer-events:none;' +
     'display:flex;align-items:center;gap:12px;max-width:min(440px,92vw);background:#fff;border-radius:22px;padding:10px 18px 10px 10px;' +
-    'box-shadow:0 8px 26px rgba(20,40,70,.32),inset 0 0 0 3px #ffd98a;font-family:Jua,system-ui,"Malgun Gothic",sans-serif;color:#2b3a4f;animation:pgIn .45s ease-out}' +
+    'box-shadow:0 8px 26px rgba(20,40,70,.32),inset 0 0 0 3px #ffd98a;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#2b3a4f;animation:pgIn .45s ease-out}' +
     '#pgCard.out{transition:opacity .5s,transform .5s;opacity:0;transform:translate(-50%,-24px)}' +
     '#pgCard .i{flex:0 0 auto;width:64px;height:64px;border-radius:16px;background:#fff3d6;display:flex;align-items:center;justify-content:center;font-size:42px;line-height:1}' +
     '#pgCard .i.s{animation:pgS .9s ease-in-out}#pgCard .i.o{animation:pgO .45s ease-out}' +
@@ -99,8 +116,13 @@
     var o = document.getElementById('pgCard'); o && o.remove();
     o = document.createElement('div'); o.id = 'pgCard'; if (gold) o.className = 'gold';
     o.innerHTML = '<div class="i s">' + (gold ? '🌟' : '🎁') + '</div><div><b>' + title + '</b><small>상자를 여는 중…</small></div>';
+    var FF = window.PLAZA_FONTFOR, full = title + C.name + (R[C.rarity] || '') + ' · 집 소품 🌟 상 모드 좋은 선물 · 🧑‍🏫 선생님 점검 · 옷장에 안 들어가요' + where(C) + '상자를 여는 중…';
+    var opened = false;
+    o.style.fontFamily = FF('상자를 여는 중…' + title);
+    FF.prep(full).then(function () { if (opened && o.parentNode) o.style.fontFamily = FF(full); });   // 이 카드에 나올 글자를 미리 받아 둠(0.95초 뒤 이름이 나올 때 다시 재고, 늦게 받아지면 그때 주아로)
     document.body.appendChild(o);
     cardT.push(setTimeout(function () {
+      o.style.fontFamily = FF(full); opened = true;
       var i = o.querySelector('.i'); i.className = 'i o'; i.textContent = C.emoji;
       if (C.css) i.style.background = C.css;
       o.querySelector('div:last-child').innerHTML = '<b>' + C.name + '<em class="r' + C.rarity + '">' + R[C.rarity] + (C.kind === 'home' ? ' · 집 소품' : '') + '</em></b><small>' + (gold ? '🌟 상 모드 좋은 선물 · ' : '') + (isT() ? '🧑‍🏫 선생님 점검 · 옷장에 안 들어가요' : where(C)) + '</small>';
