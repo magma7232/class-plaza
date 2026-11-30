@@ -101,13 +101,13 @@
   const KEYMAP = {
     ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd',
     Space: 'jump', KeyK: 'jump', KeyC: 'jump', KeyJ: 'shoot', KeyZ: 'shoot', KeyE: 'act', KeyX: 'act', Enter: 'act', KeyQ: 'emo',
-    ShiftLeft: 'dash', ShiftRight: 'dash', KeyL: 'dash', KeyF: 'special', KeyI: 'special', Escape: 'skip', Tab: 'skip',
+    ShiftLeft: 'dash', ShiftRight: 'dash', KeyL: 'dash', KeyF: 'special', KeyI: 'special', Escape: 'skip', Tab: 'skip',   // ESC: 혼자 하기에서는 잠깐 멈춤이 먼저 가로챔(아래 「잠깐 멈춤」), 같이 하기에서만 대사 건너뛰기
   };
   const PRESS = { jump: 'jumpP', act: 'actP', shoot: 'shootP', emo: 'emoP', dash: 'dashP', special: 'specialP', skip: 'skipP', l: 'leftP', r: 'rightP', u: 'upP', d: 'downP' };
   addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     if (e.code === 'KeyM') { toggleSound(); return; }
-    const dm = /^(Digit|Numpad)([1-4])$/.exec(e.code); if (dm) { input.digit = +dm[2]; }
+    const dm = /^(Digit|Numpad)([1-8])$/.exec(e.code); if (dm) { input.digit = +dm[2]; }   /* 거울 기억 8개까지 */
     const k = KEYMAP[e.code]; if (!k) return;
     e.preventDefault();
     if (!keys[k] && PRESS[k]) input[PRESS[k]] = true;
@@ -184,7 +184,8 @@
   let waveInfo = null, goldId = null, dustT = 0;
   let bossSay = null, shake = 0, deadT = 0, questPulse = 0, actCool = 0, lastLines = '', confT = 0, netStatus = 'solo', hpShow = 100, loveShow = 0, chatT = 4;
 
-  const busy = () => !!(dialog || askBox || Mini.active || locked || fade.dir > 0 || transformFx || intro || (outro && outro.t < 3.6));
+  let endOpen = false;   // 엔딩 화면이 떠 있는 동안: 내 캐릭터·몬스터·입력 모두 멈춤(2026-11-30 선생님: 엔딩 화면 뒤에서 아이들이 계속 돌아다녀서)
+  const busy = () => !!(endOpen || dialog || askBox || Mini.active || locked || fade.dir > 0 || transformFx || intro || (outro && outro.t < 3.6));
   const alive = (m) => m && m.st !== 'dead' && m.st !== 'down';
   const isBoss = (m) => SIM.MON[m.type] && SIM.MON[m.type].ai === 'boss';
 
@@ -254,7 +255,7 @@
 
   function save() {
     if (!Q || state !== 'play' || !player) return;
-    try { localStorage.setItem(saveKey, JSON.stringify({ v: 2, Q, map: mapId, x: Math.round(player.x), y: Math.round(player.y), color: myColor, name: myName, df: gameDiff, ts: Date.now() })); } catch (e) { /* 저장 못 함 */ }
+    try { localStorage.setItem(saveKey, JSON.stringify({ v: 2, Q, map: mapId, x: Math.round(player.x), y: Math.round(player.y), color: myColor, name: myName, df: gameDiff, dv: 3, ts: Date.now() })); } catch (e) { /* 저장 못 함 */ }
   }
   function readSave(key) { try { const s = JSON.parse(localStorage.getItem(key) || 'null'); return s && s.v === 2 && s.Q && SIM.MAPS[s.map] ? s : null; } catch (e) { return null; } }
 
@@ -507,15 +508,27 @@
       if (!introShown && b) { introShown = true; intro = { t: 0, type: b.type, x: b.rx }; camCenter = b.rx - 40; zoomTarget = 1.14; Sound.play('roar'); shake = 10; }
     } else if (e.k === 'phase') {
       shake = 12; Sound.play('slam'); FX.flash('#ffffff', 0.35, 0.25);
-      // 꼭 푸는 문제: 보스의 심술 방패 — 처음에 맞히면 보스 체력 -8%·6초 무적, 아니면 3초 무적
+      // 꼭 푸는 문제: 보스의 심술 방패(2026-11-30 선생님: 하트 특공대 LEVEL UP처럼 시간 제한 · 한 번만 · 놓치면 보스가 힘을 되찾음 — 늘 집중하게)
+      //   맞힘 = 보스 체력 -8% + 6초 무적 · 틀림·시간 끝 = 보스 체력 +12%(최대까지, 단계는 그대로) + 방패 그대로(다음 단계에서 또 나옴)
       if (b && !player.dead && !teachWin) {   // 선생님 '보스 바로 이기기' 중에는 방패 문제를 건너뜀
-        const bid = b.id;
-        gateQuiz({ why: '보스의 심술 방패! 문제를 풀어 깨뜨려요', icon: '💥', big: '보스 체력 깎기 + 6초 무적', small: '3초 무적' }).then((r) => {
+        const bid = b.id, bn = (SIM.MON[b.type] || {}).name || '보스', josa = U.josa ? U.josa(bn) : ((bn.charCodeAt(bn.length - 1) - 0xac00) % 28 ? '이' : '가');
+        gateQuiz({ why: '보스의 심술 방패! 문제를 풀어 깨뜨려요', icon: '💥', time: 15, big: `${bn}의 체력을 조금 깎고 6초 동안 무적이 됐어요!`, lose: `${bn}${josa} 힘을 되찾았어요!` }).then((r) => {
           if (r.skipped || state !== 'play' || !player || player.dead) return;
-          player.shieldT = Math.max(player.shieldT || 0, r.first ? 6 : 3);
           const bb = mons.get(bid);
-          if (r.first && bb && bb.st !== 'down') { Net.hit(mapId, bid, Math.round((bb.max || 1000) * 0.08)); FX.word(bb.rx || player.x, bb.ry || player.y, 260, '방패 와장창!', '#fff36a', 34); }
-          toast(r.first ? '정답! 심술 방패가 깨졌어요 — 보스 체력 뚝, 6초 무적!' : '방패를 막아 냈어요! 3초 무적', r.first ? '#ffe680' : '#d9f5ff');
+          if (r.first) {
+            player.shieldT = Math.max(player.shieldT || 0, 6);
+            if (bb && bb.st !== 'down') { Net.hit(mapId, bid, Math.round((bb.max || 1000) * 0.08)); FX.word(bb.rx || player.x, bb.ry || player.y, 260, '방패 와장창!', '#fff36a', 34); }
+            toast(`정답! 심술 방패가 깨졌어요 — ${bn}의 체력 뚝, 6초 무적!`, '#ffe680');
+          } else {
+            player.inv = Math.max(player.inv || 0, 1.5);   // 카드를 닫자마자 맞지 않게 잠깐만
+            if (bb && bb.st !== 'down') {
+              Net.heal(mapId, bid, Math.round((bb.max || 1000) * 0.12));
+              const hx = bb.rx || player.x, hy = bb.ry || player.y;
+              FX.burst(hx, hy, 120, 'spark', 16, { speed: 200, col: '#ff9db5' }); FX.ring(hx, hy, 160, 0.6, '#ff6f9f', 6); FX.word(hx, hy, 260, '체력 회복!', '#ff8fb8', 32);
+              shake = Math.max(shake, 6); Sound.play('roar');
+            }
+            toast(`${bn}${josa} 힘을 되찾았어요! 다음 방패는 꼭 깨뜨려요`, '#ffb3c8');
+          }
         });
       }
       if (b) { FX.shock(b.rx, b.ry, 80, 260, 0.45, '#ffd1e6', 8); FX.word(b.rx, b.ry, 240, '빈틈이다!', '#fff36a', 36); }
@@ -815,7 +828,7 @@
     let dt = rdt;
     if (slowT > 0) { slowT -= rdt; dt = rdt * 0.3; }
     if (hitStop > 0) { hitStop -= rdt; dt = 0; }
-    Q.stats.play += rdt;
+    if (!endOpen) Q.stats.play += rdt;
     actCool = Math.max(0, actCool - rdt);
     shake = Math.max(0, shake - rdt * 30);
     questPulse = Math.max(0, questPulse - rdt);
@@ -894,7 +907,7 @@
     updateButtons();
     if (free && input.actP && focus && actCool <= 0) { actCool = 0.35; const a = actOf(focus); if (a) a.fn(); }
     if (free && input.emoP) { player.emoT = 2.5; Net.emo('heart'); Sound.play('pop'); FX.burst(player.x, player.y, 140, 'heart', 5, { speed: 80 }); }
-    if (free && input.specialP) { if (love >= 100) startSpecial(); else { Sound.play('wrong'); toast(`사랑 게이지가 아직 ${Math.floor(love)}%예요. 몬스터를 맑게 하면 차요!`, '#ffd1e6'); } }
+    if (free && input.specialP) { if (love >= 100) startSpecial(); else { Sound.play('wrong'); toast(`사랑 게이지가 아직 ${Math.floor(love)}%예요. 몬스터에게 사랑을 주면 차요!`, '#ffd1e6'); } }
     // 카메라(2026-11-25 "어지럽지 않게"): 보는 쪽으로 앞서 보는 거리를 천천히 바꿔서, 좌우로 자주 돌아도 화면이 출렁이지 않게
     camLead += (player.facing * 50 - camLead) * Math.min(1, rdt * 1.6);
     const want = camCenter != null ? camCenter - W / 2 : player.x - W / 2 + camLead;
@@ -929,6 +942,7 @@
     if (special) { p.moving = false; return; }
     if (free && input.dashP && p.dashCd <= 0) startDash();
     let mx = free ? input.mx : 0, my = free ? input.my : 0;
+    const px0 = p.x;
     const mag = Math.hypot(mx, my); if (mag > 1) { mx /= mag; my /= mag; }
     const slow = p.charging && p.charge > 0.15 ? 0.62 : 1;
     if (p.dash) {
@@ -939,6 +953,7 @@
     } else { p.x += (mx * 300 * slow + p.kx) * dt; p.y += my * 190 * slow * dt; }
     p.kx *= Math.pow(0.002, dt);
     p.x = U.clamp(p.x, 40, map.w - 40); p.y = U.clamp(p.y, FT, FB);
+    { const df = C.maps[mapId]; if (df && df.block) df.block(p, px0); }   // 못 지나가는 곳(공책 평원 끊어진 다리: 점프·대시로도 못 건넘)
     p.moving = mag > 0.1 || !!p.dash;
     if (p.moving) p.walk += dt * 12;
     if (Math.abs(mx) > 0.15 && !p.dash) p.facing = mx > 0 ? 1 : -1;
@@ -966,7 +981,7 @@
       const tx = p.x - p.facing * (78 + f.slot * 66), ty = U.clamp(p.y + (f.slot ? 34 : -26), FT, FB);
       const dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy);
       f.moving = d > 14;
-      if (f.moving) { const sp = Math.min(d * 3, 330); f.x += dx / d * sp * dt; f.y += dy / d * sp * dt * 0.8; f.walk += dt * 10; if (Math.abs(dx) > 6) f.facing = dx > 0 ? 1 : -1; }
+      if (f.moving) { const fx0 = f.x; const sp = Math.min(d * 3, 330); f.x += dx / d * sp * dt; f.y += dy / d * sp * dt * 0.8; f.walk += dt * 10; if (Math.abs(dx) > 6) f.facing = dx > 0 ? 1 : -1; const df = C.maps[mapId]; if (df && df.block) df.block(f, fx0, true); }
       if (f.z > 0 || f.vz > 0) { f.vz -= 1500 * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.z === 0) f.vz = 0; }
       else if (p.z > 120 && Math.random() < 0.02) f.vz = 420;
       f.throwT = Math.max(0, f.throwT - dt);
@@ -1084,6 +1099,7 @@
       FX.draw(ctx, camX, dscale, W);
       scene.front(ctx, camX, t, W); if (scene.post) scene.post(ctx, t, W, H); ctx.restore(); return;
     }
+    { const df = C.maps[mapId]; if (df && df.floor) df.floor(ctx, camX, H); }   // 맵 바닥 층(공책 평원 끊어진 다리의 틈 등)
     drawFloorFx();
     FX.drawFloor(ctx, camX);
     const list = [];
@@ -1115,6 +1131,7 @@
     ctx.restore();
     if (scene.post) scene.post(ctx, t, W, H);
     FX.drawScreen(ctx, W, H);
+    if (endOpen) { if (fade.a > 0) { ctx.fillStyle = `rgba(30,16,50,${fade.a})`; ctx.fillRect(0, 0, W, H); } return; }   // 엔딩 화면: 기록·제목·단추 두 개만(상태창·퀘스트·조작 안내는 숨김)
     drawGuide();
     if (!intro && !(outro && outro.t >= 1.4)) drawHUD();
     if (intro) drawIntro();
@@ -1718,12 +1735,14 @@
   function showEnding() {
     const s = Q.stats, secs = Math.round(s.play), gr = s.grades || {};
     const gl = ['snoreKing', 'eraserBoss', 'devil'].map((k) => gr[k] || '-').join(' · ');
-    $('endStat').innerHTML = `플레이 시간 ${Math.floor(secs / 60)}분 ${secs % 60}초 · 맑게 한 몬스터 ${s.purified}마리<br>보스 등급 ${gl} · 기절 ${s.deaths}번`;
-    $('ending').classList.remove('hidden'); document.body.classList.add('menu');
+    $('endStat').innerHTML = `플레이 시간 <b>${Math.floor(secs / 60)}분 ${secs % 60}초</b> · 사랑을 준 몬스터 <b>${s.purified}마리</b><br>보스 등급 <b>${gl}</b> · 기절 <b>${s.deaths}번</b>`;
+    $('ending').classList.remove('hidden'); document.body.classList.add('menu', 'ending');
+    endOpen = true; for (const k in keys) keys[k] = false; clearPresses(); if (player) { player.dash = null; player.charging = false; player.vz = Math.min(player.vz || 0, 0); }
     Sound.playMusic('happy');
   }
-  $('keepBtn').addEventListener('click', () => { $('ending').classList.add('hidden'); document.body.classList.remove('menu'); Sound.playMusic(map.music); });
+  $('keepBtn').addEventListener('click', () => { endOpen = false; clearPresses(); $('ending').classList.add('hidden'); document.body.classList.remove('menu', 'ending'); Sound.playMusic(map.music); });
   $('againBtn').addEventListener('click', () => {
+    endOpen = false; document.body.classList.remove('ending');
     $('ending').classList.add('hidden');
     try { localStorage.removeItem(saveKey); } catch (e) { /* 무시 */ }
     startGame({ mode, name: myName, color: myColor, cont: null });
@@ -1738,13 +1757,13 @@
   $('snd').addEventListener('click', (e) => { e.stopPropagation(); Sound.init(); toggleSound(); });
   if (Sound.muted) $('snd').classList.add('off');
 
-  let gradeK = U.GRADE_K[4], gameDiff = 3;
+  let gradeK = U.GRADE_K[4], gameDiff = 1;
   window.PLAZA_DIFF_GAME = 'sarang';
   function startGame(o) {
     Sound.init();
     qHold = performance.now() + 3000; qWin.length = 0; qWinT = 0;
-    gameDiff = o.cont && o.cont.df >= 1 && o.cont.df <= 4 ? o.cont.df : U.diff();   // 난이도(처음 화면 단추): 학년 배율 × 난이도 배율. 이어하기는 저장한 판의 난이도 그대로(마지막 보스만 바꿔서 깨지 않게, 검토)
-    const gk = U.GRADE_K[U.grade()] || U.GRADE_K[4], dk = U.DIFF_K[gameDiff] || U.DIFF_K[3];
+    gameDiff = o.cont && o.cont.df >= 1 && o.cont.df <= 4 ? (o.cont.dv === 3 ? Math.min(3, o.cont.df) : U.diff3(o.cont.df)) : U.diff();   // 난이도(처음 화면 단추): 학년 배율 × 난이도 배율. 이어하기는 저장한 판의 난이도 그대로(마지막 보스만 바꿔서 깨지 않게, 검토)
+    const gk = U.GRADE_K[U.grade()] || U.GRADE_K[4], dk = U.DIFF_K[gameDiff] || U.DIFF_K[1];
     gradeK = { hp: gk.hp * dk.hp, dmg: gk.dmg * dk.dmg }; SIM.setHpK(gradeK.hp); window.__sarangDiff = gameDiff;   // 미니게임 빠르기·눈금도 난이도로(minigames.js)
     mode = o.mode; myName = o.name || '사랑둥이'; myColor = o.color || 'red';
     saveKey = mode === 'multi' ? 'sarang2:multi:' + myName : o.teach ? 'sarang2:teacher' : 'sarang2:solo';   // 선생님 바로 가기 판은 따로 저장(이어하기를 덮지 않게)
@@ -1766,7 +1785,7 @@
     if (!sv) C.intro();
     else toast('이어서 모험을 떠나요!', '#fff36a');
   }
-  // 처음 화면 난이도 단추(광장 공통: 하·중·상·최상, 마지막 악마둥이를 깨면 난이도마다 선물 상자). back.js가 늦게 읽혀도 붙게
+  // 처음 화면 난이도 단추(광장 공통: 하·중·상, 마지막 악마둥이를 깨면 난이도마다 선물 상자). back.js가 늦게 읽혀도 붙게
   function diffBtn() {
     if (!window.PLAZA_DIFF_BUTTON) return;
     const old = $('diffBtn'); if (old) { old.refresh(); return; }
@@ -1784,7 +1803,7 @@
     diffBtn();
     const sv = soloSave();
     $('contBtn').classList.toggle('hidden', !sv);
-    if (sv) $('contBtn').textContent = `이어하기 · ${SIM.MAPS[sv.map].name}` + (sv.df ? ` · ${['', '하', '중', '상', '최상'][sv.df] || ''}` : '');
+    if (sv) $('contBtn').textContent = `이어하기 · ${SIM.MAPS[sv.map].name}` + (sv.df ? ` · ${['', '하', '중', '상'][sv.dv === 3 ? Math.min(3, sv.df) : U.diff3(sv.df)] || ''}` : '');
     $('newBtn').textContent = sv ? '처음부터' : '혼자 하기'; newArm = 0;
     $('multiRow').classList.toggle('hidden', !Net.canMulti);
   }
@@ -1944,7 +1963,7 @@
   const sp = (...a) => a.filter(Boolean);
   const TUT = [
     { key: 'hi', ph: 'intro', lab: '연습', t: '사랑둥이 연습을 시작합니다.', sm: '연습을 시작해요.', at: () => [meSpot(80)] },
-    { key: 'hud', ph: 'intro', lab: '내 체력 · 사랑 게이지', t: '위는 내 체력, 아래는 사랑 게이지예요. 몬스터를 맑게 하면 사랑 게이지가 차요.', sm: '내 체력과 사랑 게이지예요.',
+    { key: 'hud', ph: 'intro', lab: '내 체력 · 사랑 게이지', t: '위는 내 체력, 아래는 사랑 게이지예요. 몬스터에게 사랑을 주면 사랑 게이지가 차요.', sm: '내 체력과 사랑 게이지예요.',
       at: () => ({ rect: gRect(14, 57, 212, 50) }) },
     { key: 'move', ph: 'intro', lab: '직접 해 보기', live: 1,
       t: () => (kb() ? '방향키(또는 WASD)로 움직여 보세요.' : '조이스틱을 누른 채 밀어서 움직여 보세요.'), sm: () => (kb() ? '방향키로 움직여 보세요.' : '조이스틱을 밀어 보세요.'),
@@ -2128,8 +2147,58 @@
       im.src = `assets/${name}.webp`;
     });
   }
+  // ---------------- 잠깐 멈춤 (2026-11-30 선생님: ESC로 멈추기 + 패드용 ⏸ 단추) ----------------
+  //   혼자 하기에서만(같이 하기는 서버가 계속 돌아서 멈출 수 없음). 멈추면 update·튜토리얼·미니게임·보스·적·시간(t)이 모두 서요.
+  //   ESC·P = 멈춤/계속, 멈춘 동안 엔터·스페이스·화면 톡도 계속. 배경 음악은 작게. 혼자 하기의 대사 건너뛰기는 Tab·화면의 건너뛰기 단추
+  let paused = false, pauseRedraw = false;
+  const pauseOv = $('pauseOv'), pauseBtn = $('pauseBtn');
+  function canPause() {
+    if (mode !== 'solo' || state !== 'play' || !player) return false;
+    if (document.getElementById('pqOv') || document.getElementById('ptOv') && !document.getElementById('ptOv').hidden && document.getElementById('ptOv').getClientRects().length) return false;   // 문제 카드·선생님 창이 떠 있으면 그 창이 먼저
+    return true;
+  }
+  function setPause(v) {
+    v = !!v;
+    if (v === paused || (v && !canPause())) return;
+    paused = v; pauseRedraw = true;
+    pauseOv.classList.toggle('hidden', !v); pauseBtn.classList.toggle('on', v);
+    document.body.classList.toggle('paused', v);
+    for (const k in keys) keys[k] = false; clearPresses();
+    joy.id = null; joy.dx = joy.dy = 0; knob.style.transform = '';
+    for (const k in btn) btn[k] = false; document.querySelectorAll('#btns .b.on').forEach((e) => e.classList.remove('on'));
+    try { if (window.BGM && BGM.duck) BGM.duck(v ? 0.3 : 1); } catch (e) { /* 무시 */ }
+    try { Sound.play('click'); } catch (e) { /* 무시 */ }
+    last = performance.now();
+  }
+  const endEl = $('ending');
+  function syncPauseBtn() {
+    if (endOpen && endEl.classList.contains('hidden')) { endOpen = false; document.body.classList.remove('ending'); }   // 다른 길(처음 화면·선생님 바로 가기)로 엔딩 판이 닫혔을 때
+    const show = mode === 'solo' && state === 'play' && !!player && !endOpen; if (pauseBtn.hidden === show) pauseBtn.hidden = !show; if (!show && paused) setPause(false); }
+  pauseBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); setPause(!paused); });
+  for (const ty of ['pointerdown', 'touchstart', 'mousedown']) pauseBtn.addEventListener(ty, (e) => { e.stopPropagation(); Sound.init(); }, { passive: true });
+  $('pauseGo').addEventListener('click', (e) => { e.stopPropagation(); setPause(false); });
+  pauseOv.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
+  pauseOv.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === pauseOv || e.target.closest('.pbox')) setPause(false); });   // 어디를 톡 해도 계속
+  addEventListener('keydown', (e) => {   // 다른 키 처리보다 먼저(붙잡기 단계)
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    const tog = e.code === 'Escape' || e.code === 'KeyP';
+    if (paused) {
+      if (!e.repeat && (tog || /^(Enter|NumpadEnter|Space)$/.test(e.code))) setPause(false);
+      if (e.code !== 'KeyM') { e.preventDefault(); e.stopImmediatePropagation(); }
+      return;
+    }
+    if (tog && !e.repeat && canPause()) { e.preventDefault(); e.stopImmediatePropagation(); setPause(true); }
+  }, true);
+  addEventListener('resize', () => { pauseRedraw = true; });
+
   let last = performance.now(), dtAvg = 1 / 60;
   function frame(now) {
+    syncPauseBtn();
+    if (paused) {   // 멈춤: 아무것도 안 움직이고, 화면 크기가 바뀌었을 때만 한 번 다시 그림
+      last = now;
+      if (pauseRedraw) { pauseRedraw = false; try { render(); } catch (err) { console.error(err); } }
+      requestAnimationFrame(frame); return;
+    }
     const raw = now - last; last = now;
     if (!qSimOn) qTick(raw);
     let dt = Math.min(0.05, raw / 1000);

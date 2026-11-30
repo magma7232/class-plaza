@@ -79,7 +79,7 @@ function makeContent(G) {
         L('mayor', '으아암… 어서 오너라, 꼬마 손님. 나는 솜사탕 마을 촌장 뭉게란다.', 'sleep'),
         L('mayor', '베개 공주님이 잠든 뒤로 졸음 들판에 "투덜 구름"이 잔뜩 몰려왔어. 그 구름 때문에 마을 모두가 하품만 하고 있지 뭐냐.'),
         L('me', '베개 성에 가려면 어떻게 해야 해요?'),
-        L('mayor', '졸음 들판을 지나 뒤척이 숲을 건너야 한단다. 먼저 들판의 투덜 구름 8마리를 하트로 맑게 해 주겠니? 그래야 숲으로 가는 길이 보일 게다.'),
+        L('mayor', '졸음 들판을 지나 뒤척이 숲을 건너야 한단다. 먼저 들판의 투덜 구름 8마리에게 하트로 사랑을 주겠니? 그래야 숲으로 가는 길이 보일 게다.'),
         L('mayor', '참, 하품 양은 고개를 숙였다가 돌진한단다. 그럴 땐 위아래로 비켜서 피하렴!'),
       ], () => step('clouds'));
       return;
@@ -106,7 +106,7 @@ function makeContent(G) {
       if (inv('bell') >= 5 && inv('part') >= 3) {
         G.say([
           L('owl', '오오! 다 모아 왔구나. 뚝딱뚝딱… 짠! 기상 나팔 완성!', 'joy'),
-          L('owl', '베개 성은 숲 오른쪽 끝이란다. 성을 지키는 코골이 대왕은 코를 골 때마다 졸음 방울을 뿜어. 동그란 표시와 충격파를 조심하렴!'),
+          L('owl', '베개 성은 숲 오른쪽 끝이란다. 성을 지키는 코골이 대왕을 조심해!'),
         ], () => { G.take('bell', 5); G.take('part', 3); setFlag('trumpet'); step('toCastle'); G.done('기상 나팔을 얻었어요!'); });
       } else G.say([L('owl', `맑은 방울 ${inv('bell')}/5, 나팔 부품 ${inv('part')}/3이로구나. 조금만 더 힘내렴!`)]);
       return;
@@ -162,14 +162,14 @@ function makeContent(G) {
       ], () => step('numbers'));
       return;
     }
-    if (is('numbers')) { G.say([L('knight', `숫자 눈금 ${inv('number')}/10! 낙서 괴물을 맑게 하거나, 평원의 종이 더미를 살펴보세요.`)]); return; }
+    if (is('numbers')) { G.say([L('knight', `숫자 눈금 ${inv('number')}/10! 낙서 괴물에게 사랑을 주거나, 평원의 종이 더미를 살펴보세요.`)]); return; }
     G.say([L('knight', '왕자님을 부탁드립니다! 충성!', 'determined')]);
   }
   function talkGlue() {
     if (is('numbers') && !flag('glueQuest')) {
       G.say([
         L('glue', '흠흠, 끊어진 다리 말이냐? 이 딱풀 할아버지가 붙이면 금방이지!'),
-        L('glue', '그런데 지우개 똥 녀석들이 내 풀을 쪽쪽 먹어 버렸어. 녀석들을 맑게 하면 풀 방울을 떨어뜨릴 게다.', 'grumpy'),
+        L('glue', '그런데 지우개 똥 녀석들이 내 풀을 쪽쪽 먹어 버렸어. 녀석들에게 사랑을 주면 풀 방울을 떨어뜨릴 게다.', 'grumpy'),
         L('glue', '풀 방울 3개를 모아서 공책 평원 끝 다리에 발라 주렴. 지우개 똥은 떼로 몰려다니니 조심하고!'),
       ], () => setFlag('glueQuest'));
       return;
@@ -195,8 +195,26 @@ function makeContent(G) {
     if (flag('bridge')) return;
     if (!flag('glueQuest')) { G.say([L('narr', '다리 가운데가 뚝 끊어져 있어요. 연필 마을의 딱풀 할아버지라면 고칠 수 있을지도 몰라요.')]); return; }
     if (inv('glue') < 3) { G.say([L('narr', `풀 방울이 ${inv('glue')}/3개 있어요. 조금 더 필요해요. (지우개 똥이 갖고 있어요)`)]); return; }
-    G.take('glue', 3); setFlag('bridge'); G.sfx('unlock'); G.burst(2700, 420, 30, 'star', 22, { speed: 220 });
-    G.say([L('narr', '풀 방울을 바르고 꾹꾹 눌렀더니… 다리가 딱! 붙었어요!')], checkNumbers);
+    // 풀 방울을 바르면 판자가 하나씩 휙 날아와 딱딱 붙고, 밧줄이 팽팽해져요(2.4초) — 그동안 잠깐 멈춰서 구경
+    G.take('glue', 3); setFlag('bridge'); bridgeAt = G.t; G.lock(true); G.camTo(BR.x); G.sfx('unlock');
+    G.burst(BR.x - 100, 430, 20, 'star', 10, { speed: 160 });
+    for (let i = 2; i <= 6; i++) G.after(2.4 * (0.08 + (i - 2) * 0.13 + 0.2), () => { G.sfx('pop'); G.burst(BR.x - 105 + (i + 0.5) * (210 / 9), 430, 10, 'star', 7, { speed: 150 }); });
+    G.after(2.4 * 0.75, () => G.sfx('boing'));
+    G.after(2.5, () => {
+      G.lock(false); G.camTo(null); G.sfx('unlock'); G.burst(BR.x, 430, 30, 'star', 22, { speed: 220 }); G.burst(BR.x, 430, 40, 'confetti', 18, { speed: 240, up: 160 });
+      G.say([L('narr', '풀 방울을 바르고 꾹꾹 눌렀더니… 다리가 딱! 붙었어요! 이제 건널 수 있어요.')], checkNumbers);
+    });
+  }
+  // 끊어진 다리(공책 평원 끝): 고치기 전에는 틈을 못 건너고(점프·대시도), 고친 뒤에는 다리 위(판자 폭)로만 건너요
+  const BR = { x: 2700, L: 2598, R: 2802, y0: 406, y1: 452 };
+  let bridgeAt = -99;
+  const bridgeK = () => (!flag('bridge') ? 0 : Math.max(0, Math.min(1, (G.t - bridgeAt) / 2.4)));
+  function blockGap(p, px, soft) {   // soft: 따라오는 친구(고친 뒤에는 막지 않고 다리 위로만 걷게)
+    if (p.x <= BR.L && px <= BR.L || p.x >= BR.R && px >= BR.R) return;
+    if (bridgeK() < 1) { p.x = px <= (BR.L + BR.R) / 2 ? Math.min(p.x, BR.L) : Math.max(p.x, BR.R); return; }
+    const wasIn = px > BR.L && px < BR.R;
+    if (!wasIn && !soft && (p.y < BR.y0 || p.y > BR.y1)) { p.x = px <= BR.L ? BR.L : BR.R; return; }   // 다리 옆 틈으로는 못 들어감
+    if (p.x > BR.L && p.x < BR.R) p.y = Math.max(BR.y0, Math.min(BR.y1, p.y));   // 다리 위에서는 판자 밖으로 안 나감
   }
   function checkNumbers() {
     if (is('numbers') && inv('number') >= 10 && flag('bridge')) { step('toTower'); G.done('눈금 탑으로 가는 길이 열렸어요!'); }
@@ -368,7 +386,7 @@ function makeContent(G) {
         G.breakable('d_b1', 700, 470, 'gift'), G.breakable('d_b2', 1250, 404, 'crate'), G.breakable('d_b3', 1900, 486, 'gift'), G.breakable('d_b4', 2450, 412, 'crate'),
         G.pad('d_p1', 1050, 476, 'mushroom'), ...G.starArc(1050, 476, 5), G.pad('d_p2', 2200, 432, 'mushroom'), ...G.starArc(2200, 432, 5),
         ...G.starLine(1560, 1760, 500, 5),
-        G.portal(2810, 'toss', { toX: 170, locked: () => !at('toOwl'), lockMsg: () => `투덜 구름을 더 맑게 해야 길이 보여요! (${Q().kills.cloud || 0}/8)` }),
+        G.portal(2810, 'toss', { toX: 170, locked: () => !at('toOwl'), lockMsg: () => `투덜 구름에게 사랑을 더 줘야 길이 보여요! (${Q().kills.cloud || 0}/8)` }),
       ],
     },
     toss: {
@@ -432,10 +450,13 @@ function makeContent(G) {
         paperSpot('n5', 2450, 388, true),
         G.breakable('n_b1', 640, 476, 'paper'), G.breakable('n_b2', 1400, 488, 'paper'), G.breakable('n_b3', 2000, 470, 'paper'), G.breakable('n_b4', 2330, 480, 'paper'),
         G.pad('n_p1', 1000, 480, 'eraser'), ...G.starArc(1000, 480, 5), G.pad('n_p2', 1880, 440, 'eraser'), ...G.starArc(1880, 440, 5),
-        ...G.starLine(2500, 2620, 470, 4),
-        G.prop('bridge', 2700, 424, (c, sx, sy, s) => Art2.bridge(c, sx, sy, s * 1.1, G.t, flag('bridge')), { promptH: 90, act: () => (flag('bridge') ? null : { label: '다리 고치기', fn: fixBridge }) }),
+        ...G.starLine(2460, 2580, 470, 4),
+        G.prop('bridge', 2560, 404, (c, sx, sy) => { if (!flag('bridge')) Art2.gapSign(c, sx - 10, sy, G.t); }, { promptH: 196, act: () => (flag('bridge') ? null : { label: '다리 고치기', fn: fixBridge }) }),
+        G.prop('bridgeF', BR.x, 466, (c, sx) => Art2.gapFront(c, sx, G.t, bridgeK())),
         G.portal(2910, 'tower', { toX: 170, locked: () => !at('toTower'), lockMsg: () => (!flag('bridge') ? '다리가 끊어져서 건널 수 없어요!' : `숫자 눈금을 10개 모아야 해요! (${inv('number')}/10)`) }),
       ],
+      floor: (c, camX, H) => Art2.gapFloor(c, BR.x - camX, G.t, bridgeK(), H),
+      block: blockGap,
     },
     tower: {
       spawn: { x: 170, y: 440 },
@@ -445,7 +466,7 @@ function makeContent(G) {
         G.portal(1430, 'gloom', { toX: 170, locked: () => !at('toGloom'), lockMsg: '자 왕자님을 먼저 구해요!' }),
       ],
       enter() {
-        if (is('toTower')) { step('boss2'); G.after(0.5, () => G.say([L('me', '자 왕자님이다! 지우개 대장부터 물리치자!', 'determined')])); }
+        if (is('toTower')) { step('boss2'); G.after(0.5, () => G.say([L('me', '지우개 대장을 물리치고 왕자님을 구하자!', 'determined')])); }
       },
     },
     gloom: {
@@ -523,9 +544,9 @@ function makeContent(G) {
       case 'practice': return [`허수아비에 하트 맞히기 ${k.dummy || 0}/5`, G.touch ? '♥ 버튼을 눌러요' : 'J 또는 Z 키를 눌러요'];
       case 'practice2': return ['큰 하트로 허수아비 맞히기', G.touch ? '♥를 꾹 눌렀다가 떼요!' : 'J 키를 꾹 눌렀다가 떼요!'];
       case 'toCotton': return ['솜사탕 마을의 양 촌장 찾아가기', '오른쪽 끝 포털 →'];
-      case 'clouds': return [`투덜 구름 맑게 하기 ${k.cloud || 0}/8`, '졸음 들판에 있어요'];
+      case 'clouds': return [`투덜 구름에게 사랑 주기 ${k.cloud || 0}/8`, '졸음 들판에 있어요'];
       case 'toOwl': return ['뒤척이 숲의 부엉 장인 찾아가기'];
-      case 'trumpet': return n('bell') >= 5 && n('part') >= 3 ? ['다 모았다! 부엉 장인에게 가자'] : [`맑은 방울 ${n('bell')}/5 · 나팔 부품 ${n('part')}/3`, '버섯을 맑게 하고, 숲을 살펴보자'];
+      case 'trumpet': return n('bell') >= 5 && n('part') >= 3 ? ['다 모았다! 부엉 장인에게 가자'] : [`맑은 방울 ${n('bell')}/5 · 나팔 부품 ${n('part')}/3`, '버섯에게 사랑을 주고, 숲을 살펴보자'];
       case 'toCastle': return ['베개 성으로 가자!', '숲 오른쪽 끝 포털 →'];
       case 'boss1': return ['코골이 대왕을 물리치자!', '표시는 피하고, 충격파는 점프!'];
       case 'wake': return ['기상 나팔로 베개 공주 깨우기'];
@@ -569,7 +590,7 @@ function makeContent(G) {
     return null;
   }
 
-  // ================= 몬스터를 맑게 했을 때 =================
+  // ================= 몬스터에게 사랑을 줬을 때 =================
   function onKill(type, e) {
     const q = Q();
     if (type === 'cloud' && is('clouds')) {

@@ -272,6 +272,8 @@
     '#pqBub em{font-style:normal;font-size:18px;margin-left:1px;animation:pqGlow 1.2s ease-in-out infinite alternate}@keyframes pqGlow{from{transform:scale(1)}to{transform:scale(1.25)}}' +
     '.pq-rw{margin:2px 0 8px;padding:7px 12px;border-radius:14px;background:linear-gradient(90deg,#fff1c2,#ffe3f1);color:#8a4b00;font-size:16px;font-weight:900;text-align:center}' +
     '.pq-got{margin:4px auto 2px;padding:8px 14px;border-radius:14px;background:#fff1c2;color:#8a4b00;font-size:18px;font-weight:900;text-align:center;animation:pqPop .5s ease-out}@keyframes pqPop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}' +
+    '.pq-tm{height:12px;margin:2px 2px 10px;border-radius:999px;background:#ece6f6;overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.12)}.pq-tm i{display:block;height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#ff8a3d,#ffd23f);transform-origin:left center}' +
+    '.pq-tm.low i{background:linear-gradient(90deg,#ff3b5c,#ff8a3d)}.pq-lose{margin:6px auto 2px;padding:8px 14px;border-radius:14px;background:#ffe3e8;color:#a3243e;font-size:18px;font-weight:900;text-align:center;animation:pqPop .5s ease-out}' +
     '.pq-hint{background:#fff4cc;border-radius:14px;padding:8px 12px;color:#6e5200}' +
     '.pq-big{font-size:30px;font-weight:900;color:#e8590c;text-align:center;line-height:1.2;animation:pqPop .45s ease-out}' +
     '.pq-sub{text-align:center;color:#5a6a80;font-size:16px;margin-top:2px}' +
@@ -440,16 +442,21 @@
       o.addEventListener('pointercancel', function () { d = null });
     })(ov);
     var card = el('div'); card.id = 'pqCard';
+    // 꼭 푸는 문제(2026-11-30 선생님: "더 간단하게"): 위 꼬리표(꼭 푸는 문제 · ○학년 · 과목)와 까닭 띠를 빼고 문제와 보기만. 받는 힘(big/small)·놓치면 생기는 일(lose)은 답한 뒤에 보여 줘요
     var top = el('div', 'pq-top');
     top.appendChild(el('span', 'pq-tag', (gate ? (gate.icon || '🔑') + ' 꼭 푸는 문제 · ' : '✨ 반짝이 퀴즈 · ') + g + '학년'));   // 꿈 요정 반짝이(사랑둥이 대모험)가 내는 문제 — 이야기·게임·퀴즈가 한 세계로(2026-11-24)
     top.appendChild(el('span', 'pq-tag s', it.s));
     var x = el('button', 'pq-x', '나중에 ✕'); x.type = 'button';
     x.addEventListener('click', function () { closeQuiz() });
     if (!gate) top.appendChild(x);   // 꼭 푸는 문제는 '나중에'가 없어요
-    card.appendChild(top);
-    if (gate && gate.why) card.appendChild(el('div', 'pq-rw', (gate.icon || '🔑') + ' ' + gate.why + (gate.big ? ' · 한 번에 맞히면 ' + gate.big : '')));
+    if (!gate) card.appendChild(top);
     var rw = gate ? null : reward(); cur.rw = rw;
     if (rw) { top.insertBefore(el('span', 'pq-tag rw', '맞히면 ' + rw.icon), x); card.appendChild(el('div', 'pq-rw', '맞히면 ' + rw.icon + ' ' + rw.big)); }   // 좁거나 낮은 화면은 위 칸의 작은 표시만(카드가 한 화면에 들어가게)
+    if (gate && gate.time > 0) {   // 시간 제한(하트 특공대 LEVEL UP 문제처럼): 줄어드는 막대. 실제 시계로 재요(게임 그림은 멈춰 있어도)
+      var tm = el('div', 'pq-tm'), bar = el('i'); tm.appendChild(bar); card.appendChild(tm);
+      cur.tmEnd = performance.now() + gate.time * 1000; cur.tmBar = bar; cur.tmBox = tm;
+      cur.tmT = setInterval(function () { tickTimer() }, 100);
+    }
     card.appendChild(el('div', 'pq-q', it.q));
     var cs = el('div', 'pq-cs');
     cur.long = it.c.some(function (c) { return c.length > 8 });
@@ -459,7 +466,7 @@
       b.appendChild(el('i', '', marks[k]));
       b.appendChild(document.createTextNode(it.c[ci]));
       b.setAttribute('data-c', ci);
-      b.addEventListener('click', function () { if (Date.now() - cur.t0 >= 350) choose(k) });   // 말풍선을 두 번 톡톡 누른 손가락이 바로 보기를 고르지 않게(말풍선이 오른쪽 보기 위에 있을 때가 있음)
+      b.addEventListener('click', function () { if (Date.now() - cur.t0 >= 350) { b.classList.add('pq-pick'); choose(k) } });   // 말풍선을 두 번 톡톡 누른 손가락이 바로 보기를 고르지 않게(말풍선이 오른쪽 보기 위에 있을 때가 있음)
       cs.appendChild(b);
     });
     card.appendChild(cs);
@@ -492,6 +499,7 @@
     if (!b || b.disabled) return;
     var ci = cur.order[k], msg = ov.querySelector('.pq-msg');
     cur.tries++;
+    if (cur.gate && cur.gate.time > 0) { timedDone(ci === 0 ? b : null, false); return; }
     if (ci === 0) {
       b.classList.add('ok');
       cur.done = true;
@@ -532,9 +540,36 @@
         if (!cur.gate) { var l2 = log(); l2.n++; saveLog(l2); }
         msg.innerHTML = '';
         msg.appendChild(el('div', 'pq-hint', '정답은 ‘' + cur.item.c[0] + '’예요. ' + (cur.gate ? '정답을 기억하고 계속 가요!' : '괜찮아요, 다음에 또 도전해요!')));
+        if (cur.gate && cur.gate.lose) msg.appendChild(el('div', 'pq-lose', cur.gate.lose));
         finish();
       }
     }
+  }
+  // 시간 제한 꼭 푸는 문제: 한 번만 골라요(힌트·다시 고르기 없음). 틀리거나 시간이 다 되면 정답을 잠깐 보여 주고 놓치면 생기는 일(lose)
+  function tickTimer() {
+    if (!cur || cur.done || !cur.tmEnd) return;
+    var left = (cur.tmEnd - performance.now()) / (cur.gate.time * 1000);
+    cur.tmBar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, left)).toFixed(3) + ')';
+    if (left < 0.3) cur.tmBox.classList.add('low');
+    if (left <= 0) timedDone(null, true);
+  }
+  function timedDone(okBtn, timeout) {
+    if (!cur || cur.done) return;
+    clearInterval(cur.tmT);
+    var btns = ov.querySelectorAll('.pq-c'), msg = ov.querySelector('.pq-msg'), g = cur.gate;
+    cur.done = true; cur.timeout = !!timeout; cur.correct = !!okBtn; cur.second = false;
+    for (var i = 0; i < btns.length; i++) { btns[i].disabled = true; if (cur.order[i] === 0) btns[i].classList.add('ok'); else if (!okBtn && btns[i].classList.contains('pq-pick')) btns[i].classList.add('no') }
+    msg.innerHTML = '';
+    if (okBtn) {
+      sparkle(okBtn, 18); chime(true);
+      msg.appendChild(el('div', 'pq-big', '⭕ 정답!'));
+      if (g.big) msg.appendChild(el('div', 'pq-got', (g.icon || '🔑') + ' ' + g.big));
+    } else {
+      msg.appendChild(el('div', 'pq-big', timeout ? '⏰ 시간이 다 됐어요' : '❌ 아쉬워요'));
+      msg.appendChild(el('div', 'pq-hint', '정답은 ‘' + cur.item.c[0] + '’예요.'));
+      if (g.lose) msg.appendChild(el('div', 'pq-lose', g.lose));
+    }
+    finish();
   }
   function stars(l) {
     var s = '';
@@ -552,19 +587,21 @@
     go.addEventListener('click', function () { closeQuiz() });
     ov.querySelector('#pqCard').appendChild(go);
     clearTimeout(closeT);
-    closeT = setTimeout(function () { closeQuiz() }, (cur && cur.gate ? (cur.correct ? 3 : 8) : CLOSE_SEC) * 1000);   // 꼭 푸는 문제는 게임 흐름을 위해 빨리 닫힘(맞힘 3초·정답 보기 8초)
+    closeT = setTimeout(function () { closeQuiz() }, (cur && cur.gate ? (cur.correct ? 3 : cur.gate.time > 0 ? 4.5 : 8) : CLOSE_SEC) * 1000);   // 꼭 푸는 문제는 게임 흐름을 위해 빨리 닫힘(맞힘 3초·정답 보기 8초·시간 제한 문제 4.5초)
   }
   function closeQuiz() {
     if (!ov) return;
     clearTimeout(closeT);
     var o = ov, c = cur; ov = null; cur = null;
+    if (c && c.tmT) clearInterval(c.tmT);
     o.remove();
     window.removeEventListener('keydown', keyGuard, true);
     window.removeEventListener('keyup', keyGuard, true);
     resume();
     active = 0; target = rnd(); phase = 'wait';
     if (c && c.gate) {   // 꼭 푸는 문제: 게임에 결과를 돌려줌('plaza-quiz' 신호는 안 보냄 — 보상이 두 번 되지 않게)
-      var res = { correct: true, first: !!c.correct, tries: c.tries, subject: c.s, grade: c.g, revealed: !c.correct && !c.second };   // revealed: 두 번 틀려 정답을 보여 준 것(덧붙인 값 — 힌트 보고 두 번째에 맞힌 것과 가를 때)
+      var res = { correct: true, first: !!c.correct, tries: c.tries, subject: c.s, grade: c.g, revealed: !c.correct && !c.second };
+      if (c.gate.time > 0) { res.correct = !!c.correct; res.timed = true; res.timeout = !!c.timeout || (!c.done); res.revealed = !c.correct; }   // 시간 제한 문제: 틀림·시간 끝 = correct:false   // revealed: 두 번 틀려 정답을 보여 준 것(덧붙인 값 — 힌트 보고 두 번째에 맞힌 것과 가를 때)
       try { c.gate.resolve(res) } catch (e) { }
       setTimeout(nextAsk, 0);
       return;
@@ -609,6 +646,8 @@
   //   - 여러 번 부르면 줄을 서서 하나씩. 고르는 퀴즈 카드가 열려 있으면 그것을 닫고 바로
   //   - 퀴즈를 끈 판(?quiz=0)·문제 모음을 못 받은 판은 {correct:true, first:false, tries:0, skipped:true}로 바로 통과
   //   - 게임이 window.PLAZA_QUIZ_GATES = true 를 두면 고르는 말풍선(❓)은 안 띄움
+  //   - 2026-11-30: 카드는 문제·보기만(위 꼬리표·why 띠 없음). why는 받아 두기만, big/small = 맞힌 뒤 보여 주는 받은 힘, lose = 못 맞혔을 때 생기는 일(선택)
+  //   - time: 초(선택) → 줄어드는 막대 + 한 번만 고름(힌트·다시 없음), 틀림·시간 끝 = {correct:false, first:false, revealed:true, timeout?}. 1~2학년은 1.5배. 지금은 사랑둥이 보스 방패만 씀
   var askQ = [];
   function ask(o) {
     o = o || {};
@@ -622,7 +661,8 @@
       if (ov && cur && cur.gate) { askQ.unshift(a); return }
       if (ov) closeQuiz();   // 고르는 퀴즈 카드가 떠 있으면 닫고(결과 없음) 꼭 푸는 문제를 먼저
       var g = a.o.grade >= 1 && a.o.grade <= 6 ? a.o.grade : undefined;
-      if (!ok || !openQuiz({ grade: g, gate: { why: a.o.why || '', icon: a.o.icon || '', big: a.o.big || '', small: a.o.small || '', game: a.o.game || GAME, resolve: a.resolve } })) {
+      var gg = g || grade(), tsec = +a.o.time > 0 ? +a.o.time * (gg <= 2 ? 1.5 : 1) : 0;   // 시간 제한(초): 1~2학년은 1.5배(하트 특공대 20초 → 30초와 같은 비율)
+      if (!ok || !openQuiz({ grade: g, gate: { why: a.o.why || '', icon: a.o.icon || '', big: a.o.big || '', small: a.o.small || '', lose: a.o.lose || '', time: tsec, game: a.o.game || GAME, resolve: a.resolve } })) {
         a.resolve(PASS()); setTimeout(nextAsk, 0);
       }
     });
@@ -645,7 +685,7 @@
     busy: busy,
     state: function () {
       return { phase: phase, hidden: !!(bub && bub.hidden), active: active, target: target, bubbleLeft: bub ? bubLeft : 0, grade: grade(), log: log(), paused: pausedBy, held: held ? held.length : -1, coop: coop(), bank: bankState,
-        cur: cur ? { grade: cur.g, index: cur.i, subject: cur.s, q: cur.item.q, tries: cur.tries, done: cur.done, correct: cur.correct, gate: !!cur.gate } : null, asks: askQ.length };
+        cur: cur ? { grade: cur.g, index: cur.i, subject: cur.s, q: cur.item.q, tries: cur.tries, done: cur.done, correct: cur.correct, gate: !!cur.gate, why: cur.gate ? cur.gate.why : '', big: cur.gate ? cur.gate.big : '', time: cur.gate ? cur.gate.time : 0 } : null, asks: askQ.length };
     }
   };
   if (STUB) STUB.__q.splice(0).forEach(function (x) { ask(x[0]).then(x[1]) });   // quiz.js가 오기 전에 부른 꼭 푸는 문제

@@ -394,9 +394,92 @@ const Art2 = (() => {
     else { for (let i = 0; i < 3; i++) shiny(c, -30 + i * 30, -20, 6, t, i); }
     c.restore();
   }
+  // 공책 평원 끝 끊어진 다리(2026-11-30 선생님: "진짜 끊어진 다리로 — 틈이 보이고 못 건너게, 고치면 판자가 날아와 딱딱 붙게")
+  //   화면 y = 세상 y(깊이). 틈 = 가운데 cx에서 좌우 GAP.hw, 땅 위 끝(GAP.top)부터 화면 아래까지 찢어진 공책 틈.
+  //   k: 0 끊어짐 · 0~1 고치는 중(판자가 하나씩 날아와 붙음) · 1 다 고침. gapFloor = 바닥 층(틈·판자·뒤 밧줄), gapFront = 앞 기둥·앞 밧줄(사람보다 앞)
+  const GAP = { hw: 85, top: 298, y0: 398, y1: 462, n: 9 };
+  const gjag = (y, side) => Math.sin(y * 0.11 + side * 2.1) * 5 + Math.sin(y * 0.37 + side) * 3;
+  function plankPose(i, cx, k, t) {   // 판자 i(0~8)의 자리·기울기
+    const pw = 210 / GAP.n, x = cx - 105 + i * pw + pw / 2, y = (GAP.y0 + GAP.y1) / 2;
+    const keep = i <= 1 || i >= GAP.n - 2;   // 양 끝 두 장은 절벽에 붙어 있음
+    if (keep || k >= 1) return { x, y, r: 0, a: 1, w: pw - 3 };
+    const dangle = i === 2 ? { x: cx - 58, y: y + 70, r: 1.25 + Math.sin(t * 2) * 0.06 } : i === GAP.n - 3 ? { x: cx + 58, y: y + 64, r: -1.3 + Math.sin(t * 2.3) * 0.06 } : null;
+    if (k <= 0) return dangle ? Object.assign({ a: 1, w: pw - 3 }, dangle) : null;
+    const st = 0.08 + (i - 2) * 0.13, q = Math.max(0, Math.min(1, (k - st) / 0.2));   // 판자마다 차례로 0.2만큼
+    const from = dangle || { x: x + (i % 2 ? 30 : -30), y: y + 230, r: (i % 2 ? 2.5 : -2.5) };
+    if (q <= 0) return dangle ? Object.assign({ a: 1, w: pw - 3 }, dangle) : null;
+    const e = 1 - Math.pow(1 - q, 3), over = Math.sin(q * Math.PI) * 26;   // 아래에서 휙 올라와(살짝 넘쳤다가) 딱
+    return { x: from.x + (x - from.x) * e, y: from.y + (y - from.y) * e - over, r: from.r * (1 - e), a: 1, w: pw - 3, snap: q >= 1 ? 0 : 1 };
+  }
+  function plank(c, p) {
+    c.save(); c.translate(p.x, p.y); c.rotate(p.r);
+    const h = GAP.y1 - GAP.y0;
+    roundRect(c, -p.w / 2, -h / 2, p.w, h, 4); c.fillStyle = '#f0c27a'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#8a5a22'; c.stroke();
+    c.fillStyle = 'rgba(138,90,34,0.35)'; c.fillRect(-p.w / 2 + 3, -h / 2 + 3, 3, h - 6);
+    c.fillStyle = '#7a4a1a'; for (const yy of [-h / 2 + 7, h / 2 - 7]) { c.beginPath(); c.arc(0, yy, 2, 0, TAU); c.fill(); }
+    c.restore();
+  }
+  function rope(c, cx, yb, k, t, front) {   // 밧줄: 끊어지면 양쪽에서 틈으로 축 늘어짐, 고치면 팽팽
+    const lx = cx - 104, rx = cx + 104, top = yb - 46;
+    c.strokeStyle = '#a0703a'; c.lineWidth = front ? 4 : 3; c.lineCap = 'round';
+    const tk = Math.max(0, Math.min(1, (k - 0.7) / 0.3));
+    if (tk <= 0) {
+      const sw = Math.sin(t * 2 + (front ? 1 : 0)) * 4;
+      c.beginPath(); c.moveTo(lx, top); c.quadraticCurveTo(cx - 70, top + 30, cx - 44 + sw, top + 120); c.stroke();
+      c.beginPath(); c.moveTo(rx, top); c.quadraticCurveTo(cx + 70, top + 30, cx + 46 - sw, top + 112); c.stroke();
+      return;
+    }
+    const sag = 10 + (1 - tk) * 60;
+    c.beginPath(); c.moveTo(lx, top); c.quadraticCurveTo(cx, top + sag * 2, rx, top); c.stroke();
+  }
+  function post(c, x, yb) { roundRect(c, x - 6, yb - 52, 12, 56, 4); c.fillStyle = '#8a5a2a'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#4a2a10'; c.stroke(); c.beginPath(); c.arc(x, yb - 52, 7, 0, TAU); c.fillStyle = '#b07a3a'; c.fill(); c.stroke(); }
+  function gapFloor(c, cx, t, k, H) {
+    if (cx < -260 || cx > 2400) return;
+    const L = cx - GAP.hw, R = cx + GAP.hw, top = GAP.top, bot = (H || 540) + 10;
+    // 틈(밑이 안 보이는 깊은 곳) — 찢어진 공책 가장자리
+    c.save();
+    c.beginPath(); c.moveTo(L + gjag(top, 0), top);
+    for (let y = top; y <= bot; y += 12) c.lineTo(L + gjag(y, 0) + (y - top) * 0.04, y);
+    for (let y = bot; y >= top; y -= 12) c.lineTo(R + gjag(y, 1) - (y - top) * 0.04, y);
+    c.closePath();
+    const g = c.createLinearGradient(0, top, 0, bot); g.addColorStop(0, '#8d86c9'); g.addColorStop(0.18, '#4b3f86'); g.addColorStop(1, '#170d2e');
+    c.fillStyle = g; c.fill();
+    c.clip();
+    c.fillStyle = 'rgba(20,10,40,0.45)'; c.fillRect(L - 10, top, 26, bot - top); c.fillRect(R - 16, top, 26, bot - top);   // 절벽 그림자
+    for (let i = 0; i < 6; i++) {   // 천천히 떨어지는 종이 부스러기
+      const q = (t * 0.18 + i * 0.17) % 1, x = cx + Math.sin(i * 3.7 + t * 0.8) * 50, y = top + q * (bot - top);
+      c.globalAlpha = 0.55 * (1 - q); c.fillStyle = '#ffffff'; c.save(); c.translate(x, y); c.rotate(t * 2 + i); c.fillRect(-4, -3, 8, 6); c.restore();
+    }
+    c.globalAlpha = 1; c.restore();
+    // 찢어진 종이 테두리(흰 종이 + 공책 줄)
+    c.save(); c.lineJoin = 'round';
+    for (const [x0, side, dir] of [[L, 0, 1], [R, 1, -1]]) {
+      c.beginPath();
+      for (let y = top; y <= bot; y += 12) { const x = x0 + gjag(y, side) + dir * (y - top) * 0.04; if (y === top) c.moveTo(x, y); else c.lineTo(x, y); }
+      c.lineWidth = 7; c.strokeStyle = '#ffffff'; c.stroke(); c.lineWidth = 2; c.strokeStyle = 'rgba(90,110,170,0.75)'; c.stroke();
+    }
+    c.restore();
+    // 뒤 기둥·뒤 밧줄·판자
+    post(c, cx - 104, GAP.y0); post(c, cx + 104, GAP.y0);
+    rope(c, cx, GAP.y0, k, t, false);
+    for (let i = 0; i < GAP.n; i++) { const p = plankPose(i, cx, k, t); if (p) plank(c, p); }
+    if (k >= 1) for (let i = 0; i < 3; i++) shiny(c, cx - 50 + i * 50, GAP.y0 + 20, 6, t, i);
+  }
+  function gapFront(c, cx, t, k) {
+    post(c, cx - 104, GAP.y1 + 2); post(c, cx + 104, GAP.y1 + 2);
+    rope(c, cx, GAP.y1 + 2, k, t, true);
+  }
+  function gapSign(c, x, y, t) {   // 고치기 전: 「다리가 끊어졌어요」 나무 표지판
+    c.save(); c.translate(x, y); c.rotate(Math.sin(t * 1.6) * 0.03);
+    c.fillStyle = '#7a4a1a'; c.fillRect(-4, -120, 8, 122);   // 기둥을 길게: 표지판이 사랑둥이 머리 위로 보이게
+    roundRect(c, -70, -170, 140, 50, 10); c.fillStyle = '#ffe9b0'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#7a4a1a'; c.stroke();
+    c.font = F(18); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#d6334f'; c.fillText('다리가 끊어졌어요', 0, -152);
+    c.font = F(13); c.fillStyle = '#7a4a1a'; c.fillText('풀 방울 3개로 고쳐요', 0, -132);
+    c.restore();
+  }
   function mirror(c, x, y, s, t, lit, idx, done) {
     c.save(); c.translate(x, y); c.scale(s, s);
-    const cols = ['#ff6f9f', '#4aa8ff', '#ffd23f', '#3ccf7a'];
+    const cols = ['#ff6f9f', '#4aa8ff', '#ffd23f', '#3ccf7a', '#b07cff', '#ff9a3c', '#3cd6d0', '#ff5fd2'];   // 거울 8개까지(상 난이도)
     roundRect(c, -40, -150, 80, 140, 36);
     const g = c.createLinearGradient(-40, -150, 40, -10); g.addColorStop(0, '#e8f4ff'); g.addColorStop(0.5, '#b8d4f0'); g.addColorStop(1, '#8ab0e0');
     c.fillStyle = g; c.fill(); c.lineWidth = 8; c.strokeStyle = '#c9a03a'; c.stroke(); c.lineWidth = 2; c.strokeStyle = '#6a4a10'; c.stroke();
@@ -507,5 +590,5 @@ const Art2 = (() => {
     c.restore();
   }
 
-  return { cloud, mon, MON_H, proj, loveShot, hazard, hazardBlast, ring, dummy, greatHeart, bush, item, bridge, mirror, door, grumpAura, speech, portal, breakable, pad, starItem };
+  return { cloud, mon, MON_H, proj, loveShot, hazard, hazardBlast, ring, dummy, greatHeart, bush, item, bridge, gapFloor, gapFront, gapSign, GAP, mirror, door, grumpAura, speech, portal, breakable, pad, starItem };
 })();

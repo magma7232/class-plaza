@@ -39,6 +39,10 @@ const Net = (() => {
     if (mode === 'solo') { if (world && worldId === mapId) { SIM.hit(world, id, d, myId, kb || 0); flush(); } return; }
     send({ t: 'hit', m: mapId, id, d: Math.round(d), k: Math.round(kb || 0) });
   }
+  function heal(mapId, id, amt) {   // 혼자 하기만(같이 하기는 서버 판정이라 하지 않음)
+    if (mode === 'solo' && world && worldId === mapId) { const n = SIM.heal(world, id, amt); flush(); if (H.mons) H.mons(worldId, world.mons, true); return n; }
+    return 0;
+  }
   function state(st) {
     if (mode !== 'multi') return;
     const now = performance.now();
@@ -100,7 +104,7 @@ const Net = (() => {
   function close() { closing = true; joinCb = null; if (ws) { try { ws.close(); } catch (e) { /* 무시 */ } } ws = null; }
 
   return {
-    on, startSolo, enter, tick, hit, state, shot, emo, join, teacher, close, setHat,
+    on, startSolo, enter, tick, hit, heal, state, shot, emo, join, teacher, close, setHat,
     get mode() { return mode; }, get myId() { return myId; }, get status() { return status; }, get code() { return code; },
     canMulti: typeof WebSocket !== 'undefined' && /^https?:$/.test(location.protocol) && !window.SOLO_ONLY,
   };

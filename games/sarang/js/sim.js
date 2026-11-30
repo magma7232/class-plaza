@@ -178,7 +178,7 @@
       if (players.length && !alive.length) {
         if (!w.wiped) {
           w.wiped = true;
-          b0.hp = Math.min(b0.max, b0.hp + Math.round(b0.max * 0.2));
+          b0.hp = Math.min(b0.max, b0.hp + Math.round(b0.max * 0.2)); b0.phLock = 0;
           Object.assign(b0, { st: 'wait', x: w.map.w * 0.72, y: 430, z: MON[b0.type].z, cd: 1.5 });
           for (const q of w.mons) if (q.minion && q.st !== 'dead') q.st = 'dead';
           w.ev.push({ e: 'b', k: 'reset', id: b0.id });
@@ -354,7 +354,7 @@
       return;
     }
     const ratio = b.hp / b.max;
-    const ph = ratio > 0.66 ? 1 : ratio > 0.33 ? 2 : 3;
+    const ph = Math.max(b.phLock || 0, ratio > 0.66 ? 1 : ratio > 0.33 ? 2 : 3);   // phLock: 방패 문제를 놓쳐 체력을 되찾아도 앞 단계로 돌아가지 않게(빈틈·문제가 또 나오지 않게)
     if (ph !== b.phase) {
       b.phase = ph; b.st = 'hurt'; b.tm = 2.8; b.cd = 1.4;
       w.ev.push({ e: 'b', k: 'phase', id: b.id, phase: ph, x: b.x, y: b.y });
@@ -456,6 +456,12 @@
 
   // ---------------- 맞히기 ----------------
   // kb: 밀려나는 거리(방향 포함)
+  // 보스 체력 되찾기(사랑둥이 보스 방패 문제를 놓쳤을 때, 혼자 하기) — 최대 체력까지, 단계는 그대로
+  function heal(w, id, amt) {
+    const m = w.mons.find((q) => q.id === id); if (!m || m.st === 'down' || m.st === 'dead') return 0;
+    const before = m.hp; m.hp = Math.min(m.max, m.hp + Math.max(0, Math.round(amt))); m.phLock = Math.max(m.phLock || 0, m.phase || 1);
+    return m.hp - before;
+  }
   function hit(w, id, dmg, pid, kb) {
     const m = w.mons.find((q) => q.id === id);
     if (!m || m.st === 'dead' || m.st === 'down') return null;
@@ -496,5 +502,5 @@
     return { id: a[0], type: TYPES[a[1]], x: a[2], y: a[3], z: a[4], hp: a[5], max: a[6], st: STATES[a[7]], f: a[8], phase: a[9], stun: a[10] ? 0.2 : 0, wave: !!a[11] };
   }
 
-  return { FT, FB, MAPS, MON, TYPES, STATES, createWorld, step, hit, snap, unsnap, setHpK };
+  return { FT, FB, MAPS, MON, TYPES, STATES, createWorld, step, hit, heal, snap, unsnap, setHpK };
 });

@@ -216,6 +216,31 @@ const Sound = (() => {
     play(name, arg) { if (ac && !muted && sfx[name]) sfx[name](arg); },
     // 미니게임용: 음 하나 연주 (나팔·거울 소리)
     note(n, dur = 0.25, type = 'triangle', vol = 0.16) { if (!ac || muted) return; note(n, ac.currentTime + 0.005, dur, type, vol, sfxG); },
+    // 기상 나팔(2026-11-30): 따뜻한 나팔 소리 — 톱니파 둘(살짝 어긋나게) → 낮은 통과 필터가 '빠앙' 하고 열렸다 가라앉음, 긴 음은 살짝 떨림
+    trumpet(n, dur = 0.4, vol = 1) {
+      if (!ac || muted) return;
+      const t = ac.currentTime + 0.005, f = midi(n), end = t + Math.max(0.12, dur);
+      const g = ac.createGain(), lp = ac.createBiquadFilter();
+      lp.type = 'lowpass'; lp.Q.value = 1.2;
+      lp.frequency.setValueAtTime(f * 1.5, t); lp.frequency.exponentialRampToValueAtTime(f * 6, t + 0.05); lp.frequency.exponentialRampToValueAtTime(f * 3.5, t + 0.2);
+      const v = 0.075 * vol;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.03); g.gain.setTargetAtTime(v * 0.75, t + 0.06, 0.08);
+      g.gain.setTargetAtTime(0.0001, end - 0.04, 0.05);
+      lp.connect(g); g.connect(sfxG);
+      const os = [];
+      for (const [type, det] of [['sawtooth', -5], ['sawtooth', 6], ['square', 0]]) {
+        const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = det;
+        if (type === 'square') { const sg = ac.createGain(); sg.gain.value = 0.35; o.connect(sg); sg.connect(lp); } else o.connect(lp);
+        o.start(t); o.stop(end + 0.3); os.push(o);
+      }
+      if (dur > 0.45) {   // 긴 음: 0.18초 뒤부터 살짝 떨림(비브라토)
+        const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 5.5; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(9, t + 0.35);
+        lfo.connect(lg); for (const o of os) lg.connect(o.detune); lfo.start(t); lfo.stop(end + 0.3);
+      }
+    },
+    // 반주: 베이스 '쿵'(마디 첫 박) · 화음 '짝'(둘째·셋째 박) — 작게
+    bass(n, dur = 0.5) { if (!ac || muted) return; const t = ac.currentTime + 0.005; note(n, t, dur, 'triangle', 0.16, sfxG); note(n + 12, t, dur * 0.6, 'sine', 0.05, sfxG); },
+    chord(ns, dur = 0.3) { if (!ac || muted) return; const t = ac.currentTime + 0.005; for (const n of ns) note(n, t, dur, 'triangle', 0.035, sfxG); },
     get time() { return ac ? ac.currentTime : performance.now() / 1000; },
     toggle() { setMuted(!muted); return muted; },
     get muted() { return muted; },

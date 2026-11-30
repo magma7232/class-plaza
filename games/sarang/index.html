@@ -40,6 +40,24 @@
     font-size: calc(var(--u) * 17); line-height: 1; padding: 0; cursor: pointer; z-index: 5;
   }
 
+  /* 잠깐 멈춤(2026-11-30): ⏸ 단추는 🎵 오른쪽에 같은 모양, 멈춘 동안 큰 판 */
+  #pauseBtn {
+    position: absolute; left: calc(var(--u) * 294 + 2 * max(var(--u) * 36, 30px)); top: calc(var(--u) * 12);
+    width: calc(var(--u) * 36); height: calc(var(--u) * 36); min-width: 30px; min-height: 30px;
+    border-radius: 50%; border: 2px solid rgba(255,255,255,.8); background: rgba(40,22,64,.72); color: #fff;
+    display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; z-index: 5; touch-action: manipulation;
+  }
+  #pauseBtn[hidden] { display: none; }
+  #pauseBtn i { display: block; width: 26%; height: 44%; border-left: calc(max(var(--u) * 4, 3px)) solid #fff; border-right: calc(max(var(--u) * 4, 3px)) solid #fff; }
+  #pauseBtn.on { background: #ff5f9e; }
+  #pauseOv { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(20,8,40,.62); touch-action: none; }
+  #pauseOv.hidden { display: none; }
+  #pauseOv .pbox { background: #fff8fc; border: 5px solid #ff6fa8; border-radius: 28px; padding: 26px 46px 24px; text-align: center; box-shadow: 0 10px 0 #b8306a, 0 16px 40px rgba(0,0,0,.4); animation: pausePop .25s ease-out; }
+  #pauseOv h2 { margin: 0 0 6px; font-size: clamp(34px, 7vh, 56px); color: #ff3f8e; -webkit-text-stroke: 1px #8f0d36; letter-spacing: 2px; font-weight: normal; }
+  #pauseOv p { margin: 0 0 18px; font-size: clamp(15px, 2.6vh, 20px); color: #6a4a7a; }
+  #pauseGo { font-size: clamp(22px, 4.2vh, 30px); padding: .35em 1.3em; border-radius: 999px; border: 4px solid #fff; background: linear-gradient(#ffa4cf, #ff4f94); color: #fff; box-shadow: 0 5px 0 #b8306a; cursor: pointer; }
+  @keyframes pausePop { from { transform: scale(.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
   /* 조작 패드 */
   #pad { position: absolute; pointer-events: none; z-index: 4; display: none; }
   body.touch #pad { display: block; }
@@ -171,7 +189,13 @@
   #ending .logo { font-size: clamp(30px, 8vmin, 72px); }
   #ending .btnrow { margin-top: auto; margin-bottom: 4vh; }
   #ending .msg { font-size: clamp(16px, 3.4vmin, 25px); margin: 2vmin 0; line-height: 1.5; text-shadow: 0 2px 0 rgba(80,20,80,.8); }
-  #endStat { font-size: clamp(14px, 3vmin, 20px); color: #ffe680; margin-bottom: 2vmin; line-height: 1.5; }
+  /* 끝 기록(2026-11-30 선생님: 더 크고 진하게) — 짙은 판 위에 진한 노랑·흰 글씨 */
+  #endStat { font-size: clamp(19px, 4.1vmin, 30px); color: #ffd400; margin: .4vmin 0 2vmin; line-height: 1.55; padding: .45em 1.2em; border-radius: 22px;
+    background: rgba(48,14,70,.82); border: 3px solid #ffcf3a; box-shadow: 0 4px 0 rgba(30,6,46,.6); text-shadow: 0 2px 0 #3a0c4a; letter-spacing: .5px; }
+  #endStat b { color: #fff; font-weight: normal; }
+  body.ending #snd, body.ending #bgmBtn, body.ending #pauseBtn { display: none !important; }
+  body.mini #pauseBtn { display: none !important; }   /* 미니게임 제목과 겹치지 않게(미니게임에서도 ESC로는 멈춤) */
+  body.mini #snd { left: calc(var(--u) * 12); } body.mini #bgmBtn { left: calc(var(--u) * 18 + max(var(--u) * 36, 30px)); }   /* 미니게임: 소리 단추는 왼쪽 끝(가운데 제목과 겹치지 않게) */
   @media (max-height: 520px) {
     #titleBalloon { width: 13vmin; margin: 0; }
     .sub { margin: .6vmin 0 1.2vmin; }
@@ -211,7 +235,9 @@
       <path class="x" d="M16 9l5 6M21 9l-5 6"/>
     </svg>
   </button>
+  <button id="pauseBtn" aria-label="잠깐 멈춤" title="잠깐 멈춤 (ESC)" hidden><i></i></button>
 </div>
+<div id="pauseOv" class="hidden"><div class="pbox"><h2>잠깐 멈춤</h2><p>화면을 톡 하거나 ESC를 누르면 이어서 해요</p><button id="pauseGo">▶ 계속하기</button></div></div>
 <div id="pad">
   <div id="joy"><div id="knob"></div></div>
   <div id="btns">
