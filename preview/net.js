@@ -392,13 +392,37 @@
       } catch (e) {}
     }
     // 다시 불러오기(back=1)는 화면을 막 켜서 와이파이가 늦게 붙을 수 있어 조금 더 기다려요(검토: 3초면 가짜 친구 시험판으로 켜졌음)
-    var timer = setTimeout(function () {
-      if (!done) {
-        done = true;
-        dropPw();
-        startGame();
+    // 2026-12-01: 진짜 서버 주소(workers.dev)에서는 서버 답이 늦어도(첫 접속·학교 와이파이) 가짜 친구 시험판으로 넘어가지 않고
+    // '연결하는 중'을 보여 주며 계속 다시 물어요(예전: 3초 안에 답이 없으면 시험판으로 켜져 학생이 '시험판이에요'를 봤음)
+    var onServer = !!CONFIG.server || /\.workers\.dev$/i.test(location.hostname);
+    var wait = null;
+    function waitBox(slow) {
+      if (!wait) {
+        wait = document.createElement("div");
+        wait.id = "netWait";
+        wait.style.cssText = "position:fixed;inset:0;z-index:61;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#dff1ff,#fef6e4);font-family:inherit;text-align:center;color:#3a4a60";
+        document.body.appendChild(wait);
       }
-    }, back ? 9000 : 3000);
+      wait.innerHTML = '<div style="background:#fff;border-radius:26px;padding:26px 24px;box-shadow:0 12px 40px rgba(30,60,100,.22);width:min(420px,88vw)"><div style="font-size:24px;font-weight:900;margin-bottom:8px">🏡 우리 반 광장에 연결하는 중…</div>' +
+        (slow ? '<div style="font-size:15px;font-weight:700;color:#5a6b80;line-height:1.6">조금 오래 걸려요. 와이파이가 켜져 있는지 봐 주세요.</div><button id="netWaitRe" style="margin-top:14px;border:0;border-radius:999px;padding:12px 26px;font-size:17px;font-weight:900;background:#2f8cff;color:#fff">다시 해 보기</button>' :
+        '<div style="font-size:15px;font-weight:700;color:#5a6b80">잠깐만 기다려 주세요</div>') + "</div>";
+      var re = document.getElementById("netWaitRe");
+      if (re) re.onclick = function () { location.reload(); };
+    }
+    function waitOff() {
+      if (wait && wait.parentNode) wait.parentNode.removeChild(wait);
+      wait = null;
+    }
+    var timer = onServer
+      ? setTimeout(function () { if (!done) waitBox(false); }, 1500)
+      : setTimeout(function () {
+          if (!done) {
+            done = true;
+            dropPw();
+            startGame();
+          }
+        }, back ? 9000 : 3000);
+    var slowT = onServer ? setTimeout(function () { if (!done) waitBox(true); }, 15000) : 0;
     var t0 = Date.now();
     (function hello() {
       fetch((CONFIG.server || "") + "/api/hello", { cache: "no-store" })
@@ -407,13 +431,17 @@
         })
         .then(function (j) {
           if (done) return;
+          if (onServer && !(j && j.app === "uriban-plaza")) return void setTimeout(hello, 2000); // 서버 주소면 시험판으로 안 넘어가고 다시
           done = true;
           clearTimeout(timer);
+          clearTimeout(slowT);
+          waitOff();
           if (j && j.app === "uriban-plaza") NET.showLogin();
           else dropPw(), startGame();
         })
         .catch(function () {
           if (done) return;
+          if (onServer) return void setTimeout(hello, 2000); // 서버 주소: 붙을 때까지 다시(시험판으로 안 넘어감)
           if (back && Date.now() - t0 < 7000) return void setTimeout(hello, 1500); // 와이파이가 아직 안 붙었으면 한 번 더
           done = true;
           clearTimeout(timer);
