@@ -587,6 +587,7 @@
         NET.role = m.role;
         NET.usage = m.usage;
         NET.gateUntil = m.gate || 0;
+        NET.gateAuto = !!m.gauto; // 선생님이 들어와서 저절로 열린 문(2026-12-01)
         NET.ticket = m.ticket || null;
         NET.myPlot = typeof m.plot === "number" ? m.plot : null;
         NET.plots = Object.create(null); // 이름이 "constructor" 같은 학생도 엉뚱한 값을 안 읽게(2026-12-01)
@@ -685,6 +686,7 @@
         return;
       case "gate":
         NET.gateUntil = m.until;
+        NET.gateAuto = !!m.auto;
         NET.ticket = m.ticket;
         NET.updatePanel();
         return;
@@ -2848,7 +2850,8 @@
     var gt = $("npGateTxt");
     if (gt) {
       var open = NET.gateUntil && NET.gateUntil > Date.now();
-      if (open) {
+      if (open && NET.gateAuto) gt.innerHTML = '<span style="color:#2b8a3e">🔓 열려 있어요 · 선생님이 들어와 있어서 저절로 열렸어요</span><br><span style="font-size:12px;color:#7a8a9c;font-weight:700">선생님·학생이 모두 나가고 10분 뒤 저절로 닫혀요. 수업 시간만큼 꼭 열어 두려면 아래 「○시간 열기」</span>';
+      else if (open) {
         var d = new Date(NET.gateUntil);
         gt.innerHTML = '<span style="color:#2b8a3e">🔓 열려 있어요 · ' + (d.getHours() < 12 ? "오전 " : "오후 ") + (((d.getHours() + 11) % 12) + 1) + ":" + String(d.getMinutes()).padStart(2, "0") + "에 저절로 닫혀요</span>";
       } else gt.innerHTML = '<span style="color:#c92a2a">🔒 닫혀 있어요 · 학생이 들어올 수 없어요</span>';
