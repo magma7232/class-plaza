@@ -86,6 +86,7 @@
       while (s.p >= CFG.NEED) { s.p -= CFG.NEED; s.c++; }
     } else if (o.k === "gold") { if (s.g < 99) s.g++; }
     else if (o.k === "pay") { if (s.c >= 1 && !o.free) s.c--; }
+    else if (o.k === "plq") { if (s.c >= 1) s.c--; } // 집 간판 뽑기(2026-12-02, sign.js)
     return s;
   }
   function recompute() {
@@ -153,7 +154,7 @@
         box.ops = box.ops.filter(function (o) { return o.id !== m.ack; });
         saveBox();
         recompute();
-        if (cb) cb({ ok: !!m.ok, free: !!m.free, got: m.got | 0 });
+        if (cb) cb({ ok: !!m.ok, free: !!m.free, got: m.got | 0, plq: m.plq || null, pg: m.pg | 0 });
       } else recompute();
       if (m.why === "give" && m.n) { gift += m.n | 0; try { NET.cloud.send({ t: "cseen" }); } catch (e) {} } // 받았다고 알림(서버가 다음 접속 때 또 알려 주지 않게)
       draw(true);
@@ -769,6 +770,9 @@
     state: function () { return { c: st.c, p: st.p, g: st.g, apples: apples(), left: qLeft(), srv: srv, on: entryOn(), pending: box.ops.length, open: !!ov, q: cur && cur.q ? { s: cur.q.s, g: cur.q.g, gold: cur.gold } : null, done: !!(cur && cur.done) }; },
     answer: answer,
     correctIndex: function () { if (!cur || !cur.q) return -1; for (var i = 0; i < cur.q.ch.length; i++) if (cur.q.ch[i].ok) return i; return -1; },
+    op: op, // 숫자를 바꾸는 일(sign.js 간판 뽑기가 씀)
+    coins: function () { return st.c; },
+    server: function () { return srv; },
     setLocal: function (s) { local = clean(s); jput("plaza.coin", local); recompute(); draw(true); }, // 서버 없는 시험판에서만 씀
     giveOpen: giveOpen,
     list: function () { return tList; },

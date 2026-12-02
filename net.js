@@ -478,8 +478,8 @@
       '<label for="nlRoom">반 코드</label><input id="nlRoom" maxlength="20" autocomplete="off" placeholder="예: 4-2반">' +
       '<div id="nlNameBox"><label for="nlName">내 이름</label><input id="nlName" maxlength="10" autocomplete="off" placeholder="예: 김하늘"></div>' +
       '<div id="nlPwBox" hidden><label for="nlPw">선생님 비밀번호</label><input id="nlPw" type="password" maxlength="40" placeholder="처음이면 새로 정해요(4글자 이상)"></div>' +
-      '<button id="nlGo">들어가기</button><div class="err" id="nlErr"></div>' +
-      '<button class="sub" id="nlTeacher">선생님으로 들어가기</button></div>' +
+      '<button id="nlGo">들어가기</button><div class="err" id="nlErr"></div></div>' + // 「선생님으로 들어가기」 단추는 없앰(2026-12-02 선생님: 학생이 눌러 자기 반을 만들어 놀 수 있어서) — 선생님은 선생님 주소(?teacher)로
+
       '<div class="back">🏡 광장으로 돌아가는 중…</div>';
     document.body.appendChild(d);
     $("nlRoom").value = room;
@@ -489,13 +489,9 @@
       $("nlNameBox").hidden = on;
       $("nlPwBox").hidden = !on;
       $("nlWho").textContent = on ? "선생님 비밀번호로 들어와요" : "이름을 적고 들어와요";
-      $("nlTeacher").textContent = on ? "학생으로 들어가기" : "선생님으로 들어가기";
     };
     setTeacher(teacherMode);
     if (room && q.get("room")) $("nlRoom").parentNode && ($("nlRoom").readOnly = false);
-    $("nlTeacher").onclick = function () {
-      setTeacher(!teacherMode);
-    };
     var go = function () {
       var r = $("nlRoom").value.trim();
       var n = $("nlName").value.trim();
@@ -593,6 +589,8 @@
         NET.plots = Object.create(null); // 이름이 "constructor" 같은 학생도 엉뚱한 값을 안 읽게(2026-12-01)
         for (var pk in m.plots || {}) if (Object.prototype.hasOwnProperty.call(m.plots, pk)) NET.plots[pk] = m.plots[pk];
         NET.yards = m.yards || {};
+        NET.plqs = m.plqs && typeof m.plqs === "object" ? m.plqs : {}; // 집 간판(2026-12-02): {이름: [간판, 글자색]}
+        NET.plqMe = m.saved && m.saved.plq ? m.saved.plq : null; // 내가 뽑은 간판들 {own, s, c}
         NET.prog = m.prog || { stars: 0, mood: "auto" };
         if (typeof m.board === "string") NET.boardText = m.board;
         NET.recallLeft = m.recall || 0;
@@ -679,6 +677,15 @@
         return;
       case "g":
         if (NET.G && NET.arena && NET.arena.link) NET.onGroupData(m.m, m.from, "cloud");
+        return;
+      case "plq": // 누군가 간판을 바꿈(뽑기·고르기) → 그 집 간판 다시 그림
+        if (typeof m.name === "string") {
+          NET.plqs = NET.plqs || {};
+          NET.plqs[m.name] = [m.s | 0, m.c == null ? -1 : m.c | 0];
+          if (m.name === NET.name && NET.plqMe) { NET.plqMe.s = m.s | 0; NET.plqMe.c = m.c == null ? -1 : m.c | 0; }
+          NET.relabel();
+          try { window.PLAZA_SIGN && PLAZA_SIGN.refresh && PLAZA_SIGN.refresh(); } catch (e) {}
+        }
         return;
       case "usage":
         NET.usage = m.u;
@@ -2181,9 +2188,11 @@
         lab;
       if (D[k].mine) mine = k;
       // 집 간판(2026-12-02 선생님: "대웅전처럼 크게 '박주하 집'"): 친구 집은 성까지 다 쓴 이름 + " 집", 내 집은 「⭐ 나의 집」(금빛 간판)
+      var pq = o && NET.plqs ? NET.plqs[o] : null; // 그 학생이 고른 간판·글자색(없으면 나무 현판·기본 색)
       if (D[k].mine && !T) lab = ["⭐ 나의 집", true];
       else if (o) lab = [o + " 집", false];
       else lab = ["빈 집", false];
+      lab.push(pq ? pq[0] | 0 : 0, pq ? (pq[1] == null ? -1 : pq[1] | 0) : -1);
       SG.items[k] = lab;
       D[k].label = D[k].mine && !T ? "나의 집" : o ? shortName(o) + josa(shortName(o)) : "빈 집"; // 알림 글(「주하네 집이에요」)·ownerName에 쓰는 이름은 예전 그대로
     }
