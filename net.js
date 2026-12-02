@@ -589,7 +589,7 @@
         NET.plots = Object.create(null); // 이름이 "constructor" 같은 학생도 엉뚱한 값을 안 읽게(2026-12-01)
         for (var pk in m.plots || {}) if (Object.prototype.hasOwnProperty.call(m.plots, pk)) NET.plots[pk] = m.plots[pk];
         NET.yards = m.yards || {};
-        NET.plqs = m.plqs && typeof m.plqs === "object" ? m.plqs : {}; // 집 간판(2026-12-02): {이름: [간판, 글자색]}
+        NET.plqs = m.plqs && typeof m.plqs === "object" ? m.plqs : {}; // 집 간판(2026-12-02): {이름: [간판, 글자색, 집 모양]}
         NET.plqMe = m.saved && m.saved.plq ? m.saved.plq : null; // 내가 뽑은 간판들 {own, s, c}
         NET.prog = m.prog || { stars: 0, mood: "auto" };
         if (typeof m.board === "string") NET.boardText = m.board;
@@ -681,8 +681,8 @@
       case "plq": // 누군가 간판을 바꿈(뽑기·고르기) → 그 집 간판 다시 그림
         if (typeof m.name === "string") {
           NET.plqs = NET.plqs || {};
-          NET.plqs[m.name] = [m.s | 0, m.c == null ? -1 : m.c | 0];
-          if (m.name === NET.name && NET.plqMe) { NET.plqMe.s = m.s | 0; NET.plqMe.c = m.c == null ? -1 : m.c | 0; }
+          NET.plqs[m.name] = [m.s | 0, m.c == null ? -1 : m.c | 0, m.h | 0];
+          if (m.name === NET.name && NET.plqMe) { NET.plqMe.s = m.s | 0; NET.plqMe.c = m.c == null ? -1 : m.c | 0; if (m.h != null) NET.plqMe.h = m.h | 0; }
           NET.relabel();
           try { window.PLAZA_SIGN && PLAZA_SIGN.refresh && PLAZA_SIGN.refresh(); } catch (e) {}
         }
@@ -2194,6 +2194,7 @@
       else lab = ["빈 집", false];
       lab.push(pq ? pq[0] | 0 : 0, pq ? (pq[1] == null ? -1 : pq[1] | 0) : -1);
       SG.items[k] = lab;
+      if (window.PLM) PLM.house(k, pq ? pq[2] | 0 : 0); // 집 모양(2026-12-02, 0 = 기본 집, 1~7 트리포 집 — plaza_models.js)
       D[k].label = D[k].mine && !T ? "나의 집" : o ? shortName(o) + josa(shortName(o)) : "빈 집"; // 알림 글(「주하네 집이에요」)·ownerName에 쓰는 이름은 예전 그대로
     }
     var mo = mine >= 0 ? ownerOf(mine) : null;

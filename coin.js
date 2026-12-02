@@ -86,7 +86,7 @@
       while (s.p >= CFG.NEED) { s.p -= CFG.NEED; s.c++; }
     } else if (o.k === "gold") { if (s.g < 99) s.g++; }
     else if (o.k === "pay") { if (s.c >= 1 && !o.free) s.c--; }
-    else if (o.k === "plq") { if (s.c >= 1) s.c--; } // 집 간판 뽑기(2026-12-02, sign.js)
+    else if (o.k === "plq" || o.k === "hse") { if (s.c >= 1) s.c--; } // 집 간판·집 모양 뽑기(2026-12-02, sign.js)
     return s;
   }
   function recompute() {

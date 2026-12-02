@@ -3,7 +3,9 @@
  * - 서버 반: 뽑기는 coin.js 편지(cop k:'plq') — 서버가 골라 줌(같은 간판 두 번 안 나옴), 고르기는 {t:'plqset'} → 반 친구 모두의 화면에 그 집 간판이 바뀜(net.js relabel)
  * - 서버 없는 시험판: 이 기기에만(localStorage plaza.plq)
  * - 간판 그림은 캐릭터3D/pipeline/plaza_plaque.js(PLAZA_PLAQUE, 힉스필드 그림 8장 plaque/plaques.webp)
- * 시험 손잡이 window.PLAZA_SIGN: open·close·state·draw(결과를 기다리는 Promise)·pick(s)·color(c)
+ * - 집 모양(2026-12-02 선생님: "집 디자인도 간판처럼 뽑기로 얻고, 자기가 골라서"): 0 기본 집 + 트리포 집 7종(딸기·빵·곰돌이·구름·컵케이크·수박·찻주전자).
+ *   뽑기는 cop k:'hse'(코인 1개, 아직 없는 모양만), 고르기는 plqset의 h. 3D 모양은 캐릭터3D/pipeline/plaza_models.js(PLM.house)
+ * 시험 손잡이 window.PLAZA_SIGN: open·close·state·draw(결과를 기다리는 Promise)·pick(s)·color(c)·drawHouse()·pickHouse(h)
  */
 (function () {
   "use strict";
@@ -20,7 +22,11 @@
     var s = p.s | 0, c = p.c == null ? -1 : p.c | 0;
     if (s < 0 || s > 7 || (s && own.indexOf(s) < 0)) s = 0;
     if (c < -1 || c > 7) c = -1;
-    return { own: own.filter(function (x, i) { return own.indexOf(x) === i; }), s: s, c: c };
+    var ho = Array.isArray(p.ho) ? p.ho.filter(function (x) { return x >= 1 && x <= 7; }) : [];
+    ho = ho.filter(function (x, i) { return ho.indexOf(x) === i; });
+    var h = p.h | 0;
+    if (h < 0 || h > 7 || (h && ho.indexOf(h) < 0)) h = 0;
+    return { own: own.filter(function (x, i) { return own.indexOf(x) === i; }), s: s, c: c, ho: ho, h: h };
   }
   function me() { return online() ? clean(NET.plqMe) : clean(jget("plaza.plq", null)); }
   function setMe(p) {
@@ -28,7 +34,7 @@
     if (online()) {
       NET.plqMe = p;
       NET.plqs = NET.plqs || {};
-      if (NET.name) NET.plqs[NET.name] = [p.s, p.c];
+      if (NET.name) NET.plqs[NET.name] = [p.s, p.c, p.h];
       try { NET.relabel(); } catch (e) {}
     } else {
       jput("plaza.plq", p);
@@ -40,7 +46,14 @@
     var g = G();
     if (!g || !g.SG || !g.SG.items || online()) return;
     var p = clean(jget("plaza.plq", null));
-    for (var k = 0; k < g.D.length; k++) if (g.D[k].mine && g.SG.items[k]) { g.SG.items[k][2] = p.s; g.SG.items[k][3] = p.c; }
+    for (var k = 0; k < g.D.length; k++) {
+      if (g.D[k].mine && g.SG.items[k]) { g.SG.items[k][2] = p.s; g.SG.items[k][3] = p.c; }
+      // 집 모양: 내 집은 고른 것, 시험판 가짜 친구 집은 이름으로 이것저것(셋 중 하나는 기본 집)
+      if (window.PLM) {
+        if (g.D[k].mine) PLM.house(k, p.h);
+        else if (g.SG.items[k]) { var t = String(g.SG.items[k][0] || ""), hh = 7; for (var i = 0; i < t.length; i++) hh = (hh * 31 + t.charCodeAt(i)) >>> 0; PLM.house(k, /빈 집/.test(t) || hh % 3 === 0 ? 0 : hh % 7 + 1); }
+      }
+    }
     try { g.SG.draw(g.SG.tex.userData.g); g.SG.tex.needsUpdate = true; } catch (e) {}
   }
   function myText() { return online() && NET.name ? NET.name + " 집" : "나의 집"; }
@@ -72,6 +85,9 @@
     "#sgCard .cb.on{box-shadow:0 0 0 3px #ff8a3d}#sgCard .cb.df{background:#fff;color:#6a5340;padding:0 8px}" +
     "#sgCard .gacha{display:block;width:100%;margin-top:12px;border:0;border-radius:999px;padding:13px;font:900 18px inherit;font-family:inherit;color:#fff;background:linear-gradient(#ff9f43,#f76707);box-shadow:0 4px 0 #c24f00;cursor:pointer}" +
     "#sgCard .gacha[disabled]{background:#cfc4b8;box-shadow:0 4px 0 #a99b8b;cursor:default}#sgCard .gacha:active:not([disabled]){transform:translateY(3px);box-shadow:0 1px 0 #c24f00}" +
+    "#sgCard .hs .it{padding:4px 2px 3px}#sgCard .hs .it .th{display:block;width:100%;aspect-ratio:1/1;background:url(models/house_thumbs.webp) 0 0/700% 100% no-repeat}#sgCard .hs .it canvas{aspect-ratio:1/1}" +
+    "#sgCard .hs .it.lock .th{filter:grayscale(1) brightness(.55);opacity:.55}#sgCard .hs .it.lock b{top:30%}" +
+    "#sgCard .sec{margin-top:14px;padding-top:10px;border-top:2px dashed #ead9c4}" +
     "#sgCard .nt{text-align:center;font-size:13px;font-weight:800;color:#8a6a4a;margin-top:6px;min-height:18px}#sgCard .nt.ok{color:#2f9e44;font-size:15px}";
   document.head.appendChild(css);
 
@@ -92,7 +108,7 @@
     btn.type = "button";
     btn.id = "signBtn";
     btn.className = "ui";
-    btn.textContent = "🏷️ 우리 집 간판";
+    btn.textContent = "🏷️ 간판·집 모양";
     btn.hidden = true;
     ["pointerdown", "pointerup", "touchstart", "touchend", "mousedown", "mouseup"].forEach(function (t) { btn.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
     btn.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); open(); });
@@ -110,16 +126,19 @@
 
   // ---------- 창 ----------
   var view = null; // 뽑기 연출 중에 미리 보기에 보여 줄 간판
+  var hview = null, hmsg = ""; // 집 모양 뽑기 연출 중 빛나는 칸 · 집 모양 알림 글
   function open() {
     if (ov) return;
     msg = "";
     ov = document.createElement("div");
     ov.id = "sgOv";
-    ov.innerHTML = '<div id="sgCard"><div class="h"><span>🏷️ 우리 집 간판</span><button type="button" class="x" data-a="x">✕</button></div>' +
+    ov.innerHTML = '<div id="sgCard"><div class="h"><span>🏷️ 우리 집 간판·모양</span><button type="button" class="x" data-a="x">✕</button></div>' +
       '<canvas class="pv" width="720" height="240"></canvas><div class="cap">친구들 화면에는 이렇게 보여요</div>' +
-      '<div class="lb">간판 고르기</div><div class="gr"></div>' +
+      '<div class="lb">간판 고르기</div><div class="gr gs"></div>' +
       '<div class="lb">글자색</div><div class="cl"></div>' +
-      '<button type="button" class="gacha" data-a="g"></button><div class="nt"></div></div>';
+      '<button type="button" class="gacha" data-a="g"></button><div class="nt"></div>' +
+      '<div class="sec"><div class="lb">🏠 집 모양 고르기</div><div class="gr hs"></div>' +
+      '<button type="button" class="gacha hg" data-a="hg"></button><div class="nt hn"></div></div></div>';
     ["pointerdown", "pointerup", "touchstart", "touchend", "mousedown", "mouseup", "click", "wheel"].forEach(function (t) { ov.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
     ov.addEventListener("keydown", function (e) { e.stopPropagation(); }, true);
     if (window.PLZ_TAPOUT) PLZ_TAPOUT(ov, function () { if (!busy) close(); });
@@ -129,19 +148,21 @@
       var a = b.getAttribute("data-a");
       if (a === "x") return close();
       if (a === "g") return gacha();
+      if (a === "hg") return gachaHouse();
+      if (b.hasAttribute("data-h")) return pickHouse(+b.getAttribute("data-h"));
       if (b.hasAttribute("data-s")) return pick(+b.getAttribute("data-s"));
       if (b.hasAttribute("data-c")) return color(+b.getAttribute("data-c"));
     });
     document.body.appendChild(ov);
     render();
   }
-  function close() { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); ov = null; view = null; busy = false; }
+  function close() { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); ov = null; view = null; hview = null; busy = false; }
   function render() {
     if (!ov) return;
     var p = me(), STY = window.PLAZA_PLAQUE_STYLES || [], COL = window.PLAZA_PLAQUE_COLORS || [];
     var pv = ov.querySelector(".pv");
     draw(pv, view ? view.s : p.s, view ? -1 : p.c, myText());
-    var gr = ov.querySelector(".gr");
+    var gr = ov.querySelector(".gs");
     if (!gr.children.length) {
       var h = "";
       for (var i = 0; i < 8; i++) h += '<button type="button" class="it" data-s="' + i + '"><canvas width="240" height="80"></canvas><small></small><b>?</b></button>';
@@ -169,6 +190,41 @@
     var nt = ov.querySelector(".nt");
     nt.className = "nt" + (msg && msg.ok ? " ok" : "");
     nt.textContent = msg ? msg.t : left ? (cn >= COST ? "내 코인 " + cn + "개 · 아직 없는 간판 " + left + "개 중 하나가 나와요" : "코인이 없어요 · 사과로 문제를 풀어 코인을 모아요") : "";
+    // ---- 집 모양 ----
+    var NM = window.PLM ? PLM.NAMES : ["기본 집", "딸기 집", "빵 집", "곰돌이 집", "구름 집", "컵케이크 집", "수박 집", "찻주전자 집"];
+    var hs = ov.querySelector(".hs");
+    if (!hs.children.length) {
+      var h3 = '<button type="button" class="it" data-h="0"><canvas width="160" height="160"></canvas><small></small><b>?</b></button>';
+      for (var j = 1; j < 8; j++) h3 += '<button type="button" class="it" data-h="' + j + '"><i class="th" style="background-position:' + ((j - 1) / 6 * 100).toFixed(3) + '% 0"></i><small></small><b>?</b></button>';
+      hs.innerHTML = h3;
+      basicHouse(hs.querySelector("canvas"));
+    }
+    var showH = hview ? hview.h : p.h;
+    [].forEach.call(hs.children, function (b, i) {
+      var has = i === 0 || p.ho.indexOf(i) >= 0;
+      b.classList.toggle("on", i === showH);
+      b.classList.toggle("lock", !has && !(hview && hview.h === i));
+      b.querySelector("b").style.display = has || (hview && hview.h === i) ? "none" : "";
+      b.querySelector("small").textContent = has ? NM[i] : "아직 없어요";
+    });
+    var hl = 7 - p.ho.length, hb = ov.querySelector(".hg");
+    hb.textContent = hl ? "🎁 집 모양 뽑기 (코인 " + COST + "개)" : "🎉 집 모양을 모두 모았어요!";
+    hb.disabled = busy || !hl || cn < COST;
+    var hn = ov.querySelector(".hn");
+    hn.className = "nt hn" + (hmsg && hmsg.ok ? " ok" : "");
+    hn.textContent = hmsg ? hmsg.t : hl ? (cn >= COST ? "아직 없는 집 모양 " + hl + "개 중 하나가 나와요 · 가진 모양은 언제든 바꿀 수 있어요" : "코인이 없어요 · 사과로 문제를 풀어 코인을 모아요") : "";
+  }
+  // 기본 집 그림(원래 광장 집: 내 집 지붕 색)
+  function basicHouse(cv) {
+    var g = cv.getContext("2d"), D = G() && G().D, h = D && D.filter(function (x) { return x.mine; })[0];
+    var hex = function (n, d) { return typeof n === "number" ? "#" + ("00000" + n.toString(16)).slice(-6) : d; };
+    var roof = hex(h && h.roof, "#ff922b"), wall = hex(h && h.wall, "#fff4e0");
+    g.clearRect(0, 0, 160, 160);
+    g.fillStyle = "#d8c8b0"; g.fillRect(28, 124, 104, 10);
+    g.fillStyle = wall; g.fillRect(36, 76, 88, 50);
+    g.fillStyle = roof; g.beginPath(); g.moveTo(22, 80); g.lineTo(80, 34); g.lineTo(138, 80); g.closePath(); g.fill();
+    g.fillStyle = "#a46a45"; g.fillRect(70, 96, 20, 30);
+    g.fillStyle = "#bfe3ff"; g.fillRect(44, 90, 16, 14); g.fillRect(100, 90, 16, 14);
   }
   function pick(s) {
     var p = me();
@@ -178,10 +234,18 @@
     p.c = -1; // 간판을 바꾸면 글자색은 그 간판의 기본 색부터(검은 간판에 검은 글씨가 되지 않게)
     save(p);
   }
+  function pickHouse(h) {
+    var p = me();
+    if (h !== 0 && p.ho.indexOf(h) < 0) return;
+    if (p.h === h) return;
+    p.h = h;
+    hmsg = "";
+    save(p);
+  }
   function color(c) { var p = me(); if (p.c === c) return; p.c = c; save(p); }
   function save(p) {
     setMe(p);
-    if (online()) try { NET.cloud.send({ t: "plqset", s: p.s, c: p.c }); } catch (e) {}
+    if (online()) try { NET.cloud.send({ t: "plqset", s: p.s, c: p.c, h: p.h }); } catch (e) {}
     msg = "";
     render();
   }
@@ -231,11 +295,56 @@
     }
     return done;
   }
+  // 집 모양 뽑기: 코인 1개 → 아직 없는 모양 하나(서버 반은 서버가 고름). 뽑으면 바로 그 모양으로
+  function gachaHouse() {
+    var p = me(), left = [1, 2, 3, 4, 5, 6, 7].filter(function (x) { return p.ho.indexOf(x) < 0; });
+    if (!left.length || coins() < COST || busy) return Promise.resolve(0);
+    busy = true;
+    hmsg = { t: "두근두근… 어떤 집이 나올까?" };
+    var t0 = Date.now(), k = 0, result = 0, timer = null, fin;
+    var done = new Promise(function (r) { fin = r; });
+    var spin = function () {
+      hview = { h: left[k++ % left.length] };
+      render();
+      var el = Date.now() - t0;
+      if (result && el > 1600) return land();
+      timer = setTimeout(spin, Math.min(260, 70 + el / 12));
+    };
+    var land = function () {
+      clearTimeout(timer);
+      hview = null;
+      var NM = window.PLM ? PLM.NAMES : [];
+      hmsg = result > 0 ? { ok: true, t: "🎉 새 집 모양: " + (NM[result] || "") + "! 지금 우리 집이 바뀌었어요" } : { t: "앗, 뽑지 못했어요(코인을 확인해 주세요)" };
+      busy = false;
+      render();
+      fin(result);
+    };
+    spin();
+    if (online() && window.PLAZA_COIN && PLAZA_COIN.server && PLAZA_COIN.server()) {
+      var gotIt = false;
+      PLAZA_COIN.op({ k: "hse" }, function (r) {
+        gotIt = true;
+        if (r && r.ok && r.pg) { setMe(r.plq || { own: p.own, s: p.s, c: p.c, ho: p.ho.concat([r.pg]), h: r.pg }); result = r.pg; }
+        else { if (r && r.plq) setMe(r.plq); result = -1; }
+      });
+      setTimeout(function () { if (!gotIt) result = -1; }, 9000);
+    } else {
+      var pg = left[Math.floor(Math.random() * left.length)];
+      if (window.PLAZA_COIN && PLAZA_COIN.op) PLAZA_COIN.op({ k: "hse" }, null);
+      p.ho.push(pg);
+      p.h = pg;
+      setMe(p);
+      result = pg;
+    }
+    return done;
+  }
   window.PLAZA_SIGN = {
     open: open,
     close: close,
     refresh: function () { if (ov) render(); },
-    state: function () { var p = me(); return { own: p.own.slice(), s: p.s, c: p.c, open: !!ov, busy: busy, coins: coins(), btn: !!(btn && !btn.hidden) }; },
+    state: function () { var p = me(); return { own: p.own.slice(), s: p.s, c: p.c, ho: p.ho.slice(), h: p.h, open: !!ov, busy: busy, coins: coins(), btn: !!(btn && !btn.hidden) }; },
+    drawHouse: gachaHouse,
+    pickHouse: pickHouse,
     draw: gacha,
     pick: pick,
     color: color,

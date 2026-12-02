@@ -97,6 +97,8 @@
   // ---------------- 잠긴 문 그림(사슬·자물쇠) ----------------
   var ready = false, locks = {}, toastEl = null;
   var tries = {};
+  // 문 판 자리(2026-12-02: 트리포 명소가 받아지면 plaza_models.js가 문 소용돌이를 새 문으로 옮김 → 사슬도 다시 붙임)
+  function hostKey(h) { var m = h && h.m; return m ? [m.position.x, m.position.y, m.position.z, m.scale.x, m.rotation.x].map(function (v) { return v.toFixed(3); }).join(",") : ""; }
   function lockFor(w) {
     if (locks[w.wid]) return locks[w.wid];
     var tn = performance.now();
@@ -104,7 +106,7 @@
     tries[w.wid] = tn;
     var h = window.PLAZA_GAMES && PLAZA_GAMES.hostOf && PLAZA_GAMES.hostOf(w.T);
     if (!h || !window.PLAZA_MKLOCK) return null;
-    try { locks[w.wid] = { m: PLAZA_MKLOCK(h.m, h.cx, h.cy, h.w, h.h, h.sq), k: 1, gone: 0, h: h }; } catch (e) {}
+    try { locks[w.wid] = { m: PLAZA_MKLOCK(h.m, h.cx, h.cy, h.w, h.h, h.sq), k: 1, gone: 0, h: h, hp: hostKey(h) }; } catch (e) {}
     return locks[w.wid] || null;
   }
   // 이 기기가 마지막으로 본 '열린 월드'(광장에 다시 왔을 때 그사이 열린 문을 반짝여 알려 주려고 — 게임을 깨고 돌아왔을 때 등)
@@ -130,6 +132,7 @@
       var w = wl[i], open = isOpen(w.wid), L = locks[w.wid];
       if (!open && !L) L = lockFor(w);
       if (!L) continue;
+      if (L.h && L.hp !== hostKey(L.h)) { if (L.m.parent) L.m.parent.remove(L.m); L.m.geometry.dispose(); delete locks[w.wid]; tries[w.wid] = 0; continue; }
       if (open) {
         if (L.gone < 1) {
           // 풀리는 중: 살짝 커졌다가 위로 떠오르며 사라짐
