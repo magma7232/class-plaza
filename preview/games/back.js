@@ -140,6 +140,7 @@
         tries = 0;
         if (m.recall) startRecall(m.recall);
         if ("frz" in m) freeze(!!m.frz, m.frzLeft); // 얼음인 동안 새로 연 게임·다시 붙은 게임도 얼어요(옛 서버는 칸 없음). frzLeft: 저절로 풀리기까지 남은 ms(2026-12-01)
+        if (m.gr && typeof m.gr === "object") for (var gk in m.gr) greset(gk, m.gr[gk]); // 선생님이 이 학생의 게임 진행을 처음부터로(2026-12-02, 요리사 장)
         flushClears();
       } else if (m.t === "freeze") {
         freeze(!!m.on, m.left);
@@ -148,7 +149,9 @@
         freeze(false); // 수업 문이 닫히면 얼음도 풀어요(얼음 판이 「수업 시간이 아니에요」를 덮지 않게, 2026-12-01)
         block();
       } else if (m.t === "recall") startRecall(m.sec | 0);
+      else if (m.t === "greset") greset(m.g, m.n);
     };
+    function greset(g, n) { try { window.dispatchEvent(new CustomEvent("plaza-greset", { detail: { g: String(g), n: n | 0 } })); } catch (e) {} }
     ws.onclose = function (ev) {
       clearInterval(pingT);
       wsOk = false;

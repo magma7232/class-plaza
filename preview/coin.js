@@ -671,7 +671,7 @@
     gv.innerHTML = '<div id="cgCard"><div class="cgH"><b>' + CI + ' 코인 주기</b><button type="button" class="cgX" data-a="x">✕</button></div>' +
       '<div class="cgN">학생을 눌러 고르고(여러 명 가능) 숫자를 정해 「주기」. 빼기(−)도 돼요(0 아래로는 안 내려가요). 초록 점 = 지금 들어와 있음</div><div class="cgL"></div>' +
       '<div class="cgF"><button type="button" data-a="dn">−</button><input type="number" id="cgNum" value="1" min="-99" max="99" step="1" inputmode="numeric"><button type="button" data-a="up">+</button>' +
-      '<button type="button" class="m" data-a="give">고른 학생에게 주기</button><button type="button" class="a" data-a="all">모두에게</button><button type="button" data-a="none">고르기 지우기</button></div><div class="cgMsg"></div></div>';
+      '<button type="button" class="m" data-a="give">고른 학생에게 주기</button><button type="button" class="a" data-a="all">모두에게</button><button type="button" data-a="none">고르기 지우기</button><button type="button" data-a="greset" title="고른 학생의 「오늘은 내가 요리사!」 장을 1장부터 다시(집·사과·코인·옷은 그대로)">🍳 요리사 장 처음부터</button></div><div class="cgMsg"></div></div>';
     guard(gv);
     gv.addEventListener("keydown", function (e) { e.stopPropagation(); }, true);
     if (window.PLZ_TAPOUT) PLZ_TAPOUT(gv, function () { giveClose(); }); // 바깥 톡 = 닫기(목록을 끌다 바깥에서 떼면 안 닫힘)
@@ -684,6 +684,14 @@
       if (a === "x") return giveClose();
       if (a === "dn" || a === "up") { n = Math.max(-99, Math.min(99, n + (a === "up" ? 1 : -1))); if (!n) n = a === "up" ? 1 : -1; inp.value = n; return gvDraw(); }
       if (a === "none") { gvSel = {}; return gvDraw(); }
+      if (a === "greset") { // 2026-12-02: 같은 패드를 쓴 친구·선생님과 깬 판 때문에 장이 다 열려 버린 학생을 1장부터로
+        var gn = Object.keys(gvSel);
+        if (!gn.length) { gvMsg = "먼저 학생을 골라 주세요"; return gvDraw(); }
+        if (!confirm(gn.join(", ") + "\n\n「오늘은 내가 요리사!」 장을 1장부터 다시 시작하게 할까요?\n(집·사과·코인·옷은 그대로예요. 학생이 다음에 요리사 게임을 열 때 바뀌어요)")) return;
+        NET.cloud.send({ t: "greset", names: gn, g: "jangteo3d" });
+        gvMsg = gn.length + "명의 요리사 장을 1장부터로 바꿨어요";
+        return gvDraw();
+      }
       if (!n) { gvMsg = "숫자를 정해 주세요"; return gvDraw(); }
       n = Math.max(-99, Math.min(99, n));
       if (a === "give") {

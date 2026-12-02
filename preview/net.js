@@ -2180,11 +2180,12 @@
       var o = ownerOf(k),
         lab;
       if (D[k].mine) mine = k;
+      // 집 간판(2026-12-02 선생님: "대웅전처럼 크게 '박주하 집'"): 친구 집은 성까지 다 쓴 이름 + " 집", 내 집은 「⭐ 나의 집」(금빛 간판)
       if (D[k].mine && !T) lab = ["⭐ 나의 집", true];
-      else if (o) lab = [shortName(o) + josa(shortName(o)), false];
+      else if (o) lab = [o + " 집", false];
       else lab = ["빈 집", false];
       SG.items[k] = lab;
-      D[k].label = lab[0].replace("⭐ ", "");
+      D[k].label = D[k].mine && !T ? "나의 집" : o ? shortName(o) + josa(shortName(o)) : "빈 집"; // 알림 글(「주하네 집이에요」)·ownerName에 쓰는 이름은 예전 그대로
     }
     var mo = mine >= 0 ? ownerOf(mine) : null;
     SG.items[D.length] = T ? ["🌷 " + (mo ? shortName(mo) + josa(shortName(mo)) + " 마당" : "빈 마당"), false] : ["🌷 나의 마당", true];
