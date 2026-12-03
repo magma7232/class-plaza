@@ -228,7 +228,8 @@
       var keep = Math.max(0, list.length - 8);
       recent = recent.slice(-keep);
       var pool = [];
-      for (var k = 0; k < list.length; k++) if (recent.indexOf(k) < 0) pool.push(k);
+      var used = {}; for (var u = 0; u < recent.length; u++) used[recent[u]] = 1;   // 학년마다 1400문제가 넘어서(2026-12-03) indexOf 대신 표로
+      for (var k = 0; k < list.length; k++) if (!used[k]) pool.push(k);
       if (!pool.length) { pool = list.map(function (_, k) { return k }); recent = [] }
       i = pool[Math.floor(Math.random() * pool.length)];
     }

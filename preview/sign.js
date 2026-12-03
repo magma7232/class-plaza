@@ -10,7 +10,9 @@
 (function () {
   "use strict";
   if (window.PLAZA_SIGN) return;
-  var COST = 1;
+  var HCOST = (window.PLAZA_COIN && PLAZA_COIN.cfg && PLAZA_COIN.cfg.HSE) || 20; // 집 모양 뽑기(2026-12-03 선생님: 코인 20개를 모아야 집 하나)
+  var PLQ_COST = (window.PLAZA_COIN && PLAZA_COIN.cfg && PLAZA_COIN.cfg.PLQ_COST) || 12; // 집 간판 뽑기 값(2026-12-03 선생님: 코인 12개, coin.js CFG·서버 PLQ_COST와 같게)
+  var NEAR = 8; // 내 집에서 이만큼(m) 안에 있을 때만 꾸미기 단추
   function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function jput(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function online() { return !!(window.NET && NET.online); }
@@ -94,7 +96,11 @@
   function canShow() {
     var go = window.PLAZA_GO_CENTER && PLAZA_GO_CENTER.el;
     var g = G();
-    return !!(go && !go.hidden && go.getClientRects().length && g && g.D && g.D.some(function (h) { return h.mine; }) && !isT());
+    if (!(go && !go.hidden && go.getClientRects().length && g && g.D && !isT())) return false;
+    // 움직이는 화면을 가리지 않게 내 집 근처에 왔을 때만(2026-12-03 선생님)
+    var h = g.D.filter(function (x) { return x.mine; })[0], Y = g.Y;
+    if (!h || !Y || Y.hidden || (g.S && g.S.loc && g.S.loc !== "village")) return false;
+    return Math.hypot(Y.x - h.x, Y.z - h.z) < NEAR;
   }
   function place() {
     var go = window.PLAZA_GO_CENTER && PLAZA_GO_CENTER.el;
@@ -108,7 +114,7 @@
     btn.type = "button";
     btn.id = "signBtn";
     btn.className = "ui";
-    btn.textContent = "🏷️ 간판·집 모양";
+    btn.textContent = "🏷️ 우리 집 꾸미기";
     btn.hidden = true;
     ["pointerdown", "pointerup", "touchstart", "touchend", "mousedown", "mouseup"].forEach(function (t) { btn.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
     btn.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); open(); });
@@ -185,11 +191,11 @@
     }
     [].forEach.call(cl.children, function (b) { b.classList.toggle("on", +b.getAttribute("data-c") === p.c); });
     var left = 7 - p.own.length, cn = coins(), gb = ov.querySelector(".gacha");
-    gb.textContent = left ? "🎁 간판 뽑기 (코인 " + COST + "개)" : "🎉 간판을 모두 모았어요!";
-    gb.disabled = busy || !left || cn < COST;
+    gb.textContent = left ? "🎁 간판 뽑기 (코인 " + PLQ_COST + "개)" : "🎉 간판을 모두 모았어요!";
+    gb.disabled = busy || !left || cn < PLQ_COST;
     var nt = ov.querySelector(".nt");
     nt.className = "nt" + (msg && msg.ok ? " ok" : "");
-    nt.textContent = msg ? msg.t : left ? (cn >= COST ? "내 코인 " + cn + "개 · 아직 없는 간판 " + left + "개 중 하나가 나와요" : "코인이 없어요 · 사과로 문제를 풀어 코인을 모아요") : "";
+    nt.textContent = msg ? msg.t : left ? (cn >= PLQ_COST ? "내 코인 " + cn + "개 · 아직 없는 간판 " + left + "개 중 하나가 나와요" : "코인 " + PLQ_COST + "개가 필요해요 (지금 " + cn + "개) · 사과로 문제를 풀어 코인을 모아요") : "";
     // ---- 집 모양 ----
     var NM = window.PLM ? PLM.NAMES : ["기본 집", "딸기 집", "빵 집", "곰돌이 집", "구름 집", "컵케이크 집", "수박 집", "찻주전자 집"];
     var hs = ov.querySelector(".hs");
@@ -208,11 +214,11 @@
       b.querySelector("small").textContent = has ? NM[i] : "아직 없어요";
     });
     var hl = 7 - p.ho.length, hb = ov.querySelector(".hg");
-    hb.textContent = hl ? "🎁 집 모양 뽑기 (코인 " + COST + "개)" : "🎉 집 모양을 모두 모았어요!";
-    hb.disabled = busy || !hl || cn < COST;
+    hb.textContent = hl ? "🎁 집 모양 뽑기 (코인 " + HCOST + "개)" : "🎉 집 모양을 모두 모았어요!";
+    hb.disabled = busy || !hl || cn < HCOST;
     var hn = ov.querySelector(".hn");
     hn.className = "nt hn" + (hmsg && hmsg.ok ? " ok" : "");
-    hn.textContent = hmsg ? hmsg.t : hl ? (cn >= COST ? "아직 없는 집 모양 " + hl + "개 중 하나가 나와요 · 가진 모양은 언제든 바꿀 수 있어요" : "코인이 없어요 · 사과로 문제를 풀어 코인을 모아요") : "";
+    hn.textContent = hmsg ? hmsg.t : hl ? (cn >= HCOST ? "아직 없는 집 모양 " + hl + "개 중 하나가 나와요 · 가진 모양은 언제든 바꿀 수 있어요" : "코인 " + HCOST + "개를 모으면 새 집을 뽑아요 · 지금 " + cn + "개") : "";
   }
   // 기본 집 그림(원래 광장 집: 내 집 지붕 색)
   function basicHouse(cv) {
@@ -249,10 +255,10 @@
     msg = "";
     render();
   }
-  // 뽑기: 코인 1개 → 아직 없는 간판 하나. 서버 반은 서버가 고름(결과가 올 때까지 미리 보기에서 간판이 빙글빙글)
+  // 뽑기: 코인 12개(PLQ_COST) → 아직 없는 간판 하나. 서버 반은 서버가 고름(결과가 올 때까지 미리 보기에서 간판이 빙글빙글)
   function gacha() {
     var p = me(), left = [1, 2, 3, 4, 5, 6, 7].filter(function (x) { return p.own.indexOf(x) < 0; });
-    if (!left.length || coins() < COST || busy) return Promise.resolve(0);
+    if (!left.length || coins() < PLQ_COST || busy) return Promise.resolve(0);
     busy = true;
     msg = { t: "두근두근… 어떤 간판이 나올까?" };
     var t0 = Date.now(), k = 0, result = 0, timer = null;
@@ -295,10 +301,10 @@
     }
     return done;
   }
-  // 집 모양 뽑기: 코인 1개 → 아직 없는 모양 하나(서버 반은 서버가 고름). 뽑으면 바로 그 모양으로
+  // 집 모양 뽑기: 코인 20개(HCOST) → 아직 없는 모양 하나(서버 반은 서버가 고름). 뽑으면 바로 그 모양으로
   function gachaHouse() {
     var p = me(), left = [1, 2, 3, 4, 5, 6, 7].filter(function (x) { return p.ho.indexOf(x) < 0; });
-    if (!left.length || coins() < COST || busy) return Promise.resolve(0);
+    if (!left.length || coins() < HCOST || busy) return Promise.resolve(0);
     busy = true;
     hmsg = { t: "두근두근… 어떤 집이 나올까?" };
     var t0 = Date.now(), k = 0, result = 0, timer = null, fin;

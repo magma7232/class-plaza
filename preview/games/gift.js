@@ -33,7 +33,7 @@
   })();
   var me = document.currentScript;
   var DAY_MAX = 6, GAME_MAX = 3, GAME_CAP = { castle: 5 }, CHANCE_MAX = 2, PLAY_SEC = 180, PLAY_CHANCE = 0.2;
-  var NAMES = { jangteo: '오늘은 내가 요리사!', jangteo3d: '오늘은 내가 요리사!', heart: '하트 특공대', sarang: '사랑둥이 대모험', castle: '꿈빛 성 탐정단', island: '하트섬 원정대', escape: '사랑둥이 방탈출', jelly: '젤리와 팡', giant: '거인과 꼬마', magnet: '자석 친구', pyramid_run: '피라미드 대탈출' };
+  var NAMES = { jangteo: '오늘은 내가 요리사!', jangteo3d: '오늘은 내가 요리사!', heart: '하트 특공대', sarang: '사랑둥이 대모험', castle: '꿈빛 성 탐정단', island: '하트섬 원정대', starlight: '하트별 구조대', jelly: '젤리와 팡', giant: '거인과 꼬마', magnet: '자석 친구', pyramid_run: '피라미드 대탈출' };
   var queue = [], ready = false;
   function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v } catch (e) { return d } }
   function jput(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) { } }
@@ -50,8 +50,12 @@
     return { wear: Array.isArray(a) ? a : [], home: Array.isArray(b) ? b : [] };
   }
   // 뽑기: 아직 없는 것 중에서 보통 70 · 희귀 25 · 전설 5. 집 가구·소품이 남아 있으면 둘에 하나는 집 것(선생님 요청)
+  // 선생님 기기에서 보여 주기만 한 선물(기록 안 함)도 다시 안 나오게(2026-12-03 선생님: "떴던 아이템이 계속 뜨지 않게") — 다 보면 처음부터
+  function tSeen() { var v = jget('plaza.tGiftSeen', []); return Array.isArray(v) ? v : [] }
+  function tMark(id) { var v = tSeen(); v.indexOf(id) < 0 && v.push(id); jput('plaza.tGiftSeen', v) }
   function pick() {
     var C = cat(), o = owned(), fresh = Object.keys(C).filter(function (id) { return !C[id].only && (C[id].kind === 'wear' ? o.wear.indexOf(id) < 0 : o.home.indexOf(id) < 0) });   // only: 그 게임 상자 전용(피라미드)은 빼요
+    if (isT()) { var ts = tSeen(), f2 = fresh.filter(function (id) { return ts.indexOf(id) < 0 }); if (f2.length) fresh = f2; else if (fresh.length) jput('plaza.tGiftSeen', []) }
     if (!fresh.length) return null;
     var homes = fresh.filter(function (id) { return C[id].kind === 'home' });
     if (homes.length && homes.length < fresh.length && Math.random() < .5) fresh = homes;
@@ -65,6 +69,7 @@
     var C = cat(), o = owned(), ids = Object.keys(C).filter(function (id) { return !C[id].only && C[id].kind === 'wear' }),
       tag = ids.some(function (id) { return C[id].rare }),
       pool = ids.filter(function (id) { return (tag ? C[id].rare : C[id].rarity === 3) && o.wear.indexOf(id) < 0 });
+    if (isT()) { var ts = tSeen(), p2 = pool.filter(function (id) { return ts.indexOf(id) < 0 }); if (p2.length) pool = p2 }
     return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
   }
   function give(id) {
@@ -139,6 +144,7 @@
     if (isT()) {   // 선생님 기기(back.js 10번): 어떤 상자가 뜨는지 보여 주기만, 받거나 적지 않음. 화면을 오래 누른 선물(chance)은 안 띄움
       if (opt.kind === 'chance') return null;
       var tid = (opt.rare && pickRare()) || pick() || Object.keys(cat())[0]; if (!tid) return null;
+      tMark(tid);
       var tn = NAMES[String(opt.game || source).split(/[-:]/)[0]];
       show(tid, '👩‍🏫 점검 · ' + (opt.kind === 'diff' ? (tn ? tn + ' ' : '') + '「' + (opt.dname || '') + '」 첫 클리어' + (opt.rare ? ' 좋은 선물' : ' 선물') : (opt.title || (tn ? tn + ' ' : '') + '깬 선물')) + '(기록 안 함)', !!opt.rare);
       return null;

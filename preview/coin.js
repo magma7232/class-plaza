@@ -24,8 +24,10 @@
   // ---------- 숫자는 여기 한 곳 ----------
   var CFG = {
     NEED: 20, // 이만큼 맞히면 🪙 1 (서버 index.js COIN_NEED와 같게)
+    HSE: 20, // 집 모양 뽑기 값(sign.js HCOST·서버 HSE_COST와 같게)
     APPLE_Q: 5, // 사과 1개로 푸는 문제 수(2026-11-30 선생님: 1 → 5). 남은 문제 수는 이 기기에(plaza.qLeft) — 서버는 맞힌 수·코인만 셈
     GOLD_STEP: 5, // 황금 사과 문제를 맞히면 이만큼으로 셈
+    PLQ_COST: 12, // 집 간판 뽑기 값(2026-12-03 선생님: 1 → 12, 서버 index.js PLQ_COST와 같게)
     GOLD_P: 0.06, // 나무를 흔들어 떨어지는 사과 하나가 황금 사과일 확률(6%)
     // 사과나무(2026-11-26 선생님: "둥근 나무는 모두 사과나무 · 흔들면 뭉텅이 1·2·3·5개 · 2~3초는 또 안 떨어짐 · 연속 3번까지") — plaza_home.js가 씀
     BUNCHES: 3, // 나무 하나에서 연속으로 떨어지는 뭉텅이 수
@@ -86,7 +88,8 @@
       while (s.p >= CFG.NEED) { s.p -= CFG.NEED; s.c++; }
     } else if (o.k === "gold") { if (s.g < 99) s.g++; }
     else if (o.k === "pay") { if (s.c >= 1 && !o.free) s.c--; }
-    else if (o.k === "plq" || o.k === "hse") { if (s.c >= 1) s.c--; } // 집 간판·집 모양 뽑기(2026-12-02, sign.js)
+    else if (o.k === "plq") { if (s.c >= CFG.PLQ_COST) s.c -= CFG.PLQ_COST; } // 집 간판 뽑기(2026-12-03 선생님: 코인 12개)
+    else if (o.k === "hse") { if (s.c >= CFG.HSE) s.c -= CFG.HSE; } // 집 모양 뽑기(2026-12-03 선생님: 코인 20개)
     return s;
   }
   function recompute() {
@@ -365,7 +368,8 @@
     var keep = Math.max(0, list.length - 8);
     recent = recent.slice(-keep);
     var pool = [];
-    for (var k = 0; k < list.length; k++) if (recent.indexOf(k) < 0) pool.push(k);
+    var used = {}; for (var u = 0; u < recent.length; u++) used[recent[u]] = 1; // 학년마다 1400문제가 넘어서(2026-12-03) indexOf 대신 표로
+    for (var k = 0; k < list.length; k++) if (!used[k]) pool.push(k);
     if (!pool.length) { pool = list.map(function (_, k2) { return k2; }); recent = []; }
     var i = pool[Math.floor(Math.random() * pool.length)];
     recent.push(i);

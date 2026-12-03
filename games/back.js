@@ -571,7 +571,7 @@
 /* 8) 난이도 3단계 · 난이도별 첫 클리어 선물(2026-11-26 처음 4단계 → 2026-11-30 선생님: "하·중·상 세 가지로.
  *  새 하 = 예전 하, 새 상 = 예전 최상(가장 어려운 단계는 그대로), 새 중 = 예전 중과 상의 가운데. 좋은 선물은 상을 깰 때").
  *  게임이 쓰는 약속:
- *   - window.PLAZA_DIFF_GAME = '게임이름'  (없으면 파일 이름: castle·heart·island·escape·sarang·jelly…, 3번 WKEY와 같음)
+ *   - window.PLAZA_DIFF_GAME = '게임이름'  (없으면 파일 이름: castle·heart·island·starlight·sarang·jelly…, 3번 WKEY와 같음)
  *   - PLAZA_DIFF(game) → 1 하 · 2 중 · 3 상(기본 1 하, 2026-11-27부터 들어올 때마다 하에서 시작 — 기기에 기억 안 함). 주소 ?diff=N이 먼저(시험용, 예전 4는 3으로)
  *   - PLAZA_SET_DIFF(game, d) · PLAZA_DIFF_NAMES {1:'하',2:'중',3:'상'} · PLAZA_DIFF_MAX = 3 · PLAZA_DIFF_CLEARED(game) → {1:'날짜',…}
  *   - PLAZA_DIFF_BUTTON(game, 부모요소, onChange) → 처음 화면 공통 단추(누를 때마다 하→중→상→하, 깬 난이도 ✔, 상은 🌟좋은 선물).

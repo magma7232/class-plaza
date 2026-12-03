@@ -28,7 +28,7 @@
   // ---------- 지금 누르고 있는 손가락·마우스 기억(얼음을 켤 때 게임에 '놓았어요'를 보내려고) ----------
   // 광장·게임 조이스틱은 누르는 동안 방향(dx·dy)을 기억하고 있어서, 움직임 편지를 막아도 그 방향으로 계속 걸었어요.
   // 그래서 얼음을 켜는 순간, 누르고 있던 것마다 pointercancel(+ lostpointercapture)·touchcancel·mouseup을 그 물건에 보내요.
-  // 모든 게임(광장·꿈빛 성·하트섬·방탈출·요리사·하트 특공대·사랑둥이·새게임4종)이 pointercancel을 '손 뗌'으로 받아요.
+  // 모든 게임(광장·꿈빛 성·하트섬·하트별 구조대·요리사·하트 특공대·사랑둥이·새게임4종)이 pointercancel을 '손 뗌'으로 받아요.
   // 이 기억은 얼음 판(stop)보다 먼저 걸어야 해요(stopImmediatePropagation에 안 막히게)
   var ptrs = {}, tchs = {}, mouseT = null;
   function track(e) {

@@ -20,7 +20,7 @@
     {
       server: "", // 비워 두면 게임이 올라간 주소를 그대로 써요
       peer: window.PEER_OPTS || {}, // PeerJS 연결 설정은 peer-config.js 에서 바꿔요. 비워 두면 PeerJS 무료 연결 서버를 써요
-      sendEvery: 0.2, // 내 위치를 보내는 간격(초)
+      sendEvery: 0.1, // 내 위치를 보내는 간격(초) — 2026-12-03 선생님: 초당 10번(예전 5번은 친구가 끊겨 보임)
       groupWait: 10, // 모둠 방장이 친구를 기다리는 최대 시간(초)
       classWait: 12, // 반 전체·팀 대결에서 선생님 기기가 기다리는 최대 시간(초)
       p2pTimeout: 8, // PeerJS 연결을 기다리는 시간(초). 넘으면 Cloudflare로 전해요
@@ -652,6 +652,13 @@
           var P = NET.peers[id];
           if (!P) continue;
           var a = m.d[id];
+          // 받은 두 자리 사이 속도(친구 화면에서 다음 소식까지 살짝 앞을 그려 끊김 없게)
+          var tN = now(), gap = (tN - (P.rcvT || 0)) / 1000;
+          if (P.hasPos && gap > 0.04 && gap < 0.6) {
+            P.vx = (a[0] - P.tx) / gap;
+            P.vz = (a[1] - P.tz) / gap;
+          } else P.vx = P.vz = 0;
+          P.rcvT = tN;
           P.tx = a[0];
           P.tz = a[1];
           P.ta = a[2];
@@ -1179,6 +1186,11 @@
         ta = P.gpos[2];
         f = P.gpos[3] | 0;
       }
+      // 걷는 중이면 마지막 소식 뒤 지난 시간만큼(0.15초까지) 앞을 예측
+      if (tx === P.tx && (f & 1) && P.vx != null && P.rcvT) {
+        var age = Math.min(0.15, (now() - P.rcvT) / 1000), sp = Math.hypot(P.vx, P.vz);
+        if (sp < 12) { tx += P.vx * age; tz += P.vz * age; }
+      }
       if (e.hidden || P.snap) {
         e.x = tx;
         e.z = tz;
@@ -1194,7 +1206,7 @@
         e.x = tx;
         e.z = tz;
       } else {
-        var k = Math.min(1, dt * 9);
+        var k = Math.min(1, dt * 12);
         e.x += dx * k;
         e.z += dz * k;
       }
@@ -2694,7 +2706,7 @@
   // 반 별 알림에 쓰는 게임 이름(게임이 minigame-clear에 보내는 game 값 → 광장 games.js의 이름, 2026-12-01: 예전엔 3개뿐이라 「미니게임」으로 나왔음)
   var GAME_NAME = {
     jangteo: "오늘은 내가 요리사!", jangteo3d: "오늘은 내가 요리사!", heart: "하트 특공대", sarang: "사랑둥이 대모험",
-    castle: "꿈빛 성 탐정단", island: "하트섬 원정대", escape: "사랑둥이 방탈출",
+    castle: "꿈빛 성 탐정단", island: "하트섬 원정대", starlight: "하트별 구조대",
     jelly: "젤리와 팡", giant: "거인과 꼬마", magnet: "자석 친구", pyramid: "피라미드 대탈출", pyramid_run: "피라미드 대탈출",
   };
   NET.stageOf = function (n) {
