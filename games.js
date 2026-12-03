@@ -417,8 +417,8 @@
     { key: "island", name: "하트섬 원정대", emoji: "😈", goal: "그림자 악마둥이를 찾아가요! (친구 6명까지)", ext: "games/island.html", wid: "island", color: 0xff7ab8 },   // 마지막 보스(2026-11-24, 하트섬원정대/)
     { key: "escape", name: "사랑둥이 방탈출", emoji: "💗", goal: "문제를 맞혀 하트 열쇠를 찾고 탈출해요! (친구 4명까지)", ext: "games/escape.html", wid: "escape", color: 0xff8fb7 },   // 시계탑 문(2026-11-24, 사랑둥이방탈출/)
   ];
-  // 별빛 정거장 탈출(2026-11-30, 별빛정거장/): 시계탑 문을 같이 쓴다 — 문 앞 "들어갈까요?"에서 두 게임 중 고르기
-  var STARLIGHT = { key: "escape", name: "별빛 정거장 탈출", emoji: "🚀", goal: "청소 로봇을 피해 카드 조각을 모으고 5층 탈출 포드까지! (친구 4명까지)", ext: "games/starlight.html", wid: "starlight", color: 0x8fd8ff };
+  // 하트별 구조대(옛 별빛 정거장 탈출, 2026-11-30, 별빛정거장/ · 2026-12-02 이름·이야기 바꿈): 시계탑 문을 같이 쓴다 — 문 앞 "들어갈까요?"에서 두 게임 중 고르기
+  var STARLIGHT = { key: "escape", name: "하트별 구조대", emoji: "🚀", goal: "꺼진 하트별을 다시 켜자! 로봇을 피해 카드 조각을 모아 5층 하트별 스위치까지 (친구 4명까지)", ext: "games/starlight.html", wid: "starlight", color: 0x8fd8ff };
   // 광장 옷 → 피라미드 꾸미기(피라미드는 자기 꾸미기 14가지만 입힘). 거꾸로(피라미드 → 광장)는 games/uriban_bridge.js
   var PYR_ACC = { bow: "ribbon", flower_crown: "flower", sunglasses: "glasses", cat_ears: "cat", magician_hat: "magic", grad_cap: "grad", star_antenna: "antenna", egg_hat: "egg", pharaoh_nemes: "nemes", halo: "halo", kinball_hat: "minikin", backpack_mint: "backpack", cape_red: "cape", butterfly_wings: "butterfly" };
   // ---------- 월드 잠금(2026-11-25, worlds.js): 월드 이름(wid) = 게임 파일 이름(back.js가 '끝까지 깼다'를 이 이름으로 알려 줌) ----------
@@ -556,7 +556,7 @@
     if (pair && !wOpen(best)) pair = null;
     if (pair) {
       G.fns.sa("🕰️ 시계탑 문", "어디로 갈까요?", pair.map(function (T) { return "<div style='margin:4px 0'><b>" + T.emoji + " " + T.name + "</b><br><span style='font-size:13px'>" + T.goal + "</span></div>"; }).join("") + coinNote(best), btns.concat(pair.map(function (T, i) {
-        return { label: T.emoji + " " + (i ? "별빛 정거장" : "사랑둥이 방탈출"), main: true, fn: function () {
+        return { label: T.emoji + " " + (i ? "하트별 구조대" : "사랑둥이 방탈출"), main: true, fn: function () {
           dAsk = null; dSkip = best; G.fns.$i();
           payGo(T, function () { try { G.ht.whoosh(); } catch (e) {} warp(T, function () { window.PLAZA_GAMES.go(T); }); });
         } };
