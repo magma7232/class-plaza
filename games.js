@@ -376,7 +376,7 @@
     var card = document.getElementById("card");
     if (!card || !card.hidden) return false;
     cAsk = true;
-    G.fns.sa(CASTLE.emoji + " " + CASTLE.name, "들어갈까요?", "<div>" + CASTLE.goal + "</div>" + lockNote(CASTLE) + coinNote(CASTLE), [
+    G.fns.sa(CASTLE.emoji + " " + CASTLE.name, "들어갈까요?", "<div>" + CASTLE.goal + "</div>" + lockNote(CASTLE) + coinNote(CASTLE) + hidNote(CASTLE), withHid(CASTLE, [
       {
         label: "아니요",
         fn: function () {
@@ -402,7 +402,7 @@
           });
         },
       },
-    ]);
+    ], function () { cAsk = false; cSkip = true; G.fns.$i(); }));
     return true;
   }
   // ---------- 명소 입구 4곳 (2026-11-20): 소원 우물·마법사 탑·버섯 집·반짝 등대 호숫가 → 새 게임 4개 + 바람 풍차 → 하트섬 원정대(2026-11-24) ----------
@@ -416,12 +416,13 @@
     { key: "magnet", name: "자석 친구", emoji: "🧲", goal: "N과 S 자석이 당기고 밀어요. " + COOP, ext: "games/magnet.html", wid: "magnet", color: 0x8ec5ff },
     { key: "island", name: "하트섬 원정대", emoji: "😈", goal: "그림자 악마둥이를 찾아가요! (친구 6명까지)", ext: "games/island.html", wid: "island", color: 0xff7ab8 },   // 마지막 보스(2026-11-24, 하트섬원정대/)
     { key: "starlight", name: "하트별 구조대", emoji: "🚀", goal: "꺼진 하트별을 다시 켜자! 로봇을 피해 카드 조각을 모아 5층 하트별 스위치까지 (친구 4명까지)", ext: "games/starlight.html", wid: "starlight", color: 0xff8fb7 },   // 시계탑 문(옛 별빛 정거장 탈출, 별빛정거장/). 2026-12-03 사랑둥이 방탈출은 없앰(선생님) → 고르기 창 없이 바로
+    { key: "cards", name: "하트 카드 대결", emoji: "🃏", goal: "카드로 하트 친구들을 불러 상대 왕 탑을 꽃밭으로 바꿔요! (컴퓨터 또는 친구 1명)", ext: "games/cards.html", wid: "cards", color: 0xff6fa5 },   // 놀이터 맞은편 카드 문(2026-12-11, 카드대결/). 용기의 도전은 아직 없음(HID_NONE)
   ];
   // 광장 옷 → 피라미드 꾸미기(피라미드는 자기 꾸미기 14가지만 입힘). 거꾸로(피라미드 → 광장)는 games/uriban_bridge.js
   var PYR_ACC = { bow: "ribbon", flower_crown: "flower", sunglasses: "glasses", cat_ears: "cat", magician_hat: "magic", grad_cap: "grad", star_antenna: "antenna", egg_hat: "egg", pharaoh_nemes: "nemes", halo: "halo", kinball_hat: "minikin", backpack_mint: "backpack", cape_red: "cape", butterfly_wings: "butterfly" };
   // ---------- 월드 잠금(2026-11-25, worlds.js): 월드 이름(wid) = 게임 파일 이름(back.js가 '끝까지 깼다'를 이 이름으로 알려 줌) ----------
   // 순서대로 모드의 차례 = 이야기 순서(이야기장면/README.md: 1화 사랑둥이 → 하트 특공대 → 젤리와 팡 → 거인과 꼬마 → 자석 친구 → 피라미드 → 7화 뚝딱 장터 → 번외 꿈빛 성·하트별 구조대 → 마지막 화 하트섬)
-  var ORDER = ["sarang", "heart", "jelly", "giant", "magnet", "pyramid_run", "jangteo3d", "castle", "starlight", "island"];
+  var ORDER = ["sarang", "heart", "jelly", "giant", "magnet", "pyramid_run", "jangteo3d", "castle", "starlight", "cards", "island"];
   function worldsList() {
     var out = [], G = window.NET && NET.G;
     for (var k in LIST) {
@@ -445,6 +446,111 @@
   function payGo(T, go, no) {
     if (!window.PLAZA_COIN) return go();
     try { PLAZA_COIN.pay(T, function (ok) { if (ok) go(); else if (no) no(); }); } catch (e) { go(); }
+  }
+  // ---- 그림자 금고(히든 방, 2026-12-06 선생님): 한 월드에서 하·중·상을 모두 깨면 그 월드에서 단 한 번 도전하는 방(games/hidden.html, 소스 히든방/)
+  //   「들어갈까요?」 창에: 1~2개 깼으면 살짝 귀띔(n/3), 다 깼으면 「🗝️ 그림자 금고」 단추, 도전했으면 한 줄. 보상은 미리 알려 주지 않음(선생님 요청)
+  //   깬 기록 = 이 기기 plaza.diffClear3(back.js 8번, 예전 4단계 plaza.diffClear 1→하 2·3→중 4→상). 도전 기록 = plaza.hidden[누구][월드](hidden.html이 적음)
+  //   선생님 기기는 늘 단추(기록 안 함). window.PLAZA_HID_TEST = true면 누구나(혼자 해보는 시험판)
+  function hidClr(w) {
+    var o = {}, n = 0;
+    try {
+      var a = JSON.parse(localStorage.getItem("plaza.diffClear3") || "{}") || {}, c = a[w] || {};
+      [1, 2, 3].forEach(function (d) { if (c[d]) o[d] = 1; });
+      var b = JSON.parse(localStorage.getItem("plaza.diffClear") || "{}") || {}, oc = b[w] || {}, M = { 1: 1, 2: 2, 3: 2, 4: 3 };
+      for (var k in M) if (oc[k]) o[M[k]] = 1;
+    } catch (e) {}
+    for (var d in o) n++;
+    return n;
+  }
+  // 협동 게임 3개(2026-12-10 선생님: "협동 게임은 하·중·상 없음 → 젤리와 팡·거인과 꼬마·자석 친구를 모두 경험해서 셋 다 깨면 용기의 도전"):
+  //  이 세 월드는 하·중·상 대신 '셋 중 몇 개를 끝까지 깼나'(0~3)로 셈. 셋 다 깨면 세 월드 모두 열리고, 금고는 월드마다 따로 한 번씩.
+  //  깬 기록 = plaza.cleared(back.js 7번, 끝까지 깨면 적음) 또는 예전 난이도 깬 기록(plaza.diffClear3·plaza.diffClear)이 하나라도 있으면
+  var HID_COOP = ["jelly", "giant", "magnet"];
+  var HID_NONE = ["cards"];   // 용기의 도전(금고)이 아직 없는 월드(광장서버 HID_WORLDS에도 없음) — 문 창에 도전 단추를 안 붙임
+  function hidCoopClr() {
+    var n = 0;
+    try {
+      var c = JSON.parse(localStorage.getItem("plaza.cleared") || "{}") || {};
+      var a = JSON.parse(localStorage.getItem("plaza.diffClear3") || "{}") || {};
+      var b = JSON.parse(localStorage.getItem("plaza.diffClear") || "{}") || {};
+      HID_COOP.forEach(function (w) {
+        var any = function (o) { return !!(o && typeof o === "object" && Object.keys(o).length); };
+        if (c[w] || any(a[w]) || any(b[w])) n++;
+      });
+    } catch (e) {}
+    return n;
+  }
+  function hidRec(w) {
+    try {
+      // 서버 반: 서버가 알려 준 기록이 먼저(다른 패드에서 끝낸 금고도 맞게) — 남은 시간은 서버 시계로 잰 ms를 이 기기 시계로 옮김
+      var S = window.NET && NET.online && NET.hid && NET.hid[w];
+      if (S && S.length >= 2) return { r: S[0] | 0, dl: S[0] ? 0 : (NET.hidAt || Date.now()) + (+S[1] || 0), srv: 1 };
+      var who = window.NET && NET.online && NET.name ? String(NET.room || "") + "|" + String(NET.name) : "local";
+      var a = JSON.parse(localStorage.getItem("plaza.hidden") || "{}") || {};
+      return (a[who] && a[who][w]) || null;
+    } catch (e) { return null; }
+  }
+  function hidState(T) {
+    if (!T || !T.wid || HID_NONE.indexOf(T.wid) >= 0) return null;
+    if (isTeacher()) return { k: "open" };
+    var r = hidRec(T.wid);
+    if (r && r.r === 1) return { k: "won" };
+    if (r && (r.r === 2 || (r.dl && r.dl <= Date.now()))) return { k: "lost" };
+    if (r && r.dl) return { k: "going", left: r.dl - Date.now() };
+    if (window.PLAZA_HID_TEST) return { k: "open" };
+    var coop = HID_COOP.indexOf(T.wid) >= 0, n = coop ? hidCoopClr() : hidClr(T.wid);
+    return n >= 3 ? { k: "open", coop: coop } : n > 0 ? { k: "tease", n: n, coop: coop } : null;
+  }
+  var HID_CSS = "margin-top:8px;padding:7px 10px;border-radius:10px;background:#231a3a;color:#f3d9a4;font-size:13px;font-weight:800;line-height:1.35";
+  // 용기의 도전이 열리는 장면(2026-12-10, hidden_reveal.js): 이 월드의 하·중·상을(협동 3종은 협동 게임 셋을) 다 깼는데 아직 장면을 못 본 학생이 문 앞 창을 열면 한 번.
+  //  본 기록 plaza.hidSeen {"이름|월드"}는 게임 쪽(back.js 11번)과 같이 씀. 선생님 기기는 안 나옴(게임 안 👩‍🏫 바로 가기로 볼 수 있음)
+  function hidWho() { var n = ""; try { n = (window.NET && NET.name) || localStorage.getItem("uriban-name") || ""; } catch (e) {} return n || "local"; }
+  //  협동 3종은 장면이 묶음으로 한 번(셋째 게임을 깬 그 게임 안에서, 또는 문 앞에서 처음): 본 기록 "이름|coop" + 세 월드 모두 적음
+  function hidSeen(w, mark) {
+    try {
+      var o = JSON.parse(localStorage.getItem("plaza.hidSeen") || "{}") || {}, who = hidWho(), coop = HID_COOP.indexOf(w) >= 0;
+      if (!mark) return coop ? !!(o[who + "|coop"] || HID_COOP.every(function (c) { return o[who + "|" + c]; })) : !!o[who + "|" + w];
+      var day = new Date().toISOString().slice(0, 10);
+      (coop ? HID_COOP.concat("coop") : [w]).forEach(function (c) { o[who + "|" + c] = day; });
+      localStorage.setItem("plaza.hidSeen", JSON.stringify(o));
+    } catch (e) {}
+    return false;
+  }
+  function hidReveal(T) {
+    if (isTeacher() || window.PLAZA_HID_TEST || hidSeen(T.wid)) return;
+    hidSeen(T.wid, true);
+    var go = function () { try { window.PLAZA_HID_REVEAL({ w: T.wid, name: T.name, where: "door", coop: HID_COOP.indexOf(T.wid) >= 0 }); } catch (e) {} };
+    if (window.PLAZA_HID_REVEAL) return setTimeout(go, 250);
+    var s = document.createElement("script"); s.src = new URL("hidden_reveal.js", location.href).href; s.onload = go;
+    document.head.appendChild(s);
+  }
+  function hidNote(T) {
+    var h = hidState(T);
+    if (h && h.k === "open") hidReveal(T);
+    if (!h) return "";
+    if (h.k === "tease") return "<div style='" + HID_CSS + "'>" + (h.coop ? "🗝️ 협동 게임 3개(젤리와 팡·거인과 꼬마·자석 친구)를 모두 깨면 무언가가 열려요 (" : "🗝️ 이 월드의 하·중·상을 모두 깨면 무언가가 열려요 (") + h.n + "/3)</div>";
+    if (h.k === "open") return "<div style='" + HID_CSS + "'>🗝️ 이 월드에 <b>용기의 도전</b>이 열렸어요 · 도전은 단 한 번뿐이에요" + (isTeacher() ? " (선생님 점검: 기록 안 함)" : "") + "</div>";
+    if (h.k === "going") { var s = Math.max(0, Math.ceil(h.left / 1000)); return "<div style='" + HID_CSS + "'>⏳ 용기의 도전 중 · 남은 시간 " + Math.floor(s / 60) + "분 " + (s % 60) + "초</div>"; }
+    if (h.k === "won") return "<div style='" + HID_CSS + "'>🗝️ 이 월드의 용기의 도전에 성공했어요</div>";
+    return "<div style='" + HID_CSS + ";color:#b8a9d6'>🗝️ 이 월드의 용기의 도전은 끝났어요</div>";
+  }
+  // 버튼 목록(아니요 · … · 들어가기)의 들어가기 앞에 금고 단추를 끼움. before = 창을 닫고 상태를 정리하는 함수(창마다 다름)
+  function withHid(T, btns, before) {
+    var h = hidState(T);
+    var again = !!(window.PLAZA_HID_TEST && h && (h.k === "won" || h.k === "lost")); // 혼자 해보는 시험판만: 끝난 금고에도 들어가 「기록 지우고 다시」
+    if (!h || (h.k !== "open" && h.k !== "going" && !again)) return btns;
+    var b = {
+      label: h.k === "going" ? "🗝️ 도전으로 돌아가기" : again ? "🗝️ 도전 다시 보기(시험판)" : "🗝️ 용기의 도전",
+      fn: function () {
+        try { before && before(); } catch (e) {}
+        var H = { ext: "games/hidden.html", name: "용기의 도전", color: 0x7b5ce0, noChar: true, params: { w: T.wid } };
+        try { NET.G.ht.whoosh(); } catch (e) {}
+        warp(T, function () { window.PLAZA_GAMES.go(H); });
+      },
+    };
+    var out = btns.slice();
+    out.splice(Math.max(1, out.length - 1), 0, b);
+    return out;
   }
   // 잠긴 문 사슬을 붙일 자리: 문 소용돌이 판(m)과 그 안의 가운데·크기(판 좌표)
   function hostOf(T) {
@@ -548,7 +654,7 @@
         },
       },
     ];
-    G.fns.sa(best.emoji + " " + best.name, "들어갈까요?", "<div>" + best.goal + "</div>" + lockNote(best) + coinNote(best), btns.concat([
+    G.fns.sa(best.emoji + " " + best.name, "들어갈까요?", "<div>" + best.goal + "</div>" + lockNote(best) + coinNote(best) + hidNote(best), withHid(best, btns.concat([
       {
         label: coinLabel(best),
         main: true,
@@ -567,7 +673,7 @@
           });
         },
       },
-    ]));
+    ]), function () { var T = dAsk; dAsk = null; dSkip = T; G.fns.$i(); }));
     return true;
   }
   function closeAsk(G) {
@@ -609,13 +715,20 @@
       }
       var P = window.PLAZA_DOORS, D = P && P[what];
       if (!D) return false;
-      var ang = Math.PI;
-      try { var e = D.m.matrixWorld.elements; ang = Math.atan2(e[12] - D.x, e[14] - D.z); } catch (er) {}
-      G.tp(D.x, D.z, ang);
+      var ang = Math.PI, tx = D.tx != null ? D.tx : D.x, tz = D.tz != null ? D.tz : D.z; // tx·tz: 서는 자리가 묻는 자리와 다를 때(우물 = 가운데 대신 앞, 2026-12-06)
+      try { var e = D.m.matrixWorld.elements; ang = Math.atan2(e[12] - tx, e[14] - tz); } catch (er) {}
+      G.tp(tx, tz, ang);
       return true;
     },
     // 광장이 켜질 때 포탈 이름표를 게임 이름으로 바꿔요
     applyTe: function (Te) {
+      // 단상 옆 포털 네 개를 바깥 아래쪽으로 조금 비켜요(2026-12-08 선생님: 단상 앞을 걷다가 자꾸 포털에 들어가려 함). 원래 자리는 ogx·ogz(나무 뽑기용, plaza_inject.py)
+      var MOVE = { "-12.4,-4.4": [-13.7, -3.1], "-7.6,-10.1": [-9.3, -8.7], "7.6,-10.1": [9.3, -8.7], "12.4,-4.4": [13.7, -3.1] };
+      if (!/[?&]pmove=0/.test(location.search)) Te.forEach(function (T) {
+        var m = MOVE[T.gx + "," + T.gz]; if (!m || T.ogx != null) return;
+        T.ogx = T.gx; T.ogz = T.gz; T.ofX = T.gx + Math.sin(T.rot) * 1.9; T.ofZ = T.gz + Math.cos(T.rot) * 1.9;
+        T.gx = m[0]; T.gz = m[1];
+      });
       for (var k in LIST) {
         var T = Te[+k],
           g = LIST[k];
@@ -697,7 +810,7 @@
       ask = best;
       askOpen = best.open;
       best.open = 1;
-      G.fns.sa(best.emoji + " " + best.name, "들어갈까요?", "<div>" + best.goal + "</div>" + lockNote(best) + coinNote(best), [
+      G.fns.sa(best.emoji + " " + best.name, "들어갈까요?", "<div>" + best.goal + "</div>" + lockNote(best) + coinNote(best) + hidNote(best), withHid(best, [
         {
           label: "아니요",
           fn: function () {
@@ -724,7 +837,7 @@
             }, function () { if (T) T.open = o0; }); // 못 들어가면 문 빛을 원래대로
           },
         },
-      ]);
+      ], function () { var T = ask, o0 = askOpen; ask = null; skip = T; G.fns.$i(); if (T) T.open = o0; }));
     },
     go: function (T) {
       var u = new URL(T.ext, location.href);

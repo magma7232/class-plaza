@@ -99,6 +99,55 @@
     } catch (e) {}
   }
 
+  // 학생 명단(2026-12-06): 게임 중에 선생님이 내 이름을 지우거나(del) 고치거나(ren, to) 집을 바꾸면(swap) 알리고 광장으로
+  //  del: 이 기기의 내 이름을 지우고 광장 처음 화면(이름 다시 적기) · ren: 새 이름으로 광장에 바로 · swap: 광장에 바로(바뀐 집)
+  function removed(m) {
+    dead = true;
+    freeze(false);
+    var why = m.why === "ren" && m.to ? "ren" : m.why === "swap" ? "swap" : "del";
+    var me0 = q.get("name") || "";
+    try {
+      var cur = localStorage.getItem("uriban-name") || "";
+      if (why === "del" && (!me0 || cur === me0)) localStorage.removeItem("uriban-name");
+      if (why === "ren") localStorage.setItem("uriban-name", String(m.to).slice(0, 10));
+      // 그림자 금고 기록·받을 코인도 새 이름으로(지웠으면 버림) — 광장 net.js forgetName과 같게(2026-12-06 검토)
+      if (me0 && why !== "swap") {
+        var w0 = String(ROOM || "") + "|" + me0, w1 = why === "ren" ? String(ROOM || "") + "|" + String(m.to).slice(0, 10) : "";
+        var hd = JSON.parse(localStorage.getItem("plaza.hidden") || "null");
+        if (hd && typeof hd === "object" && hd[w0]) { if (w1 && !hd[w1]) hd[w1] = hd[w0]; delete hd[w0]; localStorage.setItem("plaza.hidden", JSON.stringify(hd)); }
+        var hp = JSON.parse(localStorage.getItem("plaza.hidPend") || "null");
+        if (Array.isArray(hp) && hp.some(function (x) { return x && x.who === w0; })) {
+          hp = w1 ? hp.map(function (x) { if (x && x.who === w0) x.who = w1; return x; }) : hp.filter(function (x) { return x && x.who !== w0; });
+          localStorage.setItem("plaza.hidPend", JSON.stringify(hp));
+        }
+        // 특별 능력(2026-12-08, powers.js): 서버 기록을 적어 둔 것·본 능력 알림도(net.js forgetName과 같게)
+        var pu = JSON.parse(localStorage.getItem("plaza.pow.u") || "null");
+        if (pu && pu.who === w0) { if (w1) { pu.who = w1; localStorage.setItem("plaza.pow.u", JSON.stringify(pu)); } else localStorage.removeItem("plaza.pow.u"); }
+        var ps = JSON.parse(localStorage.getItem("plaza.pow.seen") || "null");
+        if (ps && typeof ps === "object" && ps[w0]) { if (w1 && !ps[w1]) ps[w1] = ps[w0]; delete ps[w0]; localStorage.setItem("plaza.pow.seen", JSON.stringify(ps)); }
+      }
+    } catch (e) {}
+    if (blocked) return;
+    blocked = document.createElement("div");
+    blocked.style.cssText = "position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;background:rgba(30,45,70,.88);" + FONT;
+    var T = { del: ["\ud83d\udccb", "선생님이 명단을 정리했어요", "이 이름은 우리 반 명단에서 지워졌어요.<br>광장에서 내 이름을 다시 적고 들어와요."], ren: ["\u270f\ufe0f", "선생님이 이름을 고쳐 주셨어요", "집과 기록은 그대로예요.<br>새 이름으로 광장에 다시 들어가요."], swap: ["\ud83c\udfe0", "선생님이 집을 바꿔 주셨어요", "광장에 다시 들어가면 새 집이에요."] }[why];
+    blocked.innerHTML =
+      '<div style="background:#fff;border-radius:24px;padding:26px 24px;width:420px;max-width:88vw;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.3);color:#2b3a4f">' +
+      '<div style="font-size:44px">' + T[0] + '</div><div style="font-size:24px;font-weight:900;margin:6px 0">' + T[1] + '</div>' +
+      '<div style="font-size:16px;color:#5a6b80;font-weight:700;line-height:1.5">' + T[2] + '</div>' +
+      '<button type="button" style="margin-top:16px;border:0;border-radius:999px;padding:12px 22px;font-size:17px;font-weight:900;background:#2f8cff;color:#fff;' + FONT + '">🏠 광장으로</button></div>';
+    blocked.querySelector("button").onclick = function () {
+      var u = why === "del" ? new URL(plazaHome()) : backTarget();
+      if (why !== "del") { u.searchParams.set("back", "1"); u.searchParams.delete("name"); }
+      location.href = u.toString();
+    };
+    ["pointerdown", "touchstart", "mousedown", "keydown"].forEach(function (t) {
+      blocked.addEventListener(t, function (e) { e.stopPropagation(); }, true);
+    });
+    onBody(function () { document.body.appendChild(blocked); });
+    try { window.dispatchEvent(new Event("blur")); } catch (e) {}
+  }
+
   // 지켜보기 연결: 수업 문 닫힘, 모두 광장으로, 게임 깬 소식
   var ws = null,
     wsOk = false,
@@ -141,6 +190,7 @@
         if (m.recall) startRecall(m.recall);
         if ("frz" in m) freeze(!!m.frz, m.frzLeft); // 얼음인 동안 새로 연 게임·다시 붙은 게임도 얼어요(옛 서버는 칸 없음). frzLeft: 저절로 풀리기까지 남은 ms(2026-12-01)
         if (m.gr && typeof m.gr === "object") for (var gk in m.gr) greset(gk, m.gr[gk]); // 선생님이 이 학생의 게임 진행을 처음부터로(2026-12-02, 요리사 장)
+        if ("pwo" in m) pwoSet(m.pwo); // 선생님이 펫·꼬리를 열어 줌(2026-12-10) → 이 게임의 선물 상자도 알게
         flushClears();
       } else if (m.t === "freeze") {
         freeze(!!m.on, m.left);
@@ -150,7 +200,22 @@
         block();
       } else if (m.t === "recall") startRecall(m.sec | 0);
       else if (m.t === "greset") greset(m.g, m.n);
+      else if (m.t === "pwopen" && m.v != null && !("ok" in m)) pwoSet(m.v);
+      else if (m.t === "removed") removed(m); // 학생 명단(2026-12-06): 선생님이 내 이름을 지움·고침·집을 바꿈
+      else if (m.t === "hid") { try { window.dispatchEvent(new CustomEvent("plaza-hid", { detail: m })); } catch (e) {} } // 그림자 금고(히든 방, games/hidden.html) 서버 답
     };
+    // 선생님이 열어 준 펫·꼬리: powers.js teacherOpen()이 읽는 기기 기억 plaza.pwo {반|이름: 1}
+    function pwoSet(v) {
+      try {
+        var q = new URLSearchParams(location.search), room = q.get("classroom") || q.get("room") || "", nm = q.get("name") || "";
+        if (!room || !nm) return;
+        var k = room + "|" + nm, o = JSON.parse(localStorage.getItem("plaza.pwo") || "null");
+        if (!o || typeof o !== "object") o = {};
+        if (v) o[k] = 1; else delete o[k];
+        localStorage.setItem("plaza.pwo", JSON.stringify(o));
+        window.PLAZA_POWERS && PLAZA_POWERS.fire && PLAZA_POWERS.fire();
+      } catch (e) {}
+    }
     function greset(g, n) { try { window.dispatchEvent(new CustomEvent("plaza-greset", { detail: { g: String(g), n: n | 0 } })); } catch (e) {} }
     ws.onclose = function (ev) {
       clearInterval(pingT);
@@ -165,6 +230,12 @@
       retry();
     };
   }
+  // 게임 쪽에서 이 지켜보기 연결로 편지 보내기(그림자 금고 games/hidden.html이 씀, 2026-12-06). 연결이 없으면 false
+  window.PLAZA_WATCH = {
+    send: function (o) { if (!ws || !wsOk || ws.readyState !== 1) return false; try { ws.send(JSON.stringify(o)); return true; } catch (e) { return false; } },
+    get ok() { return !!(ws && wsOk && ws.readyState === 1); },
+    get room() { return ROOM || ""; },
+  };
   function retry() {
     if (dead) return;
     tries++;
@@ -830,4 +901,87 @@
     var add = function () { document.body.appendChild(tb); };
     if (document.body) add(); else document.addEventListener("DOMContentLoaded", add);
   }
+})();
+
+/* 11) 용기의 도전이 열리는 장면(2026-12-10 선생님: "하·중·상을 다 깨면(협동 3종은 협동 게임 셋을 다 깨면) '도전의 기회를 얻었습니다' 같은 으스스한 애니메이션 → 아이들이
+ *  여기서 딱 한 번 도전할 수 있구나 알게"). 끝까지 깬 신호(minigame-clear, diff 있음)를 받으면 그 게임의 하·중·상 깬 기록(8번)을 보고,
+ *  셋 다 깼는데 이 학생이 아직 이 장면을 못 봤으면 → 선물 상자·마무리 이야기·문제 카드가 다 닫힌 뒤 ../hidden_reveal.js를 불러 보여 줌.
+ *  본 기록 = 기기 plaza.hidSeen {"이름|월드": 날짜}(광장 문 앞 창에서도 같은 기록을 씀 — 한 번만).
+ *  선생님 기기는 깬 기록이 안 남아 저절로는 안 나옴 → 👩‍🏫 바로 가기 「용기의 도전 열림 장면 보기」 */
+(function () {
+  try {
+    var me = document.currentScript;
+    if (!me || !me.src) return;
+    var SRC = new URL("../hidden_reveal.js", me.src).href;
+    var HID = ["sarang", "heart", "jelly", "giant", "magnet", "pyramid_run", "jangteo3d", "castle", "starlight", "island"];   // 광장서버 HID_WORLDS와 같게
+    var q = new URLSearchParams(location.search);
+    var parts = location.pathname.split("/").filter(Boolean);
+    var WK = (parts[parts.length - 1] || "").replace(/\.html?$/i, "");
+    if (!WK || WK === "index") WK = parts[parts.length - 2] || "game";
+    var isT = function () { return !!(window.PLAZA_TEACHER && window.PLAZA_TEACHER()); };
+    var who = function () { var n = q.get("name") || ""; try { n = n || localStorage.getItem("uriban-name") || ""; } catch (e) {} return n || "local"; };
+    // 협동 3종(2026-12-10 선생님: 하·중·상 없음 → 젤리와 팡·거인과 꼬마·자석 친구 셋을 다 깨면 열림): 셋째 게임을 끝까지 깬 그 게임 안에서 한 번.
+    //  본 기록은 묶음 "이름|coop" + 세 월드 모두(광장 문 앞에서 다시 안 나오게, games.js hidSeen과 같게)
+    var COOP = ["jelly", "giant", "magnet"];
+    var isCoop = function (w) { return COOP.indexOf(w) >= 0; };
+    var jget = function (k) { try { var o = JSON.parse(localStorage.getItem(k) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } };
+    var coopClr = function (now) {   // 셋 중 끝까지 깬 수(plaza.cleared 7번 · 예전 난이도 깬 기록도), now = 방금 깬 게임(저장이 막힌 기기도 셈)
+      var c = jget("plaza.cleared"), a = jget("plaza.diffClear3"), b = jget("plaza.diffClear"), n = 0;
+      var any = function (o) { return !!(o && typeof o === "object" && Object.keys(o).length); };
+      COOP.forEach(function (w) { if (w === now || c[w] || any(a[w]) || any(b[w])) n++; });
+      return n;
+    };
+    var seenAll = function () { return jget("plaza.hidSeen"); };
+    var seen = function (w) {
+      var o = seenAll(), k = who() + "|";
+      return isCoop(w) ? !!(o[k + "coop"] || COOP.every(function (c) { return o[k + c]; })) : !!o[k + w];
+    };
+    var mark = function (w) { try { var o = seenAll(), day = new Date().toISOString().slice(0, 10); (isCoop(w) ? COOP.concat("coop") : [w]).forEach(function (c) { o[who() + "|" + c] = day; }); localStorage.setItem("plaza.hidSeen", JSON.stringify(o)); } catch (e) {} };
+    var load = function (cb) {
+      if (window.PLAZA_HID_REVEAL) return cb();
+      var s = document.createElement("script"); s.src = SRC; s.onload = function () { cb(); };
+      (document.head || document.documentElement).appendChild(s);
+    };
+    // 다른 큰 창이 떠 있으면 기다림(선물 상자 pgCard·이야기 극장 stOv/stVid·문제 카드 pqOv·꿈빛 성 얻었어요 연출 등)
+    var busy = function () {
+      if (window.PLAZA_STORY && window.PLAZA_STORY.playing) return true;
+      return ["pgCard", "stOv", "stVid", "pqOv", "hrOv"].some(function (id) {
+        var e = document.getElementById(id);
+        if (!e || e.hidden || !e.getClientRects().length) return false;
+        var cs = getComputedStyle(e); return cs.display !== "none" && cs.visibility !== "hidden" && +cs.opacity > 0.05;
+      });
+    };
+    var waiting = null;
+    var show = function (w, force) {
+      if (waiting) return;
+      var idle = 0;
+      waiting = setInterval(function () {
+        if (busy()) { idle = 0; return; }
+        idle += 400;
+        if (idle < 1600) return;   // 1.6초 동안 조용하면(마무리 이야기는 깬 뒤 1.6초에 시작함)
+        clearInterval(waiting); waiting = null;
+        if (!force) { if (seen(w)) return; mark(w); }
+        load(function () { window.PLAZA_HID_REVEAL && window.PLAZA_HID_REVEAL({ w: w, where: "game", coop: isCoop(w) }); });
+      }, 400);
+    };
+    window.addEventListener("minigame-clear", function (e) {
+      var d = (e && e.detail) || {};
+      if (window.PLAZA_IS_FINAL && !window.PLAZA_IS_FINAL(d)) return;
+      if (isT()) return;
+      var w = String(d.diffGame || window.PLAZA_DIFF_GAME || WK);
+      if (HID.indexOf(w) < 0) return;
+      if (isCoop(w)) { setTimeout(function () { if (coopClr(w) >= 3 && !seen(w)) show(w, false); }, 300); return; }   // 협동 3종: 난이도 없이 셋 다 깼나
+      if (!(d.diff | 0)) return;
+      setTimeout(function () {   // gift.js·8번이 깬 기록을 먼저 적게
+        var c = window.PLAZA_DIFF_CLEARED ? window.PLAZA_DIFF_CLEARED(w) : {};
+        if (c[1] && c[2] && c[3] && !seen(w)) show(w, false);
+      }, 300);
+    });
+    (window.PLAZA_TEACHER_EXTRA = window.PLAZA_TEACHER_EXTRA || []).push(function () {
+      var w = String(window.PLAZA_DIFF_GAME || WK);
+      if (!isT() || HID.indexOf(w) < 0) return [];
+      return [{ group: "🗝️ 용기의 도전", icon: "🗝️", label: "용기의 도전 열림 장면 보기", hint: isCoop(w) ? "학생이 협동 게임 3개를 모두 깼을 때 나오는 장면" : "학생이 하·중·상을 모두 깼을 때 나오는 장면", fn: function () { show(w, true); } }];
+    });
+    window.__hidReveal = { show: show, seen: seen, coopClr: coopClr, reset: function () { try { localStorage.removeItem("plaza.hidSeen"); } catch (e) {} } };
+  } catch (e) {}
 })();

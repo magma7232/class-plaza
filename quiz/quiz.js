@@ -475,7 +475,7 @@
     h.appendChild(el('span', 'pq-ic', gate ? (gate.icon || '📚') : (rw ? rw.icon : '✨')));
     var hd = el('div');
     hd.appendChild(el('b', '', gate ? (gate.title || '문제!') : '반짝이 퀴즈!'));   // 꿈 요정 반짝이(사랑둥이 대모험)가 내는 문제 — 이야기·게임·퀴즈가 한 세계로(2026-11-24)
-    hd.appendChild(el('small', '', gate ? (gate.sub || '') : (rw ? '맞히면 ' + rw.big : '시간 안에 하나를 골라요')));
+    if (!window.PLAZA_QUIZ_NOSUB) hd.appendChild(el('small', '', gate ? (gate.sub || '') : (rw ? '맞히면 ' + rw.big : '시간 안에 하나를 골라요')));   // 게임이 PLAZA_QUIZ_NOSUB를 켜면 제목만(꿈빛 성 2026-12-07)
     h.appendChild(hd);
     card.appendChild(h);
     if (!gate) {   // 고르는 퀴즈만 '나중에' ✕ (꼭 푸는 문제는 없음)

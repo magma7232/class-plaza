@@ -598,6 +598,10 @@
         NET.frz = !!m.frz; // 얼음(2026-11-30, 옛 서버는 칸 없음 = 얼음 아님)
         NET.frzLeft = m.frz && m.frzLeft > 0 ? m.frzLeft : 0; // 저절로 풀리기까지 남은 ms(2026-12-01, 옛 서버는 없음)
         NET.frzKnown = "frz" in m;
+        if (m.fresh && m.role === "student") NET.forgetName(NET.name); // 학생 명단(2026-12-06): 명단에 처음 오른 이름 → 이 기기에 남은 같은 이름의 옛 기록(지운 학생)을 지움
+        NET.hid = m.hid && typeof m.hid === "object" ? m.hid : null; // 그림자 금고 요약(2026-12-06) {월드: [r, 남은 ms]} — games.js hidRec이 이 기기 기록보다 먼저 봄
+        NET.hidAt = Date.now();
+        NET.pwo = "pwo" in m ? (m.pwo ? 1 : 0) : null; // 선생님이 펫·꼬리를 열어 줌(2026-12-10, 옛 서버는 칸 없음 → 기기 기억)
         if (m.grade >= 1 && m.grade <= 6 && window.PLAZA_SET_GRADE) PLAZA_SET_GRADE(m.grade, "server"); // 선생님이 정한 우리 반 학년(grade.js)
         else if (m.role === "teacher" && window.PLAZA_GRADE && NET.cloud) { try { NET.cloud.send({ t: "grade", g: PLAZA_GRADE() }); } catch (e) {} } // 반 학년을 아직 안 정했으면 선생님 기기의 학년(🎓 표시)을 반 학년으로(검토)
         if (window.PLAZA_WORLDS) { if (m.worlds) PLAZA_WORLDS.onServer(m.worlds, true); else if (PLAZA_WORLDS.noServer) PLAZA_WORLDS.noServer(); } // 월드 잠금(worlds.js)
@@ -685,6 +689,13 @@
       case "g":
         if (NET.G && NET.arena && NET.arena.link) NET.onGroupData(m.m, m.from, "cloud");
         return;
+      case "pwopen": // 선생님이 나에게 펫·꼬리 선물 상자를 열어 줌·잠금(2026-12-10)
+        if (m.v != null && !("ok" in m)) {
+          NET.pwo = m.v ? 1 : 0;
+          try { window.PLAZA_POWERS && (PLAZA_POWERS.cacheUnlock(), PLAZA_POWERS.fire()); } catch (e) {}
+          if (m.v && NET.G) try { NET.G.fns.Kt(NET.G.Y, "🎁 선생님이 펫·꼬리 선물 상자를 열어 주셨어요!", 4); } catch (e) {}
+        }
+        return;
       case "plq": // 누군가 간판을 바꿈(뽑기·고르기) → 그 집 간판 다시 그림
         if (typeof m.name === "string") {
           NET.plqs = NET.plqs || {};
@@ -739,10 +750,17 @@
         if (m.up) NET.onHomeUp(m);
         else NET.onHome(m);
         return;
+      case "roster": // 학생 명단(선생님 판 roster.js, 2026-12-06)
+        if (window.PLAZA_ROSTER) PLAZA_ROSTER.onCloud(m);
+        return;
+      case "removed": // 선생님이 내 이름을 지웠거나 고쳤거나 집을 바꿈(2026-12-06)
+        NET.removed(m);
+        return;
     }
   };
   // 같은 이름으로 다른 기기에서 들어오면 이 화면은 멈추고 알려 줘요(저장이 몰래 사라지지 않게)
   NET.kicked = function () {
+    if (NET.rmBy) return; // 선생님이 명단을 바꿔서 끊긴 것(removed 안내가 이미 떠 있음)
     NET.kickedOut = true;
     if (NET.cloud) NET.cloud.wantOpen = false;
     if ($("netKicked")) return;
@@ -766,10 +784,106 @@
     document.body.appendChild(d);
   };
 
+  // ---------------------------------------------------------------- 학생 명단(2026-12-06)
+  // 선생님이 명단에서 내 이름을 지움(del) · 이름을 고침(ren, to = 새 이름) · 집을 바꿈(swap) → 서버가 {t:'removed'}를 보내고 끊음(4000)
+  //  del: 이 기기의 내 이름·이름별 기록을 지우고 처음 화면(이름 칸 비움)으로 → 내 이름을 다시 적고 들어옴
+  //  ren·swap: 집·기록은 그대로 → 잠깐 뒤 (새 이름으로) 저절로 다시 들어옴
+  NET.removed = function (m) {
+    if (NET.role !== "student" || NET.rmBy) return;
+    var old = NET.name, to = typeof m.to === "string" ? m.to.slice(0, 10) : "";
+    var why = (m.why === "ren" && to) || m.why === "swap" ? m.why : "del";
+    NET.rmBy = why;
+    NET.kickedOut = true;
+    if (NET.cloud) NET.cloud.wantOpen = false;
+    try { NET.setFreeze(false); } catch (e) {}
+    if (why === "del") {
+      NET.forgetName(old);
+      try { if (localStorage.getItem("uriban-name") === old) localStorage.removeItem("uriban-name"); localStorage.removeItem("uriban-hub-home-v2"); } catch (e) {}
+    } else if (why === "ren") {
+      NET.forgetName(old, to);
+      store("uriban-name", to);
+    }
+    var go = function () {
+      try {
+        var u = new URL(location.href);
+        u.searchParams.delete("name");
+        if (why === "del") u.searchParams.delete("back");
+        else u.searchParams.set("back", "1"); // 같은(새) 이름으로 바로 들어가기
+        location.replace(u.href);
+      } catch (e) { location.reload(); }
+    };
+    var T = {
+      del: ["\ud83d\udccb", "선생님이 명단을 정리했어요", "<b>" + esc(old) + "</b> 이름은 우리 반 명단에서 지워졌어요.<br>내 이름을 다시 적고 들어와요.", "다시 들어가기"],
+      ren: ["\u270f\ufe0f", "선생님이 이름을 고쳐 주셨어요", "새 이름: <b>" + esc(to) + "</b><br>집과 기록은 그대로예요. 곧 다시 들어가요.", "바로 들어가기"],
+      swap: ["\ud83c\udfe0", "선생님이 집을 바꿔 주셨어요", "새 집으로 곧 다시 들어가요.", "바로 들어가기"],
+    }[why];
+    var d = document.createElement("div");
+    d.id = "netRemoved";
+    d.style.cssText = "position:fixed;inset:0;z-index:2147483400;display:flex;align-items:center;justify-content:center;background:rgba(30,45,70,.72);font-family:inherit";
+    d.innerHTML = '<div style="background:#fff;border-radius:24px;padding:26px 24px;max-width:88vw;width:440px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.3)"><div style="font-size:44px">' + T[0] + '</div><div style="font-size:23px;font-weight:900;margin:6px 0">' + T[1] + '</div><div style="font-size:17px;color:#5a6b80;font-weight:700;line-height:1.55">' + T[2] + '</div><button type="button" style="margin-top:16px;border:0;border-radius:999px;padding:13px 26px;font-size:18px;font-weight:900;background:#2f8cff;color:#fff;height:auto">' + T[3] + "</button></div>";
+    ["pointerdown", "touchstart", "mousedown", "keydown"].forEach(function (t) { d.addEventListener(t, function (e) { e.stopPropagation(); }, true); });
+    d.querySelector("button").onclick = go;
+    document.body.appendChild(d);
+    if (why !== "del") setTimeout(go, 3500);
+  };
+  // 이 기기에 이름마다 따로 남긴 기록: to가 없으면 지우고(지운 학생), 있으면 새 이름으로 옮겨요(이름 고치기)
+  // 옷·동물·깬 게임 기록은 이름이 아니라 기기에 남는 것이라 그대로예요(같은 패드를 쓰는 학생이 이어서 씀)
+  NET.forgetName = function (name, to) {
+    if (!name) return;
+    var room = String(NET.room || ""), w0 = room + "|" + name, w1 = to ? room + "|" + to : "";
+    try {
+      var cq = JSON.parse(localStorage.getItem("plaza.coinQ") || "null"); // 아직 서버 답을 못 받은 사과 코인 편지(coin.js)
+      if (cq && Array.isArray(cq.ops)) {
+        cq.ops = to ? cq.ops.map(function (o) { if (o && o.who === w0) o.who = w1; return o; }) : cq.ops.filter(function (o) { return o && o.who !== w0; });
+        if (cq.who === w0) cq.who = w1;
+        localStorage.setItem("plaza.coinQ", JSON.stringify(cq));
+      }
+      var ql = JSON.parse(localStorage.getItem("plaza.qLeft") || "null"); // 사과 하나로 받은 남은 문제
+      if (ql && ql.who === w0) { if (to) ql.who = w1; else ql.n = 0; localStorage.setItem("plaza.qLeft", JSON.stringify(ql)); }
+      // 오늘은 내가 요리사! 장 진행(이름마다). 지울 때는 빈 기록으로(키를 없애면 패드의 예전 기록을 다시 옮겨 와서), 「처음부터」 번호는 서버 기록과 함께 새로
+      var ck = "jangteo3d.chapters@", gk = "jangteo3d.gr@", cv = localStorage.getItem(ck + name), gv = localStorage.getItem(gk + name);
+      if (to) {
+        if (cv != null && localStorage.getItem(ck + to) == null) localStorage.setItem(ck + to, cv);
+        if (gv != null && localStorage.getItem(gk + to) == null) localStorage.setItem(gk + to, gv);
+        localStorage.removeItem(ck + name);
+      } else if (cv != null) localStorage.setItem(ck + name, '{"c":[0,0,0,0],"s":[0,0,0,0],"f":[0,0,0,0]}');
+      localStorage.removeItem(gk + name);
+      // 그림자 금고(2026-12-06): 이름마다 기록·받을 코인. 지운 이름의 기록이 같은 이름의 새 학생에게 남지 않게, 바꾼 이름은 따라가게
+      var hd = JSON.parse(localStorage.getItem("plaza.hidden") || "null");
+      if (hd && typeof hd === "object" && hd[w0]) {
+        if (to && !hd[w1]) hd[w1] = hd[w0];
+        delete hd[w0];
+        localStorage.setItem("plaza.hidden", JSON.stringify(hd));
+      }
+      var hp = JSON.parse(localStorage.getItem("plaza.hidPend") || "null");
+      if (Array.isArray(hp) && hp.some(function (x) { return x && x.who === w0; })) {
+        hp = to ? hp.map(function (x) { if (x && x.who === w0) x.who = w1; return x; }) : hp.filter(function (x) { return x && x.who !== w0; });
+        localStorage.setItem("plaza.hidPend", JSON.stringify(hp));
+      }
+      // 특별 능력(2026-12-08, powers.js): 서버 기록을 적어 둔 것·본 능력 알림도 이름을 따라가게(지운 학생이면 지움)
+      var pu = JSON.parse(localStorage.getItem("plaza.pow.u") || "null");
+      if (pu && pu.who === w0) { if (to) { pu.who = w1; localStorage.setItem("plaza.pow.u", JSON.stringify(pu)); } else localStorage.removeItem("plaza.pow.u"); }
+      var po = JSON.parse(localStorage.getItem("plaza.pwo") || "null"); // 선생님이 열어 준 펫·꼬리(2026-12-10)
+      if (po && typeof po === "object" && po[w0]) { if (to) po[w1] = 1; delete po[w0]; localStorage.setItem("plaza.pwo", JSON.stringify(po)); }
+      var ps = JSON.parse(localStorage.getItem("plaza.pow.seen") || "null");
+      if (ps && typeof ps === "object" && ps[w0]) { if (to && !ps[w1]) ps[w1] = ps[w0]; delete ps[w0]; localStorage.setItem("plaza.pow.seen", JSON.stringify(ps)); }
+    } catch (e) {}
+  };
+
   // ---------------------------------------------------------------- 얼음(2026-11-30)
   // 선생님 판 「❄️ 얼음」 하나: 누르면 얼음, 다시 누르면 풀림. 서버가 기억해서 얼음인 동안 새로 들어오거나 다시 붙은 학생도 얼어요(hi.frz).
   // 학생 화면은 freeze.js(광장·게임 같이 씀)가 덮는 판 + 누르기·자판 막기. 광장은 그림은 계속 돌고(친구 연결·위치), 내 캐릭터만 멈춰요
   NET.frz = false;
+  // 학생 명단 창(roster.js, 2026-12-06): 선생님 판이 만들어질 때 불러요(학생 기기·서버 없는 시험판은 안 받음)
+  NET.loadRoster = function () {
+    if (window.PLAZA_ROSTER) return PLAZA_ROSTER.addButton();
+    if (NET.rosterLoading) return;
+    NET.rosterLoading = true;
+    var sc = document.createElement("script");
+    sc.src = "roster.js" + (/^http/.test(location.protocol) ? "?t=" + Date.now() : ""); // 선생님 기기만 한 번 받음 → 늘 새것
+    sc.onerror = function () { NET.rosterLoading = false; };
+    document.head.appendChild(sc);
+  };
   NET.loadFreeze = function (cb) {
     if (window.PLAZA_FREEZE) return cb && cb();
     (NET.frzWait = NET.frzWait || []).push(cb);
@@ -1063,7 +1177,7 @@
         else tc = store("plaza.tchar");
       } catch (e) {}
       if (!(tc === "orig" || known(tc))) { tc = "teacher"; tw = []; }
-      return { c: tc, w: tw.slice(0, 10), v: NET.tvisible() && !(NET.G && NET.teacherWatching(NET.G)) ? 1 : 0, cr: NET.tcrown() ? 1 : 0 };
+      return withPw({ c: tc, w: tw.slice(0, 10), v: NET.tvisible() && !(NET.G && NET.teacherWatching(NET.G)) ? 1 : 0, cr: NET.tcrown() ? 1 : 0 });
     }
     var C = window.CHARS, c = null, w = [];
     try {
@@ -1078,8 +1192,13 @@
       }
     } catch (e) {}
     if (!known(c)) c = "orig";
-    return { c: c, w: w.slice(0, 10) };
+    return withPw({ c: c, w: w.slice(0, 10) });
   };
+  // 특별 능력(2026-12-08, powers.js): 친구 화면에 내 꼬리·펫·발자국 {t, p, f}. 서버를 다시 배포해야 친구에게 전해짐(옛 서버는 이 칸을 버림)
+  function withPw(lk) {
+    try { var pw = window.PLAZA_POWERS && PLAZA_POWERS.lookPw(); if (pw) lk.pw = pw; } catch (e) {}
+    return lk;
+  }
   // 바뀌었으면 서버에(1초에 한 번 살펴봄). 다시 연결할 때도 새 모습으로 들어가게 들어가기 편지도 고쳐 둬요
   NET.lookTick = function (dt) {
     NET.lkT = (NET.lkT || 0) - dt;
@@ -1150,6 +1269,9 @@
     if (sendMe && !quiet && l && (NET.sendT <= 0 || l !== NET.lastL)) {
       NET.sendT = CONFIG.sendEvery;
       var fl = (Y.moving ? 1 : 0) | (Y.run ? 2 : 0);
+      // 자세(앉기·눕기·그네·미끄럼틀, plaza_pose.js)도 같은 숫자에 덧붙임 — 서버는 숫자를 그대로 전해 주고 옛 기기는 모르는 자리라 무시(서버를 다시 올리지 않아도 됨)
+      var pzc = window.PLAZA_POSE && PLAZA_POSE.cur;
+      if (pzc && window.PLZ_PK) fl |= PLZ_PK.enc(pzc.k, pzc.y, pzc.tilt);
       var p = [Y.x, Y.z, Y.ang, fl];
       var L = NET.lastSent;
       var changed = !L || l !== NET.lastL || Math.abs(L[0] - p[0]) > 0.04 || Math.abs(L[1] - p[1]) > 0.04 || Math.abs(L[2] - p[2]) > 0.15 || L[3] !== fl;
@@ -1212,6 +1334,11 @@
       }
       e.moving = dist > 0.05 || !!(f & 1);
       e.run = !!(f & 2);
+      // 친구 자세(PLZ_PK.dec): 높이·기울기는 0.1초마다 오므로 부드럽게 따라감. 실제 모양은 plaza_pose.js가 그림
+      var pzw = window.PLZ_PK ? PLZ_PK.dec(f) : null, pzk = Math.min(1, dt * 14);
+      if (pzw && e.pzWant && e.pzWant.k === pzw.k) { e.pzWant.y += (pzw.y - e.pzWant.y) * pzk; e.pzWant.tilt += (pzw.tilt - e.pzWant.tilt) * pzk; }
+      else e.pzWant = pzw;
+      if (pzw) { e.moving = pzw.k === "climb"; e.run = false; }
       if (e.moving) e.phase += dt * (e.run ? 13 : 10.5);
       G.fns.oo(e, ta, dt);
       e.breath += dt * 2.2;
@@ -1988,7 +2115,8 @@
       var room = NET.visiting && NET.myRoom ? NET.myRoom : G.Wi.room.list;
       var rs = window.HOME && HOME.roomSize ? HOME.roomSize().k : undefined;
       var wall = window.HOME && HOME.myWall ? HOME.myWall() : undefined; // 벽지도 같이(친구가 놀러 오면 내 벽지로 보여요)
-      NET.cloud.send({ t: "save", d: { home: { yard: G.Wi.yard.list, room: room, rs: rs, wall: wall }, apples: G.Yf } });
+      if (window.HOMEFIT) room = HOMEFIT.pack(room); // 새 방 크기 좌표라는 표시(_rv2)를 맨 앞에(2026-12-06 방 약 2배 — 옛 저장과 구별, 서버는 그대로)
+      NET.cloud.send({ t: "save", d: { home: { yard: window.YARDV ? YARDV.enc(G.Wi.yard.list) : G.Wi.yard.list, room: room, rs: rs, wall: wall }, apples: G.Yf } });
     }
     if (now) send();
     else NET.saveTimer = setTimeout(send, 1500);
@@ -2045,6 +2173,7 @@
       '<button class="pb" id="npBackup">💾 기록 백업<small>파일로 내려받기</small></button><button class="pb" id="npRestore">📂 백업 불러오기<small>파일 고르기</small></button></div>' +
       '<input type="file" id="npFile" accept=".json,application/json" hidden><div id="pNote2" style="font-size:12px;color:#7a8a9c;line-height:1.5;margin-top:8px"></div>';
     panel.appendChild(box);
+    NET.loadRoster(); // 👥 학생 명단(2026-12-06)
     NET.updateFr3dBtn = function () {
       var on = NET.tvisible();
       var cur = window.CHARS && CHARS.cur, ci = (window.CHAR_LIST || []).find(function (x) { return x.id === cur; });
@@ -2442,7 +2571,7 @@
     // 4) 조금 더 채우기(친구마다 개수가 달라요)
     var extra = 1 + Math.floor(rnd() * 3);
     for (var e = 0; e < extra; e++) tryAt(pick(["plant", "teddy", "lamp", "gift", "shelf"]), shuffled(sides.slice()), 0);
-    return { room: list, rs: G.Wi && window.HOME && HOME.roomSize ? HOME.roomSize().k : undefined, wall: th.wall };
+    return { room: window.HOMEFIT ? HOMEFIT.pack(list) : list, rs: G.Wi && window.HOME && HOME.roomSize ? HOME.roomSize().k : undefined, wall: th.wall };
   };
   NET.fakeKnock = function (k) {
     var G = NET.G;
@@ -2706,7 +2835,7 @@
   // 반 별 알림에 쓰는 게임 이름(게임이 minigame-clear에 보내는 game 값 → 광장 games.js의 이름, 2026-12-01: 예전엔 3개뿐이라 「미니게임」으로 나왔음)
   var GAME_NAME = {
     jangteo: "오늘은 내가 요리사!", jangteo3d: "오늘은 내가 요리사!", heart: "하트 특공대", sarang: "사랑둥이 대모험",
-    castle: "꿈빛 성 탐정단", island: "하트섬 원정대", starlight: "하트별 구조대",
+    castle: "꿈빛 성 탐정단", island: "하트섬 원정대", starlight: "하트별 구조대", cards: "하트 카드 대결",
     jelly: "젤리와 팡", giant: "거인과 꼬마", magnet: "자석 친구", pyramid: "피라미드 대탈출", pyramid_run: "피라미드 대탈출",
   };
   NET.stageOf = function (n) {

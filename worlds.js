@@ -98,7 +98,7 @@
   var ready = false, locks = {}, toastEl = null;
   var tries = {};
   // 문 판 자리(2026-12-02: 트리포 명소가 받아지면 plaza_models.js가 문 소용돌이를 새 문으로 옮김 → 사슬도 다시 붙임)
-  function hostKey(h) { var m = h && h.m; return m ? [m.position.x, m.position.y, m.position.z, m.scale.x, m.rotation.x].map(function (v) { return v.toFixed(3); }).join(",") : ""; }
+  function hostKey(h) { var m = h && h.m; return m ? [m.position.x, m.position.y, m.position.z, m.scale.x, m.rotation.x, m.geometry.id].map(function (v) { return v.toFixed(3); }).join(",") : ""; }
   function lockFor(w) {
     if (locks[w.wid]) return locks[w.wid];
     var tn = performance.now();

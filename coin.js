@@ -37,6 +37,7 @@
     REGROW_SEC: 10, // 다 떨어진 빈 나무가 다시 열리기까지(초). 2026-11-27 선생님: 180초면 나무가 금방 동나서 10초로
     PASS_MIN: 3, // 코인을 내고 들어간 게임은 이만큼(분) 안에 다시 들어가도 안 냄
     PAY_WAIT: 4000, // 서버 답을 이만큼(밀리초) 기다리고, 없으면 이 기기에 적힌 코인 수로 판단
+    HID: 35, // 그림자 금고(히든 방, games/hidden.html) 성공 코인(서버 index.js HID_COIN과 같게)
   };
   var Q = new URLSearchParams(location.search);
   var OFF = Q.get("coin") === "0"; // 이 기기만 코인 입장 끔(서버가 없는 날 자유 놀이)
@@ -70,7 +71,7 @@
   function clean(s) { return { c: Math.max(0, s.c | 0), p: Math.max(0, s.p | 0), g: Math.max(0, s.g | 0) }; }
   local = clean(local);
   st = clean(local);
-  function who() { return online() ? String(NET.room || "") + "|" + String(NET.name || "") : ""; }
+  function who() { return online() || (srv && N()) ? String(NET.room || "") + "|" + String(NET.name || "") : ""; } // 첫 hi는 NET.online이 켜지기 전에 와요(2026-12-06: 그때 ""로 보면 기다리던 편지·금고 코인을 놓쳤음)
   // 사과 하나로 받은 문제 중 아직 안 푼 수(이름·반이 바뀌면 0)
   function qLeft() { var o = jget("plaza.qLeft", null); return o && o.who === who() ? Math.max(0, Math.min(CFG.APPLE_Q, o.n | 0)) : 0; }
   function setLeft(n) { jput("plaza.qLeft", { who: who(), n: Math.max(0, n | 0) }); }
@@ -90,6 +91,7 @@
     else if (o.k === "pay") { if (s.c >= 1 && !o.free) s.c--; }
     else if (o.k === "plq") { if (s.c >= CFG.PLQ_COST) s.c -= CFG.PLQ_COST; } // 집 간판 뽑기(2026-12-03 선생님: 코인 12개)
     else if (o.k === "hse") { if (s.c >= CFG.HSE) s.c -= CFG.HSE; } // 집 모양 뽑기(2026-12-03 선생님: 코인 20개)
+    else if (o.k === "hid") { s.c += CFG.HID; } // 그림자 금고 성공 코인(2026-12-06, 서버는 그 월드를 성공으로 적었을 때 한 번만 줌)
     return s;
   }
   function recompute() {
@@ -138,12 +140,14 @@
     if (!m || typeof m.t !== "string") return;
     if (m.t === "hi") {
       srv = !!(m.coin && typeof m.coin === "object");
-      if (!srv) { recompute(); draw(true); return; } // 옛 서버: 이 기기 저장으로
+      if (!srv) { recompute(); hidClaim(); draw(true); return; } // 옛 서버: 이 기기 저장으로
       base = clean(m.coin);
       srvOn = m.coinOn !== false;
+      if (m.fresh) { box.ops = box.ops.filter(function (o) { return o.who !== who(); }); saveBox(); if (qLeft()) setLeft(0); var hp0 = jget("plaza.hidPend", []); if (Array.isArray(hp0)) jput("plaza.hidPend", hp0.filter(function (x) { return x && x.who !== who(); })); } // 명단에 처음 오른 이름(2026-12-06): 지운 학생과 같은 이름의 옛 편지·남은 문제는 버림
       if (box.who !== who()) box = { who: who(), ops: box.ops.filter(function (o) { return o.who === who(); }) };
       recompute();
       flush();
+      hidClaim(m.hid);
       if (m.coinGift) { gift += m.coinGift | 0; try { NET.cloud.send({ t: "cseen" }); } catch (e) {} }
       draw(true);
       if (tPanel) tDraw();
@@ -166,6 +170,24 @@
     if (m.t === "coinon") { srvOn = !!m.on; draw(true); if (tPanel) tDraw(); return; }
     if (m.t === "coins") { tList = m; if (m.on != null) srvOn = !!m.on; if (tPanel) tDraw(); if (gv) gvDraw(); return; }
   }
+
+  // ---------- 그림자 금고 성공 코인(2026-12-06) ----------
+  // 게임 페이지(games/hidden.html)가 성공하면 plaza.hidPend에 {w, who}를 적어 둠 → 광장에 돌아오면 여기서 받음.
+  // 서버 반: cop {k:'hid', w} — 서버가 그 학생·월드를 성공으로 적어 두었을 때만 한 번 줌. 서버 없는 시험판: 이 기기 코인에 바로
+  // S = 서버 요약 hi.hid {월드: [결과, 남은 ms, 받음]}: 성공했는데 아직 못 받은 금고도 받음(게임 중에 이름이 바뀌어 기기 기록이 옛 이름에 남았을 때 — 검토)
+  function hidClaim(S) {
+    var P = jget("plaza.hidPend", []);
+    if (!Array.isArray(P)) P = [];
+    var me = who(), keep = [], ws = {};
+    P.forEach(function (x) {
+      if (!x || !x.w || (x.who || "") !== me) { keep.push(x); return; }
+      ws[String(x.w).slice(0, 24)] = 1;
+    });
+    if (S && typeof S === "object") for (var w in S) { var a = S[w]; if (Array.isArray(a) && a[0] === 1 && a.length >= 3 && !a[2]) ws[w] = 1; }
+    for (var k in ws) if (!box.ops.some(function (o) { return o.k === "hid" && o.w === k && o.who === me; })) op({ k: "hid", w: k }, null);
+    if (keep.length !== P.length) jput("plaza.hidPend", keep);
+  }
+  setTimeout(function () { if (!srv && !(window.NET && NET.online)) hidClaim(); }, 1500); // 서버 없는 광장(공개 주소·파일): 들어오면 바로
 
   // ---------- 사과 ----------
   function apples() { var g = G(); return g ? g.Yf | 0 : 0; }
@@ -676,7 +698,8 @@
     gv.innerHTML = '<div id="cgCard"><div class="cgH"><b>' + CI + ' 코인 주기</b><button type="button" class="cgX" data-a="x">✕</button></div>' +
       '<div class="cgN">학생을 눌러 고르고(여러 명 가능) 숫자를 정해 「주기」. 빼기(−)도 돼요(0 아래로는 안 내려가요). 초록 점 = 지금 들어와 있음</div><div class="cgL"></div>' +
       '<div class="cgF"><button type="button" data-a="dn">−</button><input type="number" id="cgNum" value="1" min="-99" max="99" step="1" inputmode="numeric"><button type="button" data-a="up">+</button>' +
-      '<button type="button" class="m" data-a="give">고른 학생에게 주기</button><button type="button" class="a" data-a="all">모두에게</button><button type="button" data-a="none">고르기 지우기</button><button type="button" data-a="greset" title="고른 학생의 「오늘은 내가 요리사!」 장을 1장부터 다시(집·사과·코인·옷은 그대로)">🍳 요리사 장 처음부터</button></div><div class="cgMsg"></div></div>';
+      '<button type="button" class="m" data-a="give">고른 학생에게 주기</button><button type="button" class="a" data-a="all">모두에게</button><button type="button" data-a="none">고르기 지우기</button><button type="button" data-a="greset" title="고른 학생의 「오늘은 내가 요리사!」 장을 1장부터 다시(집·사과·코인·옷은 그대로)">🍳 요리사 장 처음부터</button>' +
+      '<button type="button" data-a="pwo1" title="고른 학생에게도 선물 상자에서 펫·꼬리가 나오게(용기의 도전을 아직 못 깼어도)">🎁 펫·꼬리 열어 주기</button><button type="button" data-a="pwo0" title="선생님이 열어 준 것만 다시 잠가요(용기의 도전에 성공한 학생은 그대로 열려 있어요)">🔒 펫·꼬리 잠그기</button></div><div class="cgMsg"></div></div>';
     guard(gv);
     gv.addEventListener("keydown", function (e) { e.stopPropagation(); }, true);
     if (window.PLZ_TAPOUT) PLZ_TAPOUT(gv, function () { giveClose(); }); // 바깥 톡 = 닫기(목록을 끌다 바깥에서 떼면 안 닫힘)
@@ -689,6 +712,13 @@
       if (a === "x") return giveClose();
       if (a === "dn" || a === "up") { n = Math.max(-99, Math.min(99, n + (a === "up" ? 1 : -1))); if (!n) n = a === "up" ? 1 : -1; inp.value = n; return gvDraw(); }
       if (a === "none") { gvSel = {}; return gvDraw(); }
+      if (a === "pwo1" || a === "pwo0") { // 2026-12-10: 펫·꼬리 선물 상자 열어 주기·잠그기(용기의 도전 성공과 따로)
+        var pn = Object.keys(gvSel), pv = a === "pwo1" ? 1 : 0;
+        if (!pn.length) { gvMsg = "먼저 학생을 골라 주세요"; return gvDraw(); }
+        NET.cloud.send({ t: "pwopen", names: pn, v: pv });
+        gvMsg = pn.length + "명에게 펫·꼬리 선물 상자를 " + (pv ? "열어 주었어요" : "다시 잠갔어요(용기의 도전에 성공한 학생은 그대로)");
+        return gvDraw();
+      }
       if (a === "greset") { // 2026-12-02: 같은 패드를 쓴 친구·선생님과 깬 판 때문에 장이 다 열려 버린 학생을 1장부터로
         var gn = Object.keys(gvSel);
         if (!gn.length) { gvMsg = "먼저 학생을 골라 주세요"; return gvDraw(); }
@@ -727,7 +757,7 @@
     else {
       var h = "";
       list.forEach(function (s) {
-        h += '<button type="button" class="cgS' + (gvSel[s.name] ? " on" : "") + '" data-n="' + esc(s.name) + '"><span class="dot' + (s.on ? " y" : "") + '"></span>' + esc(s.name) + "<small>" + CI + " " + s.c + " · " + s.p + "/" + (tList.need || CFG.NEED) + (s.g ? " · ✨🍎" + s.g : "") + "</small></button>";
+        h += '<button type="button" class="cgS' + (gvSel[s.name] ? " on" : "") + '" data-n="' + esc(s.name) + '"><span class="dot' + (s.on ? " y" : "") + '"></span>' + esc(s.name) + "<small>" + CI + " " + s.c + " · " + s.p + "/" + (tList.need || CFG.NEED) + (s.g ? " · ✨🍎" + s.g : "") + (s.hs ? " · ⭐도전 성공" : s.po ? " · 🎁펫·꼬리" : "") + "</small></button>";
       });
       L.innerHTML = h;
     }

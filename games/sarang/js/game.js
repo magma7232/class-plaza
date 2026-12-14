@@ -241,7 +241,7 @@
   //   광장 밖(PLAZA_QUIZ 없음)·퀴즈를 끈 판은 바로 통과
   window.PLAZA_QUIZ_GATES = true;
   let gating = false;
-  const gateLock = {}, GATE_LOCK = 10;   // 마음 문을 못 맞히면 그 문만 10초 잠김(게임 시간 t)
+  const gateLock = {}, GATE_LOCK = 60;   // 마음 문을 못 맞히면 그 문만 1분 잠김(게임 시간 t, 2026-12-08: 모든 게임 1분)
   const isTeacher = () => { try { return !!(window.PLAZA_TEACHER && window.PLAZA_TEACHER()); } catch (e) { return false; } };   // 선생님 기기(광장이 teacher=1을 붙여 줌)
   let teachWin = false;
   function gateQuiz(o) {
@@ -385,13 +385,14 @@
     const dest = SIM.MAPS[e.to];
     if (dest && !dest.safe && Q && !Q.flags['gate_' + e.to]) {   // 처음 가는 곳: 마음 문 문제
       if (gating) return;
-      // 2026-11-30: 카드는 시간 제한 + 한 번만 — 맞히면 문이 열리고 사랑 게이지 +40·체력 가득, 못 맞히면 마음 문이 10초 잠김(그 뒤 다시 오면 새 문제)
+      // 2026-11-30: 카드는 시간 제한 + 한 번만 — 맞히면 문이 열리고 사랑 게이지 +40·체력 가득, 못 맞히면 마음 문이 1분 잠김(그 뒤 다시 오면 새 문제)
       if (gateLock[e.to] > t) { Sound.play('wrong'); toast(`🔒 마음 문이 잠겨 있어요! ${Math.ceil(gateLock[e.to] - t)}초 뒤에 다시 와요`, '#ffb3c8'); return; }
       gating = true; clearPresses();
-      gateQuiz({ title: '마음 문 문제!', sub: `맞히면 ${dest.name}(으)로 가는 문이 열려요`, why: `${dest.name} 가는 마음 문! 문제를 풀면 열려요`, icon: '🚪', big: '🚪 문이 열려요 + 💖 사랑 게이지 +40 · 체력 가득', lose: `🔒 마음 문이 ${GATE_LOCK}초 동안 잠겨요` }).then((r) => {
+      gateQuiz({ title: '마음 문 문제!', sub: `맞히면 ${dest.name}(으)로 가는 문이 열려요`, why: `${dest.name} 가는 마음 문! 문제를 풀면 열려요`, icon: '🚪', big: '🚪 문이 열려요 + 💖 사랑 게이지 +40 · 체력 가득', lose: `🔒 마음 문이 1분 동안 잠겨요` }).then((r) => {
         gating = false;
+        if (!r.skipped && !r.first) gateLock[e.to] = t + GATE_LOCK;   // 못 맞히면 화면 상태와 상관없이 꼭 1분 잠김
         if (state !== 'play' || !player) return;
-        if (!r.skipped && !r.first) { gateLock[e.to] = t + GATE_LOCK; Sound.play('wrong'); toast(`🔒 마음 문이 ${GATE_LOCK}초 동안 잠겼어요. 조금 뒤에 다시 와서 새 문제를 맞혀요!`, '#ffb3c8'); return; }
+        if (!r.skipped && !r.first) { Sound.play('wrong'); toast(`🔒 마음 문이 1분 동안 잠겼어요. 조금 뒤에 다시 와서 새 문제를 맞혀요!`, '#ffb3c8'); return; }
         Q.flags['gate_' + e.to] = true;
         if (!r.skipped) { player.hp = player.max; Sound.play('heal'); gainLove(40); toast('정답! 마음 문이 활짝 — 사랑 게이지 +40, 체력 가득!', '#ffe680'); }
         save(); usePortal(e);
@@ -2110,6 +2111,7 @@
     tp(x, y) { player.x = x; if (y) player.y = y; camX = U.clamp(x - W / 2, 0, Math.max(0, map.w - W)); },
     go(id, x) { fade.dir = 0; fade.a = 0; loadMap(id, x); },
     setStep(s) { Q.step = s; },
+    gateUnlock() { for (const k in gateLock) delete gateLock[k]; },   // 점검용: 마음 문 1분 잠김을 바로 풂
     give(k, n) { Q.inv[k] = (Q.inv[k] || 0) + n; C.onPickup(k); },
     flag(k, v = true) { Q.flags[k] = v; },
     heal() { player.hp = player.max; player.inv = 3; },

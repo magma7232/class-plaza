@@ -33,7 +33,7 @@
   })();
   var me = document.currentScript;
   var DAY_MAX = 6, GAME_MAX = 3, GAME_CAP = { castle: 5 }, CHANCE_MAX = 2, PLAY_SEC = 180, PLAY_CHANCE = 0.2;
-  var NAMES = { jangteo: '오늘은 내가 요리사!', jangteo3d: '오늘은 내가 요리사!', heart: '하트 특공대', sarang: '사랑둥이 대모험', castle: '꿈빛 성 탐정단', island: '하트섬 원정대', starlight: '하트별 구조대', jelly: '젤리와 팡', giant: '거인과 꼬마', magnet: '자석 친구', pyramid_run: '피라미드 대탈출' };
+  var NAMES = { jangteo: '오늘은 내가 요리사!', jangteo3d: '오늘은 내가 요리사!', heart: '하트 특공대', sarang: '사랑둥이 대모험', castle: '꿈빛 성 탐정단', island: '하트섬 원정대', starlight: '하트별 구조대', cards: '하트 카드 대결', jelly: '젤리와 팡', giant: '거인과 꼬마', magnet: '자석 친구', pyramid_run: '피라미드 대탈출' };
   var queue = [], ready = false;
   function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v } catch (e) { return d } }
   function jput(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) { } }
@@ -44,19 +44,38 @@
     if (!l || l.day !== today() || !Array.isArray(l.keys) || typeof l.g !== 'object' || !l.g) l = { day: today(), n: 0, c: 0, keys: [], g: {} };
     return l;
   }
-  function cat() { return (window.PLAZA_CATALOG || {}).items || {} }
+  // 펫(2026-12-08, ../powers.js): 하트 특공대 용기의 도전에 성공한 학생만 상자에 펫이 섞여요(kind 'pet', 가진 펫은 plaza.pets)
+  // 선물 꼬리(2026-12-10): 반짝이 꼬리를 하나라도 연 학생만 상자에 새 꼬리 8가지가 섞여요(kind 'trail', 가진 꼬리는 plaza.trails)
+  var catM = null, catK = '';
+  function cat() {
+    var c = (window.PLAZA_CATALOG || {}).items || {}, P = window.PLAZA_POWERS, pc = P && P.petCatalog && P.petCatalog(), tc = P && P.trailCatalog && P.trailCatalog();
+    if (!pc && !tc) return c;
+    var k = Object.keys(c).length + '|' + (pc ? Object.keys(pc).length : 0) + '|' + (tc ? Object.keys(tc).length : 0);
+    if (catM && catK === k) return catM;
+    catM = {}; catK = k; for (var a in c) catM[a] = c[a];
+    if (pc) for (var b in pc) if (!catM[b]) catM[b] = pc[b];
+    if (tc) for (var t in tc) if (!catM[t]) catM[t] = tc[t];
+    return catM;
+  }
   function owned() {
     var a = jget('plaza.items', []), b = jget('plaza.props', []);
-    return { wear: Array.isArray(a) ? a : [], home: Array.isArray(b) ? b : [] };
+    var P = window.PLAZA_POWERS, pt = P && !isT() ? P.ownPets() : [], tr = P && P.ownTrails && !isT() ? P.ownTrails() : [];
+    return { wear: Array.isArray(a) ? a : [], home: Array.isArray(b) ? b : [], pet: pt, trail: tr };
   }
+  function ownedHas(o, C, id) { return C.kind === 'wear' ? o.wear.indexOf(id) >= 0 : C.kind === 'pet' ? o.pet.indexOf(id) >= 0 : C.kind === 'trail' ? o.trail.indexOf(id) >= 0 : o.home.indexOf(id) >= 0 }
+  function special(C) { return C.kind === 'pet' || C.kind === 'trail' }   // 특별 선물(펫·꼬리)
   // 뽑기: 아직 없는 것 중에서 보통 70 · 희귀 25 · 전설 5. 집 가구·소품이 남아 있으면 둘에 하나는 집 것(선생님 요청)
   // 선생님 기기에서 보여 주기만 한 선물(기록 안 함)도 다시 안 나오게(2026-12-03 선생님: "떴던 아이템이 계속 뜨지 않게") — 다 보면 처음부터
   function tSeen() { var v = jget('plaza.tGiftSeen', []); return Array.isArray(v) ? v : [] }
   function tMark(id) { var v = tSeen(); v.indexOf(id) < 0 && v.push(id); jput('plaza.tGiftSeen', v) }
   function pick() {
-    var C = cat(), o = owned(), fresh = Object.keys(C).filter(function (id) { return !C[id].only && (C[id].kind === 'wear' ? o.wear.indexOf(id) < 0 : o.home.indexOf(id) < 0) });   // only: 그 게임 상자 전용(피라미드)은 빼요
+    var C = cat(), o = owned(), fresh = Object.keys(C).filter(function (id) { return !C[id].only && !ownedHas(o, C[id], id) });   // only: 그 게임 상자 전용(피라미드)은 빼요
     if (isT()) { var ts = tSeen(), f2 = fresh.filter(function (id) { return ts.indexOf(id) < 0 }); if (f2.length) fresh = f2; else if (fresh.length) jput('plaza.tGiftSeen', []) }
     if (!fresh.length) return null;
+    var pets = fresh.filter(function (id) { return special(C[id]) });   // 펫·꼬리가 남아 있으면 넷에 하나는 그중에서(둘 다 남았으면 셋에 하나쯤)
+    var both = pets.some(function (id) { return C[id].kind === 'pet' }) && pets.some(function (id) { return C[id].kind === 'trail' });
+    if (pets.length && (pets.length === fresh.length || Math.random() < (both ? .33 : .25))) fresh = pets;
+    else if (pets.length) fresh = fresh.filter(function (id) { return !special(C[id]) });
     var homes = fresh.filter(function (id) { return C[id].kind === 'home' });
     if (homes.length && homes.length < fresh.length && Math.random() < .5) fresh = homes;
     else if (homes.length < fresh.length) fresh = fresh.filter(function (id) { return C[id].kind !== 'home' });
@@ -69,12 +88,14 @@
     var C = cat(), o = owned(), ids = Object.keys(C).filter(function (id) { return !C[id].only && C[id].kind === 'wear' }),
       tag = ids.some(function (id) { return C[id].rare }),
       pool = ids.filter(function (id) { return (tag ? C[id].rare : C[id].rarity === 3) && o.wear.indexOf(id) < 0 });
-    if (isT()) { var ts = tSeen(), p2 = pool.filter(function (id) { return ts.indexOf(id) < 0 }); if (p2.length) pool = p2 }
+    if (isT()) pool = pool.filter(function (id) { return tSeen().indexOf(id) < 0 });   // 선생님 기기: 다 본 좋은 선물은 다시 안 냄 → 보통 뽑기(pick)로(2026-12-08: 예전엔 본 것이 또 나왔음)
     return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
   }
   function give(id) {
     var C = cat()[id], o = owned();
     if (!C) return;
+    if (C.kind === 'pet') { window.PLAZA_POWERS && PLAZA_POWERS.givePet(id); return }
+    if (C.kind === 'trail') { window.PLAZA_POWERS && PLAZA_POWERS.giveTrail(id); return }
     if (C.kind === 'wear') { o.wear.indexOf(id) < 0 && o.wear.push(id); jput('plaza.items', o.wear) }
     else { o.home.indexOf(id) < 0 && o.home.push(id); jput('plaza.props', o.home) }
   }
@@ -96,7 +117,7 @@
     '@keyframes pgS{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg) scale(1.06)}40%{transform:rotate(14deg) scale(1.12)}60%{transform:rotate(-10deg) scale(1.16)}80%{transform:rotate(8deg) scale(1.2)}}' +
     '@keyframes pgO{0%{transform:scale(.4);opacity:.3}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}';
   function style() { if (document.getElementById('pgCss')) return; var s = document.createElement('style'); s.id = 'pgCss'; s.textContent = css; (document.head || document.documentElement).appendChild(s) }
-  function where(C) { return C.kind === 'wear' ? '광장 🏠 나의 집 → 옷장에서 입어 봐요' : C.cat === 'wall' ? '광장 🏠 나의 집 → 꾸미기 → 벽지' : '광장 🏠 나의 집 → 꾸미기에서 놓아 봐요' }
+  function where(C) { return C.kind === 'trail' ? '광장 🏠 나의 집 → 옷장 → 💫 꼬리에서 골라 써요' : C.kind === 'pet' ? '광장 🏠 나의 집 → 옷장 → ✨ 특별 능력에서 데리고 다녀요' : C.kind === 'wear' ? '광장 🏠 나의 집 → 옷장에서 입어 봐요' : C.cat === 'wall' ? '광장 🏠 나의 집 → 꾸미기 → 벽지' : C.yard ? '광장 🌷 나의 마당 → 꾸미기에서 놓아 봐요' : '광장 🏠 나의 집 → 꾸미기에서 놓아 봐요' }
   var cardT = [], cardQ = [], cardOn = false;
   function chime() {   // 게임 소리를 껐으면(🔇) 울리지 않음 — 게임마다 소리 끄기가 BGM.mute로 이어져 있다(music.js). 음악 플레이어가 없는 곳은 조용히
     try {
@@ -121,7 +142,7 @@
     var o = document.getElementById('pgCard'); o && o.remove();
     o = document.createElement('div'); o.id = 'pgCard'; if (gold) o.className = 'gold';
     o.innerHTML = '<div class="i s">' + (gold ? '🌟' : '🎁') + '</div><div><b>' + title + '</b><small>상자를 여는 중…</small></div>';
-    var FF = window.PLAZA_FONTFOR, full = title + C.name + (R[C.rarity] || '') + ' · 집 소품 🌟 상 모드 좋은 선물 · 👩‍🏫 선생님 점검 · 옷장에 안 들어가요' + where(C) + '상자를 여는 중…';
+    var FF = window.PLAZA_FONTFOR, full = title + C.name + (R[C.rarity] || '') + ' · 집 소품 · 마당 소품 · 펫 친구 🌟 상 모드 좋은 선물 · 👩‍🏫 선생님 점검 · 옷장에 안 들어가요' + where(C) + '상자를 여는 중…';
     var opened = false;
     o.style.fontFamily = FF('상자를 여는 중…' + title);
     FF.prep(full).then(function () { if (opened && o.parentNode) o.style.fontFamily = FF(full); });   // 이 카드에 나올 글자를 미리 받아 둠(0.95초 뒤 이름이 나올 때 다시 재고, 늦게 받아지면 그때 주아로)
@@ -130,7 +151,7 @@
       o.style.fontFamily = FF(full); opened = true;
       var i = o.querySelector('.i'); i.className = 'i o'; i.textContent = C.emoji;
       if (C.css) i.style.background = C.css;
-      o.querySelector('div:last-child').innerHTML = '<b>' + C.name + '<em class="r' + C.rarity + '">' + R[C.rarity] + (C.kind === 'home' ? ' · 집 소품' : '') + '</em></b><small>' + (gold ? '🌟 상 모드 좋은 선물 · ' : '') + (isT() ? '👩‍🏫 선생님 점검 · 옷장에 안 들어가요' : where(C)) + '</small>';
+      o.querySelector('div:last-child').innerHTML = '<b>' + C.name + '<em class="r' + C.rarity + '">' + R[C.rarity] + (C.kind === 'home' ? (C.yard ? ' · 마당 소품' : ' · 집 소품') : C.kind === 'pet' ? ' · 펫 친구' : C.kind === 'trail' ? ' · 반짝이 꼬리' : '') + '</em></b><small>' + (gold ? '🌟 상 모드 좋은 선물 · ' : '') + (isT() ? '👩‍🏫 선생님 점검 · 옷장에 안 들어가요' : where(C)) + '</small>';
       chime();
     }, 950));
     var tk = isT() ? 0.5 : 1;   // 선생님 점검 판은 절반만 떠 있게(끝 화면·결과 숫자를 오래 가리지 않게, 2026-11-26 검토)
@@ -172,6 +193,9 @@
     drop: drop, pick: pick, pickRare: pickRare, log: log,
     get ready() { return ready },
     reset: function () { try { localStorage.removeItem('plaza.giftLog') } catch (e) { } },
+    // 카드 없이 하나 골라 주기(그림자 금고 보상 화면이 직접 보여 줌, 2026-12-06). 하루 한도와 상관없음. 선생님 기기는 적지 않고 보여 주기만
+    item: function (id) { return cat()[id] || null },   // 그림자 금고 보상 화면이 이름·그림을 보여 줄 때(펫 포함)
+    grant: function (rare) { if (!ready) return null; var id = (rare && pickRare()) || pick(); if (!id) return null; if (isT()) tMark(id); else give(id); return id },
     playTick: function (sec) { tick(sec || 1, true) }
   };
   // 게임을 깼다는 신호(back.js의 반 별과 같은 신호)
@@ -211,15 +235,17 @@
   ['pointerdown', 'touchstart', 'touchmove', 'keydown'].forEach(function (k) { window.addEventListener(k, function () { lastIn = Date.now() }, { capture: true, passive: true }) });
   window.addEventListener('pointermove', function (e) { e.buttons && (lastIn = Date.now()) }, { capture: true, passive: true });   // 조이스틱을 누른 채 움직이는 동안도 '열심히'
   function tick(sec, force) {
-    if (!force && (document.visibilityState === 'hidden' || Date.now() - lastIn > 8000)) return;
+    if (!force && (window.PLAZA_NO_PLAYGIFT || document.visibilityState === 'hidden' || Date.now() - lastIn > 8000)) return;   // PLAZA_NO_PLAYGIFT: 그림자 금고처럼 집중하는 판에는 '열심히 한 선물' 카드가 안 끼어들게
     active += sec;
     if (active >= PLAY_SEC) { active = 0; drop('play', { kind: 'chance', chance: PLAY_CHANCE, game: 'play' }) }
   }
   setInterval(function () { tick(1) }, 1000);
   // 아이템 목록 불러오기(파일로 열어도 됨). 주소는 이 파일 자리 기준(사랑둥이처럼 한 칸 안쪽 폴더의 게임도 됨)
   function loaded() { ready = !!window.PLAZA_CATALOG; var q = queue; queue = []; ready && q.forEach(function (a) { a[0] === '__clear' ? onClear(a[1]) : a[0] === '__gift' ? onGift(a[1]) : drop(a[0], a[1]) }) }
+  var base = (me && me.src) || location.href;
+  if (!window.PLAZA_POWERS) try { var ps = document.createElement('script'), pu = new URL('../powers.js', base); if (/^http/.test(pu.protocol)) pu.searchParams.set('h', Math.floor(Date.now() / 3.6e6)); ps.src = pu.href; (document.head || document.documentElement).appendChild(ps) } catch (e) { }   // 특별 능력·펫 목록(2026-12-08)
   if (window.PLAZA_CATALOG) { ready = true; return }
-  var sc = document.createElement('script'), base = (me && me.src) || location.href, u;
+  var sc = document.createElement('script'), u;
   try { u = new URL('../chars/catalog.js', base) } catch (e) { return }
   if (/^http/.test(u.protocol)) u.searchParams.set('h', Math.floor(Date.now() / 3.6e6));
   sc.src = u.href; sc.onload = loaded; sc.onerror = function () { queue = [] };

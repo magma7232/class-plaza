@@ -30,7 +30,11 @@
     if (h < 0 || h > 7 || (h && ho.indexOf(h) < 0)) h = 0;
     return { own: own.filter(function (x, i) { return own.indexOf(x) === i; }), s: s, c: c, ho: ho, h: h };
   }
-  function me() { return online() ? clean(NET.plqMe) : clean(jget("plaza.plq", null)); }
+  // 서버 없는 시험판: 이 기기 기억을 한 번 읽어 두고 그 뒤로는 이것을 씀(2026-12-06 선생님: "이미 뽑은 간판·집이 또 나와요"
+  //  — 저장소가 막힌 기기·창(앱 안 미리 보기 등)에서는 읽을 때마다 빈 기록이 와서, 코인은 줄었는데 뽑은 것은 잊어 같은 것이 다시 나왔음)
+  var MEM = null;
+  function local() { if (!MEM) MEM = clean(jget("plaza.plq", null)); return clean(MEM); }
+  function me() { return online() ? clean(NET.plqMe) : local(); }
   function setMe(p) {
     p = clean(p);
     if (online()) {
@@ -39,7 +43,8 @@
       if (NET.name) NET.plqs[NET.name] = [p.s, p.c, p.h];
       try { NET.relabel(); } catch (e) {}
     } else {
-      jput("plaza.plq", p);
+      MEM = clean(p);
+      jput("plaza.plq", MEM);
       applyLocal();
     }
   }
@@ -47,7 +52,7 @@
   function applyLocal() {
     var g = G();
     if (!g || !g.SG || !g.SG.items || online()) return;
-    var p = clean(jget("plaza.plq", null));
+    var p = local();
     for (var k = 0; k < g.D.length; k++) {
       if (g.D[k].mine && g.SG.items[k]) { g.SG.items[k][2] = p.s; g.SG.items[k][3] = p.c; }
       // 집 모양: 내 집은 고른 것, 시험판 가짜 친구 집은 이름으로 이것저것(셋 중 하나는 기본 집)

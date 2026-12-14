@@ -83,24 +83,33 @@
         "#plazaRot.on{display:flex}#plazaRot .pad{width:96px;height:140px;border:9px solid #3a1830;border-radius:18px;background:#fff;position:relative;animation:plazaRotA 2.2s ease-in-out infinite}" +
         "#plazaRot .pad:after{content:'';position:absolute;left:50%;bottom:6px;width:16px;height:4px;margin-left:-8px;border-radius:2px;background:#3a1830}" +
         "#plazaRot b{font-size:clamp(26px,7vw,40px);line-height:1.3}#plazaRot span{font-size:clamp(16px,4.2vw,22px);opacity:.8}" +
-        "@keyframes plazaRotA{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}";
+        "@keyframes plazaRotA{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}" +
+        "#plazaRot .pad.pt{animation-name:plazaRotB}@keyframes plazaRotB{0%,25%{transform:rotate(-90deg)}55%,100%{transform:rotate(0)}}";
       d.head.appendChild(st);
       ov = d.createElement("div"); ov.id = "plazaRot";
-      ov.innerHTML = '<div class="pad"></div><b>패드를 가로로 돌려 주세요</b><span>가로 화면에서만 할 수 있어요</span>';
-      ov.style.fontFamily = window.PLAZA_FONTFOR(ov.textContent);
       d.body.appendChild(ov);
     }
+    // 세로로만 하는 게임(하트 카드 대결, 2026-12-15): 게임이 window.PLAZA_ORIENT = "portrait"를 두면 반대로 — 가로로 들면 '세로로 돌려 주세요', 전체 화면이면 세로로 묶음.
+    // 이 파일은 게임 스크립트보다 늦게 오지만, 게임이 나중에 바꿔도 되게 확인할 때마다 읽음
+    var want = function () { return window.PLAZA_ORIENT === "portrait" ? "portrait" : "landscape"; }, shown = "";
     function check() {
       build(); if (!ov) return;
-      var portrait = window.innerHeight > window.innerWidth * 1.05;
-      if (ov.classList.contains("on") !== portrait) ov.classList.toggle("on", portrait);
+      var w = want(), W = window.innerWidth, H = window.innerHeight;
+      if (shown !== w) {
+        shown = w;
+        ov.innerHTML = w === "portrait" ? '<div class="pad pt"></div><b>패드를 세로로 돌려 주세요</b><span>세로 화면에서만 할 수 있어요</span>'
+          : '<div class="pad"></div><b>패드를 가로로 돌려 주세요</b><span>가로 화면에서만 할 수 있어요</span>';
+        ov.style.fontFamily = window.PLAZA_FONTFOR(ov.textContent);
+      }
+      var bad = w === "portrait" ? W > H * 1.05 : H > W * 1.05;
+      if (ov.classList.contains("on") !== bad) ov.classList.toggle("on", bad);
     }
     window.PLAZA_ROT = { check: check, get on() { return !!(ov && ov.classList.contains("on")); } };
     addEventListener("resize", check); addEventListener("orientationchange", function () { setTimeout(check, 200); });
     if (d.readyState === "loading") d.addEventListener("DOMContentLoaded", check); else check();
-    subs.push(function (on) {   // 전체 화면이 되면 가로로 묶기(세로로 들고 있어도 화면이 가로로 돌아감)
+    subs.push(function (on) {   // 전체 화면이 되면 가로로 묶기(세로로 들고 있어도 화면이 가로로 돌아감, 세로 게임은 세로로)
       if (!on) return;
-      try { var p = screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape"); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+      try { var p = screen.orientation && screen.orientation.lock && screen.orientation.lock(want()); if (p && p.catch) p.catch(function () {}); } catch (e) {}
     });
   })();
   if (!supported || standalone) return;
