@@ -44,7 +44,7 @@
     if (!l || l.day !== today() || !Array.isArray(l.keys) || typeof l.g !== 'object' || !l.g) l = { day: today(), n: 0, c: 0, keys: [], g: {} };
     return l;
   }
-  // 펫(2026-12-08, ../powers.js): 하트 특공대 용기의 도전에 성공한 학생만 상자에 펫이 섞여요(kind 'pet', 가진 펫은 plaza.pets)
+  // 펫(2026-12-08, ../powers.js): 하트 특공대 승부의 방 도전에 성공한 학생만 상자에 펫이 섞여요(kind 'pet', 가진 펫은 plaza.pets)
   // 선물 꼬리(2026-12-10): 반짝이 꼬리를 하나라도 연 학생만 상자에 새 꼬리 8가지가 섞여요(kind 'trail', 가진 꼬리는 plaza.trails)
   var catM = null, catK = '';
   function cat() {

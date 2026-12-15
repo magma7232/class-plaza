@@ -416,7 +416,7 @@
     { key: "magnet", name: "자석 친구", emoji: "🧲", goal: "N과 S 자석이 당기고 밀어요. " + COOP, ext: "games/magnet.html", wid: "magnet", color: 0x8ec5ff },
     { key: "island", name: "하트섬 원정대", emoji: "😈", goal: "그림자 악마둥이를 찾아가요! (친구 6명까지)", ext: "games/island.html", wid: "island", color: 0xff7ab8 },   // 마지막 보스(2026-11-24, 하트섬원정대/)
     { key: "starlight", name: "하트별 구조대", emoji: "🚀", goal: "꺼진 하트별을 다시 켜자! 로봇을 피해 카드 조각을 모아 5층 하트별 스위치까지 (친구 4명까지)", ext: "games/starlight.html", wid: "starlight", color: 0xff8fb7 },   // 시계탑 문(옛 별빛 정거장 탈출, 별빛정거장/). 2026-12-03 사랑둥이 방탈출은 없앰(선생님) → 고르기 창 없이 바로
-    { key: "cards", name: "하트 카드 대결", emoji: "🃏", goal: "카드로 하트 친구들을 불러 상대 왕 탑을 꽃밭으로 바꿔요! (컴퓨터 또는 친구 1명)", ext: "games/cards.html", wid: "cards", color: 0xff6fa5 },   // 놀이터 맞은편 카드 문(2026-12-11, 카드대결/). 용기의 도전은 아직 없음(HID_NONE)
+    { key: "cards", name: "하트 카드 대결", emoji: "🃏", goal: "카드로 하트 친구들을 불러 상대 왕 탑을 꽃밭으로 바꿔요! (컴퓨터 또는 친구 1명)", ext: "games/cards.html", wid: "cards", color: 0xff6fa5 },   // 놀이터 맞은편 카드 문(2026-12-11, 카드대결/). 승부의 방은 아직 없음(HID_NONE)
   ];
   // 광장 옷 → 피라미드 꾸미기(피라미드는 자기 꾸미기 14가지만 입힘). 거꾸로(피라미드 → 광장)는 games/uriban_bridge.js
   var PYR_ACC = { bow: "ribbon", flower_crown: "flower", sunglasses: "glasses", cat_ears: "cat", magician_hat: "magic", grad_cap: "grad", star_antenna: "antenna", egg_hat: "egg", pharaoh_nemes: "nemes", halo: "halo", kinball_hat: "minikin", backpack_mint: "backpack", cape_red: "cape", butterfly_wings: "butterfly" };
@@ -462,11 +462,11 @@
     for (var d in o) n++;
     return n;
   }
-  // 협동 게임 3개(2026-12-10 선생님: "협동 게임은 하·중·상 없음 → 젤리와 팡·거인과 꼬마·자석 친구를 모두 경험해서 셋 다 깨면 용기의 도전"):
+  // 협동 게임 3개(2026-12-10 선생님: "협동 게임은 하·중·상 없음 → 젤리와 팡·거인과 꼬마·자석 친구를 모두 경험해서 셋 다 깨면 승부의 방"):
   //  이 세 월드는 하·중·상 대신 '셋 중 몇 개를 끝까지 깼나'(0~3)로 셈. 셋 다 깨면 세 월드 모두 열리고, 금고는 월드마다 따로 한 번씩.
   //  깬 기록 = plaza.cleared(back.js 7번, 끝까지 깨면 적음) 또는 예전 난이도 깬 기록(plaza.diffClear3·plaza.diffClear)이 하나라도 있으면
   var HID_COOP = ["jelly", "giant", "magnet"];
-  var HID_NONE = ["cards"];   // 용기의 도전(금고)이 아직 없는 월드(광장서버 HID_WORLDS에도 없음) — 문 창에 도전 단추를 안 붙임
+  var HID_NONE = ["cards"];   // 승부의 방(금고)이 아직 없는 월드(광장서버 HID_WORLDS에도 없음) — 문 창에 도전 단추를 안 붙임
   function hidCoopClr() {
     var n = 0;
     try {
@@ -502,7 +502,7 @@
     return n >= 3 ? { k: "open", coop: coop } : n > 0 ? { k: "tease", n: n, coop: coop } : null;
   }
   var HID_CSS = "margin-top:8px;padding:7px 10px;border-radius:10px;background:#231a3a;color:#f3d9a4;font-size:13px;font-weight:800;line-height:1.35";
-  // 용기의 도전이 열리는 장면(2026-12-10, hidden_reveal.js): 이 월드의 하·중·상을(협동 3종은 협동 게임 셋을) 다 깼는데 아직 장면을 못 본 학생이 문 앞 창을 열면 한 번.
+  // 승부의 방이 열리는 장면(2026-12-10, hidden_reveal.js): 이 월드의 하·중·상을(협동 3종은 협동 게임 셋을) 다 깼는데 아직 장면을 못 본 학생이 문 앞 창을 열면 한 번.
   //  본 기록 plaza.hidSeen {"이름|월드"}는 게임 쪽(back.js 11번)과 같이 씀. 선생님 기기는 안 나옴(게임 안 👩‍🏫 바로 가기로 볼 수 있음)
   function hidWho() { var n = ""; try { n = (window.NET && NET.name) || localStorage.getItem("uriban-name") || ""; } catch (e) {} return n || "local"; }
   //  협동 3종은 장면이 묶음으로 한 번(셋째 게임을 깬 그 게임 안에서, 또는 문 앞에서 처음): 본 기록 "이름|coop" + 세 월드 모두 적음
@@ -529,10 +529,10 @@
     if (h && h.k === "open") hidReveal(T);
     if (!h) return "";
     if (h.k === "tease") return "<div style='" + HID_CSS + "'>" + (h.coop ? "🗝️ 협동 게임 3개(젤리와 팡·거인과 꼬마·자석 친구)를 모두 깨면 무언가가 열려요 (" : "🗝️ 이 월드의 하·중·상을 모두 깨면 무언가가 열려요 (") + h.n + "/3)</div>";
-    if (h.k === "open") return "<div style='" + HID_CSS + "'>🗝️ 이 월드에 <b>용기의 도전</b>이 열렸어요 · 도전은 단 한 번뿐이에요" + (isTeacher() ? " (선생님 점검: 기록 안 함)" : "") + "</div>";
-    if (h.k === "going") { var s = Math.max(0, Math.ceil(h.left / 1000)); return "<div style='" + HID_CSS + "'>⏳ 용기의 도전 중 · 남은 시간 " + Math.floor(s / 60) + "분 " + (s % 60) + "초</div>"; }
-    if (h.k === "won") return "<div style='" + HID_CSS + "'>🗝️ 이 월드의 용기의 도전에 성공했어요</div>";
-    return "<div style='" + HID_CSS + ";color:#b8a9d6'>🗝️ 이 월드의 용기의 도전은 끝났어요</div>";
+    if (h.k === "open") return "<div style='" + HID_CSS + "'>🗝️ 이 월드에 <b>승부의 방</b>이 열렸어요 · 도전은 단 한 번뿐이에요" + (isTeacher() ? " (선생님 점검: 기록 안 함)" : "") + "</div>";
+    if (h.k === "going") { var s = Math.max(0, Math.ceil(h.left / 1000)); return "<div style='" + HID_CSS + "'>⏳ 승부의 방 도전 중 · 남은 시간 " + Math.floor(s / 60) + "분 " + (s % 60) + "초</div>"; }
+    if (h.k === "won") return "<div style='" + HID_CSS + "'>🗝️ 이 월드의 승부의 방 도전에 성공했어요</div>";
+    return "<div style='" + HID_CSS + ";color:#b8a9d6'>🗝️ 이 월드의 승부의 방은 끝났어요</div>";
   }
   // 버튼 목록(아니요 · … · 들어가기)의 들어가기 앞에 금고 단추를 끼움. before = 창을 닫고 상태를 정리하는 함수(창마다 다름)
   function withHid(T, btns, before) {
@@ -540,10 +540,10 @@
     var again = !!(window.PLAZA_HID_TEST && h && (h.k === "won" || h.k === "lost")); // 혼자 해보는 시험판만: 끝난 금고에도 들어가 「기록 지우고 다시」
     if (!h || (h.k !== "open" && h.k !== "going" && !again)) return btns;
     var b = {
-      label: h.k === "going" ? "🗝️ 도전으로 돌아가기" : again ? "🗝️ 도전 다시 보기(시험판)" : "🗝️ 용기의 도전",
+      label: h.k === "going" ? "🗝️ 도전으로 돌아가기" : again ? "🗝️ 도전 다시 보기(시험판)" : "🗝️ 승부의 방",
       fn: function () {
         try { before && before(); } catch (e) {}
-        var H = { ext: "games/hidden.html", name: "용기의 도전", color: 0x7b5ce0, noChar: true, params: { w: T.wid } };
+        var H = { ext: "games/hidden.html", name: "승부의 방", color: 0x7b5ce0, noChar: true, params: { w: T.wid } };
         try { NET.G.ht.whoosh(); } catch (e) {}
         warp(T, function () { window.PLAZA_GAMES.go(H); });
       },

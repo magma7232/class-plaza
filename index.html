@@ -10132,7 +10132,7 @@ try {
           t.onclick = () => { snd("pop"); openWd(slot) };
           tabs.appendChild(t)
         });
-        // 「💫 꼬리」 칸(2026-12-10 선생님: "옷장에서 쓰는 꼬리라는 항목으로, 바지처럼"): 늘 보임. 잠긴 꼬리는 어느 용기의 도전에서 열리는지,
+        // 「💫 꼬리」 칸(2026-12-10 선생님: "옷장에서 쓰는 꼬리라는 항목으로, 바지처럼"): 늘 보임. 잠긴 꼬리는 어느 승부의 방에서 열리는지,
         // 받은 꼬리도 저절로 켜지지 않고 여기서 골라 씀. 숫자 = 가진 꼬리/전체 14(모두 선물 상자에서)
         if (trOn()) {
           let t = document.createElement("button"), nw = PW.trailMark && PW.trailMark(), got = PW.ownTrails().length, all = PW.TRAILS.length, on = PW.active().trail;
@@ -10848,7 +10848,7 @@ window.PLZ_FR = (() => {
       ctAnim: (() => { let I = insts.get(Ct), R = [I, I && I.prev].find(r => r && r.gi && r.gi.mesh.visible); return R ? R.gi.k.id : null })() })
   };
 })();
-/* 광장 특별 능력(2026-12-08 선생님: 용기의 도전(그림자 금고)을 풀면 광장에서 쓰는 능력이 열리게)
+/* 광장 특별 능력(2026-12-08 선생님: 승부의 방(그림자 금고)을 풀면 광장에서 쓰는 능력이 열리게)
  * plaza_inject.py가 광장 묶음 안(function r0 앞)에 넣고 매 장면 PLZ_PW.frame(dt)를 부른다. 목록·기록은 광장마을/곰_시험/powers.js(PLAZA_POWERS)
  *  - 💨 대시(요리사): 오른쪽 아래 「대시」 단추 · Shift(또는 X). 0.2초에 약 4m 휙, 먼지·속도선. 울타리·벽은 원래 걷기(me)로 0.25m씩 나눠 움직여 못 뚫음. 1초 쉬기
  *  - 🚀 슈퍼 점프(피라미드): 점프 높이 약 2배(hopV 5.2 → 7.6), 뛸 때 반짝·내릴 때 금빛 고리
@@ -11257,7 +11257,7 @@ window.PLZ_PW = (() => {
     ME.pet && petSet(ME.pet, a.pet);
     ui.sync();
   }
-  // 새 능력을 처음 보면 말풍선 + 옷장 「✨ 특별 능력」 칸에 새 표시(용기의 도전 화면에서 크게 보여 주었고, 광장에서는 짧게)
+  // 새 능력을 처음 보면 말풍선 + 옷장 「✨ 특별 능력」 칸에 새 표시(승부의 방 화면에서 크게 보여 주었고, 광장에서는 짧게)
   function announce() {
     const P = PW();
     if (!P || P.isT()) return;
@@ -11323,21 +11323,21 @@ window.PLZ_PW = (() => {
       box = el; boxDone = done || null; boxMode = mode || "";
       const u = P.unlocked(), a = P.active(), T = P.isT(), own = P.ownPets(), ownT = P.ownTrails(), tOn = P.trailsOn();
       const esc = s => String(s).replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]);
-      const lockTxt = ab => "🔒 " + ab.wn + " 용기의 도전에 성공하면 열려요";
+      const lockTxt = ab => "🔒 " + ab.wn + " 승부의 방 도전에 성공하면 열려요";
       const row = (w2, on, btn) => { const ab = P.ABIL[w2], ok = !!u[w2]; return '<div class="row' + (ok ? "" : " lock") + '"><div class="ic">' + ab.icon + '</div><div class="tx"><b>' + ab.name + '</b><small>' + (ok ? ab.desc : lockTxt(ab)) + '</small></div>' + (ok && btn ? '<button type="button" class="sw' + (on ? " on" : "") + '" data-k="' + btn + '">' + (on ? "켜짐" : "꺼짐") + "</button>" : "") + "</div>" };
       let h = '<div class="pwBox">';
       T && (h += '<div class="tnote">👩‍🏫 선생님 미리 보기: 모든 능력을 써 볼 수 있어요(기록 안 함)</div>');
       if (mode === "trail") {
-      // 꼬리 칸(2026-12-10): 꼬리 14가지는 모두 선물 상자에서만. 용기의 도전을 하나라도 성공했거나 선생님이 열어 준 학생만 상자에 섞여요
+      // 꼬리 칸(2026-12-10): 꼬리 14가지는 모두 선물 상자에서만. 승부의 방을 하나라도 성공했거나 선생님이 열어 준 학생만 상자에 섞여요
       h += '<div class="sec"><b>반짝이 꼬리 ' + ownT.length + "/" + P.TRAILS.length + '</b><small class="hint">하나만 골라 쓸 수 있어요 · 걸을 때만 반짝여요</small>';
-      h += '<small class="hint" style="margin-top:4px">' + (tOn ? "🎁 새 꼬리는 선물 상자에서 나와요" : "🔒 용기의 도전에 한 번이라도 성공하면 선물 상자에서 꼬리가 나와요") + '</small><div class="grid">';
+      h += '<small class="hint" style="margin-top:4px">' + (tOn ? "🎁 새 꼬리는 선물 상자에서 나와요" : "🔒 승부의 방 도전에 한 번이라도 성공하면 선물 상자에서 꼬리가 나와요") + '</small><div class="grid">';
       P.TRAILS.forEach(t => { const has = ownT.indexOf(t[0]) >= 0, on = has && a.trail === t[4]; h += '<button type="button" class="pt r' + t[3] + (has ? (on ? " on" : "") : " lock") + '" data-tr="' + (has ? t[0] : "-") + '" title="' + (has ? esc(t[5]) : "") + '"><i>' + (has ? t[2] : "❔") + "</i>" + (has ? esc(t[1]) : "?") + "</button>" });
       h += "</div>";
       h += '<button type="button" class="pt" data-tr="" style="width:100%;flex-direction:row;justify-content:center;padding:8px' + (a.trail ? "" : ";background:#8b5cf6;color:#fff") + '"><i style="font-size:20px">💤</i>꼬리 쉬게 하기</button></div>';
       } else {
       h += '<div class="sec"><b>움직임</b>' + row("jangteo3d", a.dash, "dash") + row("pyramid_run", a.jump, "jump") + row("sarang", a.foot, "foot") + "</div>";
       h += '<div class="sec"><b>🐾 펫 친구 ' + own.length + "/" + P.PETS.length + "</b>";
-      if (!P.petsOn() && !own.length) h += '<small class="hint">🔒 용기의 도전에 한 번이라도 성공하면 선물 상자에서 펫이 나와요</small>';
+      if (!P.petsOn() && !own.length) h += '<small class="hint">🔒 승부의 방 도전에 한 번이라도 성공하면 선물 상자에서 펫이 나와요</small>';
       else {
         h += '<small class="hint">데리고 다닐 친구를 골라요 · 새 펫은 선물 상자에서 나와요</small><div class="grid">';
         h += '<button type="button" class="pt' + (!a.pet ? " on" : "") + '" data-pet=""><i>💤</i>쉬게 하기</button>';

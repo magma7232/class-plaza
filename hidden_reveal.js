@@ -1,4 +1,4 @@
-/* 용기의 도전이 열리는 장면 (2026-12-10 선생님: "하·중·상을 다 깨면 '하·중·상을 모두 깨서 도전의 기회를 얻었습니다' 같은
+/* 승부의 방이 열리는 장면 (2026-12-10 선생님: "하·중·상을 다 깨면 '하·중·상을 모두 깨서 도전의 기회를 얻었습니다' 같은
  *  애니메이션이 뜨고, 그 월드에서 할 수 있는 으스스한 느낌. 아이들이 '여기서 딱 한 번만 도전할 수 있는 게 생기는구나' 알게")
  *  - 게임 페이지: back.js 11번이 끝까지 깬 뒤(선물 상자·마무리 이야기가 끝나고) 부름
  *  - 광장: games.js가 문 앞 「들어갈까요?」 창을 열 때, 아직 이 장면을 못 본 학생이면 부름
@@ -155,9 +155,9 @@
     // 협동 3종(opt.coop, 2026-12-10): 하·중·상 도장 대신 세 게임 도장, 글도 '협동 게임 3개를 모두 깨서'. 금고는 세 문에 하나씩
     var coop = !!opt.coop;
     var where = coop
-      ? (opt.where === "door" ? "협동 게임 문에서 「🗝️ 용기의 도전」을 눌러요" : "광장의 <b>협동 게임 문</b>에서 도전할 수 있어요")
+      ? (opt.where === "door" ? "협동 게임 문에서 「🗝️ 승부의 방」을 눌러요" : "광장의 <b>협동 게임 문</b>에서 도전할 수 있어요")
       : opt.where === "door"
-      ? "이 문에서 「🗝️ 용기의 도전」을 눌러 도전할 수 있어요"
+      ? "이 문에서 「🗝️ 승부의 방」을 눌러 도전할 수 있어요"
       : "광장의 <b>「" + esc(nm) + "」</b> 문에서 도전할 수 있어요";
     var badges = coop
       ? '<div class="badges co"><div class="bd" style="background:#e8a400">🍯<i>✔</i><b>젤리와 팡</b></div><div class="bd" style="background:#7b5ce0">👣<i>✔</i><b>거인과 꼬마</b></div><div class="bd" style="background:#1c7ed6">🧲<i>✔</i><b>자석 친구</b></div></div>'
@@ -170,7 +170,7 @@
       '<div class="stage' + (coop ? ' co' : '') + '">' +
       badges +
       '<div class="gate"><div class="beam"></div><div class="arch"></div><div class="hole"><div class="lf"></div><div class="rt"></div><div class="crack"></div></div><div class="key">🗝️</div></div>' +
-      '<div class="tx"><p class="t1">' + (coop ? "협동 게임 3개를 모두 깨서" : "하·중·상을 모두 깨서") + '</p><p class="t2">용기의 도전 기회를 얻었습니다!</p>' +
+      '<div class="tx"><p class="t1">' + (coop ? "협동 게임 3개를 모두 깨서" : "하·중·상을 모두 깨서") + '</p><p class="t2">승부의 방 기회를 얻었습니다!</p>' +
       '<p class="t3">' + where + '</p><p><span class="t4">' + (coop ? "문마다 기회는 단 한 번뿐이에요" : "기회는 단 한 번뿐이에요") + '</span></p></div>' +
       "</div><div class=\"tap\">화면을 누르면 계속</div>";
     // 누르기: 장면이 다 나온 뒤에만 닫힘, 뒤의 게임·광장으로 새지 않게

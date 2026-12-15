@@ -903,11 +903,11 @@
   }
 })();
 
-/* 11) 용기의 도전이 열리는 장면(2026-12-10 선생님: "하·중·상을 다 깨면(협동 3종은 협동 게임 셋을 다 깨면) '도전의 기회를 얻었습니다' 같은 으스스한 애니메이션 → 아이들이
+/* 11) 승부의 방이 열리는 장면(2026-12-10 선생님: "하·중·상을 다 깨면(협동 3종은 협동 게임 셋을 다 깨면) '도전의 기회를 얻었습니다' 같은 으스스한 애니메이션 → 아이들이
  *  여기서 딱 한 번 도전할 수 있구나 알게"). 끝까지 깬 신호(minigame-clear, diff 있음)를 받으면 그 게임의 하·중·상 깬 기록(8번)을 보고,
  *  셋 다 깼는데 이 학생이 아직 이 장면을 못 봤으면 → 선물 상자·마무리 이야기·문제 카드가 다 닫힌 뒤 ../hidden_reveal.js를 불러 보여 줌.
  *  본 기록 = 기기 plaza.hidSeen {"이름|월드": 날짜}(광장 문 앞 창에서도 같은 기록을 씀 — 한 번만).
- *  선생님 기기는 깬 기록이 안 남아 저절로는 안 나옴 → 👩‍🏫 바로 가기 「용기의 도전 열림 장면 보기」 */
+ *  선생님 기기는 깬 기록이 안 남아 저절로는 안 나옴 → 👩‍🏫 바로 가기 「승부의 방 열림 장면 보기」 */
 (function () {
   try {
     var me = document.currentScript;
@@ -980,7 +980,7 @@
     (window.PLAZA_TEACHER_EXTRA = window.PLAZA_TEACHER_EXTRA || []).push(function () {
       var w = String(window.PLAZA_DIFF_GAME || WK);
       if (!isT() || HID.indexOf(w) < 0) return [];
-      return [{ group: "🗝️ 용기의 도전", icon: "🗝️", label: "용기의 도전 열림 장면 보기", hint: isCoop(w) ? "학생이 협동 게임 3개를 모두 깼을 때 나오는 장면" : "학생이 하·중·상을 모두 깼을 때 나오는 장면", fn: function () { show(w, true); } }];
+      return [{ group: "🗝️ 승부의 방", icon: "🗝️", label: "승부의 방 열림 장면 보기", hint: isCoop(w) ? "학생이 협동 게임 3개를 모두 깼을 때 나오는 장면" : "학생이 하·중·상을 모두 깼을 때 나오는 장면", fn: function () { show(w, true); } }];
     });
     window.__hidReveal = { show: show, seen: seen, coopClr: coopClr, reset: function () { try { localStorage.removeItem("plaza.hidSeen"); } catch (e) {} } };
   } catch (e) {}

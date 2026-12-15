@@ -699,7 +699,7 @@
       '<div class="cgN">학생을 눌러 고르고(여러 명 가능) 숫자를 정해 「주기」. 빼기(−)도 돼요(0 아래로는 안 내려가요). 초록 점 = 지금 들어와 있음</div><div class="cgL"></div>' +
       '<div class="cgF"><button type="button" data-a="dn">−</button><input type="number" id="cgNum" value="1" min="-99" max="99" step="1" inputmode="numeric"><button type="button" data-a="up">+</button>' +
       '<button type="button" class="m" data-a="give">고른 학생에게 주기</button><button type="button" class="a" data-a="all">모두에게</button><button type="button" data-a="none">고르기 지우기</button><button type="button" data-a="greset" title="고른 학생의 「오늘은 내가 요리사!」 장을 1장부터 다시(집·사과·코인·옷은 그대로)">🍳 요리사 장 처음부터</button>' +
-      '<button type="button" data-a="pwo1" title="고른 학생에게도 선물 상자에서 펫·꼬리가 나오게(용기의 도전을 아직 못 깼어도)">🎁 펫·꼬리 열어 주기</button><button type="button" data-a="pwo0" title="선생님이 열어 준 것만 다시 잠가요(용기의 도전에 성공한 학생은 그대로 열려 있어요)">🔒 펫·꼬리 잠그기</button></div><div class="cgMsg"></div></div>';
+      '<button type="button" data-a="pwo1" title="고른 학생에게도 선물 상자에서 펫·꼬리가 나오게(승부의 방을 아직 못 깼어도)">🎁 펫·꼬리 열어 주기</button><button type="button" data-a="pwo0" title="선생님이 열어 준 것만 다시 잠가요(승부의 방 도전에 성공한 학생은 그대로 열려 있어요)">🔒 펫·꼬리 잠그기</button></div><div class="cgMsg"></div></div>';
     guard(gv);
     gv.addEventListener("keydown", function (e) { e.stopPropagation(); }, true);
     if (window.PLZ_TAPOUT) PLZ_TAPOUT(gv, function () { giveClose(); }); // 바깥 톡 = 닫기(목록을 끌다 바깥에서 떼면 안 닫힘)
@@ -712,11 +712,11 @@
       if (a === "x") return giveClose();
       if (a === "dn" || a === "up") { n = Math.max(-99, Math.min(99, n + (a === "up" ? 1 : -1))); if (!n) n = a === "up" ? 1 : -1; inp.value = n; return gvDraw(); }
       if (a === "none") { gvSel = {}; return gvDraw(); }
-      if (a === "pwo1" || a === "pwo0") { // 2026-12-10: 펫·꼬리 선물 상자 열어 주기·잠그기(용기의 도전 성공과 따로)
+      if (a === "pwo1" || a === "pwo0") { // 2026-12-10: 펫·꼬리 선물 상자 열어 주기·잠그기(승부의 방 도전 성공과 따로)
         var pn = Object.keys(gvSel), pv = a === "pwo1" ? 1 : 0;
         if (!pn.length) { gvMsg = "먼저 학생을 골라 주세요"; return gvDraw(); }
         NET.cloud.send({ t: "pwopen", names: pn, v: pv });
-        gvMsg = pn.length + "명에게 펫·꼬리 선물 상자를 " + (pv ? "열어 주었어요" : "다시 잠갔어요(용기의 도전에 성공한 학생은 그대로)");
+        gvMsg = pn.length + "명에게 펫·꼬리 선물 상자를 " + (pv ? "열어 주었어요" : "다시 잠갔어요(승부의 방 도전에 성공한 학생은 그대로)");
         return gvDraw();
       }
       if (a === "greset") { // 2026-12-02: 같은 패드를 쓴 친구·선생님과 깬 판 때문에 장이 다 열려 버린 학생을 1장부터로

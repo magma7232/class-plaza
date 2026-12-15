@@ -1,7 +1,7 @@
-/* 특별 능력 목록·기록(2026-12-08 선생님: "그림자 금고(용기의 도전)를 풀어서 얻는 특별한 선물에 다양한 기능을")
- * 광장(index.html)·게임 페이지의 선물 상자(games/gift.js)·용기의 도전 페이지(games/hidden.html)가 같이 쓰는 약속. 그림·움직임은 광장 묶음 안 캐릭터3D/pipeline/plaza_powers.js
+/* 특별 능력 목록·기록(2026-12-08 선생님: "그림자 금고(승부의 방)를 풀어서 얻는 특별한 선물에 다양한 기능을")
+ * 광장(index.html)·게임 페이지의 선물 상자(games/gift.js)·승부의 방 페이지(games/hidden.html)가 같이 쓰는 약속. 그림·움직임은 광장 묶음 안 캐릭터3D/pipeline/plaza_powers.js
  *
- *  월드마다 용기의 도전에 성공하면 능력 하나가 열려요(학생 이름마다 — 도전 기록 plaza.hidden[반|이름][월드].r === 1, 서버 반이면 hi.hid가 먼저):
+ *  월드마다 승부의 방 도전에 성공하면 능력 하나가 열려요(학생 이름마다 — 도전 기록 plaza.hidden[반|이름][월드].r === 1, 서버 반이면 hi.hid가 먼저):
  *    오늘은 내가 요리사!(jangteo3d) → 💨 대시          하트 특공대(heart) → 🐾 펫 친구(처음 하나 + 그 뒤 선물 상자에 펫)
  *    피라미드 대탈출(pyramid_run) → 🚀 슈퍼 점프       사랑둥이 대모험(sarang) → 💗 하트 발자국
  *    카드 코드 월드 6곳 → 걸을 때 뒤에 생기는 반짝이 꼬리(월드마다 모양이 달라요)
@@ -10,9 +10,9 @@
  *  다른 패드에서 연 능력도 알도록 광장이 서버 기록을 plaza.pow.u에 적어 두고, 게임 페이지는 그것도 함께 봐요.
  *  선물 꼬리(2026-12-10 선생님: "꼬리 효과가 멋있으니 더 많이"): 반짝이 꼬리를 하나라도 연 학생은 선물 상자에서 새 꼬리 8가지도 나와요
  *    (펫과 같은 방식: 가진 꼬리는 기기에 plaza.trails, 고르는 곳은 🏠 나의 집 → 👕 옷장 → 💫 꼬리 — 받아도 저절로 켜지지 않음)
- *  ★ 2026-12-10 다시(선생님: "반짝이 꼬리·선물 상자 꼬리·펫은 전부 선물 상자로만, 용기의 도전을 하나라도 성공한 학생에게만 뜨게, 선생님이 원하면 학생에게 풀어 줄 수 있게"):
+ *  ★ 2026-12-10 다시(선생님: "반짝이 꼬리·선물 상자 꼬리·펫은 전부 선물 상자로만, 승부의 방을 하나라도 성공한 학생에게만 뜨게, 선생님이 원하면 학생에게 풀어 줄 수 있게"):
  *    - 꼬리 14가지(예전 월드 꼬리 6 + 선물 꼬리 8)와 펫 15가지는 모두 선물 상자에서만 나와요. 월드가 꼬리·펫을 바로 주지 않아요(하트 특공대 첫 펫도 없음)
- *    - 상자에 섞이는 조건 giftOpen(): 어느 월드든 용기의 도전에 한 번이라도 성공 · 또는 선생님이 「🎁 펫·꼬리 열어 주기」(서버 rec.pwo → hi.pwo, 게임 페이지는 wok.pwo, 기기 기억 plaza.pwo)
+ *    - 상자에 섞이는 조건 giftOpen(): 어느 월드든 승부의 방 도전에 한 번이라도 성공 · 또는 선생님이 「🎁 펫·꼬리 열어 주기」(서버 rec.pwo → hi.pwo, 게임 페이지는 wok.pwo, 기기 기억 plaza.pwo)
  *    - 대시·슈퍼 점프·하트 발자국은 예전처럼 그 월드 성공으로 바로 열려요
  */
 (function () {
@@ -112,7 +112,7 @@
     var m = jget("plaza.pwo", null); return !!(m && typeof m === "object" && m[who()]);
   }
   function setTeacherOpen(v) { var m = jget("plaza.pwo", null); if (!m || typeof m !== "object") m = {}; var k = who(); if (v) m[k] = 1; else delete m[k]; jput("plaza.pwo", m); fire(); }
-  // 펫·꼬리가 선물 상자에 섞이나: 어느 월드든 용기의 도전 성공 한 번 · 선생님이 열어 줌 · 선생님 미리 보기
+  // 펫·꼬리가 선물 상자에 섞이나: 어느 월드든 승부의 방 도전 성공 한 번 · 선생님이 열어 줌 · 선생님 미리 보기
   function giftOpen() { if (isT() || TRAIL_GIFT_ALL) return true; return Object.keys(unlocked()).length > 0 || teacherOpen(); }
   function petsOn() { return giftOpen(); }
   function prefKey() { return isT() ? "plaza.tpow" : "plaza.pow"; }
@@ -129,7 +129,7 @@
     fire();
     return true;
   }
-  // 선물 꼬리: 꼬리를 하나라도 연 학생(카드 코드 월드 용기의 도전 성공)만 상자에서 나와요. 선생님은 모두 가진 것처럼 미리 보기
+  // 선물 꼬리: 꼬리를 하나라도 연 학생(카드 코드 월드 승부의 방 도전 성공)만 상자에서 나와요. 선생님은 모두 가진 것처럼 미리 보기
   function trailsOn() { return giftOpen(); }
   function ownTrails() { if (isT()) return TRAILS.map(function (t) { return t[0]; }); var v = jget("plaza.trails", []); return Array.isArray(v) ? v.filter(function (i) { return TRAIL[i]; }) : []; }
   function giveTrail(id) {
