@@ -124,7 +124,7 @@
   // 이름 칸에 적는 중(한글 자판이 글자를 만드는 중에 창을 다시 그리면 글자가 끊겨요) → 저절로 오는 새 명단으로는 다시 그리지 않음
   function typing() { return !!(dlg && (dlg.kind === "add" || dlg.kind === "ren")); }
   function soft() { if (!typing()) draw(); }
-  // 선생님 집(2026-12-16): 명단 맨 위 따로 한 줄 — 집 바꾸기만(가까운 집이 다 찼으면 학생과 바꿔서 선생님 집을 광장 가까이로)
+  // 선생님 집(2026-12-16): 명단 맨 위 따로 한 줄 — 광장 옆 집에 고정이라 보여 주기만
   function tchRow() { return D && D.tk != null ? { name: "선생님", k: D.tk, on: true, tch: 1 } : null; }
   function find(n) { if (n === "선생님") return tchRow(); var L = list(); for (var i = 0; i < L.length; i++) if (L[i].name === n) return L[i]; return null; }
 
@@ -145,8 +145,8 @@
     else if (!L.length) h += '<div class="rEmpty">아직 학생이 없어요. 학생이 반 코드로 들어오거나 「＋ 전학생 추가」를 누르면 생겨요</div>';
     var TR = tchRow();
     if (TR) {
-      var tc = "rS tch" + (sel === "선생님" && mode !== "swap" ? " on" : "") + (mode === "swap" ? (swapA === "선생님" ? " swA" : " sw") : "");
-      h += '<button type="button" class="' + tc + '" data-n="선생님" style="background:#fff7e0;border-color:#f0c24b"><b>👩‍🏫 선생님 집</b><small>🏠 ' + (TR.k + 1) + "번 집 · 학생과 집을 바꿀 수 있어요</small></button>";
+      // 선생님 집은 광장 옆 6번 집(서버 5번)에 고정(2026-12-16) → 누를 수 없는 한 줄(바꾸기·지우기 없음)
+      h += '<div class="rS tch" style="background:#fff7e0;border-color:#f0c24b;cursor:default"><b>👩‍🏫 선생님 집</b><small>🏠 ' + (TR.k + 1) + "번 집 · 광장 옆에 고정</small></div>";
     }
     L.forEach(function (s) {
       var c = "rS" + (s.name === sel && mode !== "swap" ? " on" : "") + (mode === "swap" ? (s.name === swapA ? " swA" : " sw") : "");

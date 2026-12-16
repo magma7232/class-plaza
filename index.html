@@ -4179,11 +4179,15 @@ window.makeChar3D = function (K, D, opt) {
       var u = solve(function (u) { return proj(A.x, l0, u, por, asp, [A.x + W2, 0, A.z])[0] }, UMIN, UMAX, 1, !1);
       u = Math.max(UMIN, Math.min(UMAX, u));
       // ② 세로: 뒷벽 꼭대기가 화면 위 끝보다 아래로 내려오지 않게(lb), 앞 끝이 화면 아래 끝보다 위로 올라오지 않게(lf)
-      var lb = solve(function (l) { return proj(A.x, l, u, por, asp, [A.x, 3.05, A.z - A.d / 2])[1] }, A.z - 40, A.z + 40, 1, !0);
-      var lf = solve(function (l) { return proj(A.x, l, u, por, asp, [A.x, 0, A.z + A.d / 2 + .15])[1] }, A.z - 40, A.z + 40, -1, !0);
-      c = CC[key] = { u: u, lb: lb, lf: lf };
+      // 찾는 범위는 방 둘레만(2026-12-16: ±40이면 세로 화면에서 카메라가 방 앞 수십 m 밖으로 나가는 곳까지 찾아 값이 뒤집히는 자리를 잡았음 → 방이 안 보이고 어두운 화면)
+      var LO = A.z - 6, HI = A.z + 14;
+      var lb = solve(function (l) { return proj(A.x, l, u, por, asp, [A.x, 3.05, A.z - A.d / 2])[1] }, LO, HI, 1, !0);
+      var lf = solve(function (l) { return proj(A.x, l, u, por, asp, [A.x, 0, A.z + A.d / 2 + .15])[1] }, LO, HI, -1, !0);
+      // 세로 화면은 방이 화면보다 낮아 위가 많이 남음 → 방(뒷벽 꼭대기~앞 끝)을 화면 위아래 가운데에
+      var lc = por ? solve(function (l) { return proj(A.x, l, u, por, asp, [A.x, 0, A.z + A.d / 2 + .15])[1] + proj(A.x, l, u, por, asp, [A.x, 3.05, A.z - A.d / 2])[1] }, LO, HI, 0, !0) : lf;
+      c = CC[key] = { u: u, lb: lb, lf: lf, lc: lc };
     }
-    var l = c.lb <= c.lf ? Math.max(c.lb, Math.min(c.lf, pz + 2.4)) : c.lf;   // 방이 화면보다 낮으면 앞 끝을 화면 아래에(남는 곳은 뒷벽 위 = 천장 쪽, 위 단추 줄 자리)
+    var l = c.lb <= c.lf ? Math.max(c.lb, Math.min(c.lf, pz + 2.4)) : c.lc;   // 방이 화면보다 낮으면 앞 끝을 화면 아래에(남는 곳은 뒷벽 위 = 천장 쪽, 위 단추 줄 자리)
     // ③ 가로: 내 줄 바닥에서 보이는 반 너비만큼 벽 안쪽까지만 따라감(방이 화면보다 좁으면 가운데)
     var hw = proj(A.x, l, c.u, por, asp, [A.x + 1, 0, pz])[0], half = hw > 0 ? 1 / hw : 9;   // 1m가 화면에서 얼마 → 화면 반 너비(m)
     var room = A.w / 2 + .12 - half, a = room > 0 ? Math.max(A.x - room, Math.min(A.x + room, px)) : A.x;
