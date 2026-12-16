@@ -124,13 +124,16 @@
   // 이름 칸에 적는 중(한글 자판이 글자를 만드는 중에 창을 다시 그리면 글자가 끊겨요) → 저절로 오는 새 명단으로는 다시 그리지 않음
   function typing() { return !!(dlg && (dlg.kind === "add" || dlg.kind === "ren")); }
   function soft() { if (!typing()) draw(); }
-  function find(n) { var L = list(); for (var i = 0; i < L.length; i++) if (L[i].name === n) return L[i]; return null; }
+  // 선생님 집(2026-12-16): 명단 맨 위 따로 한 줄 — 집 바꾸기만(가까운 집이 다 찼으면 학생과 바꿔서 선생님 집을 광장 가까이로)
+  function tchRow() { return D && D.tk != null ? { name: "선생님", k: D.tk, on: true, tch: 1 } : null; }
+  function find(n) { if (n === "선생님") return tchRow(); var L = list(); for (var i = 0; i < L.length; i++) if (L[i].name === n) return L[i]; return null; }
 
   function draw() {
     if (!ov) return;
     var card = ov.querySelector("#rsCard");
     var L = list(), on = 0, used = 0;
     L.forEach(function (s) { if (s.on) on++; if (s.k != null) used++; });
+    if (D && D.tk != null) used++; // 선생님 집도 한 채
     if (sel && !find(sel)) sel = null;
     var h = '<div class="rH"><b>👥 우리 반 학생 명단</b><span class="rSum">' + (D ? "학생 " + L.length + "명 · 지금 들어와 있음 " + on + "명 · 빈 집 " + Math.max(0, (D.houses || 36) - used) + "채" : "") + '</span><button type="button" class="rX" data-a="x" aria-label="닫기">✕</button></div>';
     h += '<div class="rBar"><button type="button" class="rAdd" data-a="add">＋ 전학생 추가</button>' +
@@ -140,6 +143,11 @@
     h += '<div class="rL">';
     if (!D) h += '<div class="rEmpty">학생 명단을 불러오는 중…</div>';
     else if (!L.length) h += '<div class="rEmpty">아직 학생이 없어요. 학생이 반 코드로 들어오거나 「＋ 전학생 추가」를 누르면 생겨요</div>';
+    var TR = tchRow();
+    if (TR) {
+      var tc = "rS tch" + (sel === "선생님" && mode !== "swap" ? " on" : "") + (mode === "swap" ? (swapA === "선생님" ? " swA" : " sw") : "");
+      h += '<button type="button" class="' + tc + '" data-n="선생님" style="background:#fff7e0;border-color:#f0c24b"><b>👩‍🏫 선생님 집</b><small>🏠 ' + (TR.k + 1) + "번 집 · 학생과 집을 바꿀 수 있어요</small></button>";
+    }
     L.forEach(function (s) {
       var c = "rS" + (s.name === sel && mode !== "swap" ? " on" : "") + (mode === "swap" ? (s.name === swapA ? " swA" : " sw") : "");
       h += '<button type="button" class="' + c + '" data-n="' + esc(s.name) + '"><b><span class="dot' + (s.on ? " y" : "") + '"></span>' + esc(s.name) + (s.pre ? '<span class="tag">새로 옴</span>' : "") + "</b>" +
@@ -149,6 +157,7 @@
     var S = sel ? find(sel) : null;
     h += '<div class="rAct">';
     if (mode === "swap") h += '<span class="hint">바꿀 학생을 고르면 한 번 더 물어봐요</span><button type="button" data-a="swapno">그만두기</button>';
+    else if (S && S.tch) h += '<div class="who">👩‍🏫 선생님 집<small>' + (S.k + 1) + '번 집 · 광장 가까운 학생 집과 바꿀 수 있어요</small></div><button type="button" class="swp" data-a="swap">🏠 집 바꾸기</button>';
     else if (S) h += '<div class="who">' + esc(S.name) + "<small>" + (S.on ? "지금 들어와 있어요" : S.pre ? "아직 안 들어왔어요" : "지금은 없어요") + " · " + (S.k != null ? (S.k + 1) + "번 집" : "집 없음") + '</small></div><button type="button" class="ren" data-a="ren">✏️ 이름 고치기</button><button type="button" class="swp" data-a="swap">🏠 집 바꾸기</button><button type="button" class="del" data-a="del">🗑️ 지우기</button>';
     else h += '<span class="hint">위에서 학생을 눌러 골라요</span>';
     h += "</div>";
@@ -199,7 +208,7 @@
       return '<div class="rDlg"><h4>✏️ 이름 고치기</h4><p><b style="color:#1c6fd6">' + esc(d.name) + "</b> → 새 이름<br>집·코인·꾸미기는 그대로예요." + (find(d.name) && find(d.name).on ? "<br>들어와 있는 학생은 새 이름으로 다시 들어와요." : "") + "</p>" +
         '<input type="text" maxlength="10" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(d.name) + '"><div class="err">' + esc(d.err || "") + '</div><div class="bt"><button type="button" data-a="no">그만두기</button><button type="button" class="go" data-a="rengo"' + wait + ">고치기</button></div></div>";
     if (d.kind === "swap")
-      return '<div class="rDlg"><h4>🏠 집을 바꿀까요?</h4><p><b style="color:#5f3dc4">' + esc(d.a) + "</b> ↔ <b style=\"color:#5f3dc4\">" + esc(d.b) + "</b><br>두 학생의 집 자리가 서로 바뀌어요.<br>꾸민 마당·간판·방은 그대로 따라가요." + ((find(d.a) && find(d.a).on) || (find(d.b) && find(d.b).on) ? "<br>들어와 있는 학생은 바뀐 집으로 다시 들어와요." : "") + "</p>" +
+      return '<div class="rDlg"><h4>🏠 집을 바꿀까요?</h4><p><b style="color:#5f3dc4">' + esc(d.a) + "</b> ↔ <b style=\"color:#5f3dc4\">" + esc(d.b) + "</b><br>" + (d.a === "선생님" || d.b === "선생님" ? "두 집 자리가 서로 바뀌어요.<br>꾸민 마당·간판·방은 그대로 따라가요.<br>선생님 화면은 바뀐 집으로 다시 들어와요." : "두 학생의 집 자리가 서로 바뀌어요.<br>꾸민 마당·간판·방은 그대로 따라가요.") + ((find(d.a) && find(d.a).on) || (find(d.b) && find(d.b).on) ? "<br>들어와 있는 학생은 바뀐 집으로 다시 들어와요." : "") + "</p>" +
         '<div class="err">' + esc(d.err || "") + '</div><div class="bt"><button type="button" data-a="no">그만두기</button><button type="button" class="go" data-a="swapgo"' + wait + ">바꾸기</button></div></div>";
     return "";
   }

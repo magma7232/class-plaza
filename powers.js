@@ -105,7 +105,9 @@
     // 선생님이 열어 준 펫·꼬리(서버 hi.pwo · pwopen)도 기기에 적어 둠 → 게임 페이지의 선물 상자가 알게
     try { if (window.NET && NET.online && NET.name && NET.pwo != null) { var m = jget("plaza.pwo", null); if (!m || typeof m !== "object") m = {}; if (!!m[me] !== !!NET.pwo) { if (NET.pwo) m[me] = 1; else delete m[me]; jput("plaza.pwo", m); } } } catch (e) {}
   }
-  function has(w) { return !!unlocked()[w]; }
+  // 처음부터 모두에게 열린 능력(2026-12-16): 대시
+  var FREE = { jangteo3d: 1 };
+  function has(w) { return !!(FREE[w] || unlocked()[w]); }
   // 선생님이 이 학생에게 펫·꼬리를 열어 주었나(서버 반: NET.pwo, 게임 페이지·다른 때: 기기 기억 plaza.pwo {누구: 1|0})
   function teacherOpen() {
     try { if (window.NET && NET.online && NET.pwo != null) return !!NET.pwo; } catch (e) {}
@@ -163,7 +165,7 @@
   // 지금 켠 효과(내 화면·친구 화면이 같은 것을 그림). 열린 것만
   function active() {
     var u = unlocked(), p = prefs(), out = { dash: 0, jump: 0, foot: 0, trail: "", pet: "" };
-    if (u.jangteo3d && p.dash !== 0) out.dash = 1;
+    if (p.dash !== 0) out.dash = 1; // 대시는 모든 학생에게 처음부터(2026-12-16 선생님: "학생들도 대시 능력은 열어 줘")
     if (u.pyramid_run && p.jump !== 0) out.jump = 1;
     if (u.sarang && p.foot !== 0) out.foot = 1;
     var tw = p.trail;
@@ -181,7 +183,8 @@
     ABIL: ABIL, ORDER: ORDER, PETS: PETS, PET: PET, TRAILS: TRAILS, TRAIL: TRAIL,
     trailsOn: trailsOn, ownTrails: ownTrails, giveTrail: giveTrail, trailCatalog: trailCatalog, trailItem: function (id) { return TRAIL[id] || null; }, newMark: newMark, trailMark: trailMark,
     // 옷장 「✨ 특별 능력」 칸을 보일지: 꼬리가 아닌 능력(대시·점프·발자국·펫)이 하나라도 열렸나. 꼬리는 따로 「🌈 꼬리」 칸(늘 보임)
-    anyOpen: function () { if (isT() || ownPets().length) return true; var u = unlocked(); return Object.keys(u).some(function (w) { return ABIL[w] && ABIL[w].kind !== "gift"; }) || giftOpen(); },
+    free: function (w) { return !!FREE[w]; },
+    anyOpen: function () { return true; /* 대시는 모두에게 열려 있어서 「✨ 특별 능력」 칸은 늘 보여요(2026-12-16) */ if (isT() || ownPets().length) return true; var u = unlocked(); return Object.keys(u).some(function (w) { return ABIL[w] && ABIL[w].kind !== "gift"; }) || giftOpen(); },
     giftOpen: giftOpen, teacherOpen: teacherOpen, setTeacherOpen: setTeacherOpen,
     isT: isT, who: who, unlocked: unlocked, has: has, petsOn: petsOn, cacheUnlock: cacheUnlock,
     prefs: prefs, setPref: setPref, ownPets: ownPets, givePet: givePet, firstPet: firstPet, petCatalog: petCatalog,

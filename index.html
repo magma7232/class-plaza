@@ -11324,7 +11324,7 @@ window.PLZ_PW = (() => {
       const u = P.unlocked(), a = P.active(), T = P.isT(), own = P.ownPets(), ownT = P.ownTrails(), tOn = P.trailsOn();
       const esc = s => String(s).replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]);
       const lockTxt = ab => "🔒 " + ab.wn + " 승부의 방 도전에 성공하면 열려요";
-      const row = (w2, on, btn) => { const ab = P.ABIL[w2], ok = !!u[w2]; return '<div class="row' + (ok ? "" : " lock") + '"><div class="ic">' + ab.icon + '</div><div class="tx"><b>' + ab.name + '</b><small>' + (ok ? ab.desc : lockTxt(ab)) + '</small></div>' + (ok && btn ? '<button type="button" class="sw' + (on ? " on" : "") + '" data-k="' + btn + '">' + (on ? "켜짐" : "꺼짐") + "</button>" : "") + "</div>" };
+      const row = (w2, on, btn) => { const ab = P.ABIL[w2], ok = !!u[w2] || !!(P.free && P.free(w2)); return '<div class="row' + (ok ? "" : " lock") + '"><div class="ic">' + ab.icon + '</div><div class="tx"><b>' + ab.name + '</b><small>' + (ok ? ab.desc : lockTxt(ab)) + '</small></div>' + (ok && btn ? '<button type="button" class="sw' + (on ? " on" : "") + '" data-k="' + btn + '">' + (on ? "켜짐" : "꺼짐") + "</button>" : "") + "</div>" };
       let h = '<div class="pwBox">';
       T && (h += '<div class="tnote">👩‍🏫 선생님 미리 보기: 모든 능력을 써 볼 수 있어요(기록 안 함)</div>');
       if (mode === "trail") {

@@ -1466,6 +1466,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
   function abilReveal(R2) {
     if (RW !== R2 || document.getElementById("rwAbil")) return;
     var P = window.PLAZA_POWERS, ab = P && P.ABIL[W]; if (!ab) return;
+    if (P.free && P.free(W)) ab = P.ABIL.heart; // 대시는 모두에게 처음부터 열려 있어서(2026-12-16) 요리사 성공 선물은 펫·꼬리 선물 상자 안내로
     var pet = R2.pet || (rec() || {}).pet, pi = pet && P.PET[pet];
     if (!document.getElementById("rwAbilCss")) {
       var st = document.createElement("style"); st.id = "rwAbilCss";

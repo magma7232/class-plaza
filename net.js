@@ -733,6 +733,8 @@
         for (var pn in NET.plots) if (NET.plots[pn] === m.k && pn !== m.name) delete NET.plots[pn]; // 돌려받은 집은 옛 주인 이름을 지워요
         if (m.k == null) delete NET.plots[m.name];
         else NET.plots[m.name] = m.k;
+        // 선생님 집이 바뀜(학생 명단 창 「집 바꾸기」, 2026-12-16) → 이 선생님 기기는 같은 반으로 다시 들어와 '나의 집'을 새 자리로
+        if (NET.role === "teacher" && m.name === "선생님" && NET.started && typeof m.k === "number" && m.k !== NET.myPlot && window.PLAZA_RELOAD_BACK) return PLAZA_RELOAD_BACK();
         NET.relabel();
         // 내가 들어온 뒤 새로 주인이 생긴 집에도 울타리·마당(2026-11-30: 예전엔 다시 들어와야 보였음). 돌려받은 집은 마당을 비움
         if (typeof m.k === "number") { if (NET.yards) delete NET.yards[m.k]; NET.queueYard(m.k); }
@@ -987,7 +989,8 @@
     document.title = NET.room + " 광장 마을";
     var hi = NET.pendingHi;
     NET.pendingHi = null;
-    if (NET.role === "student") {
+    if (NET.role === "student" || NET.myPlot != null) {
+      // 선생님 집이 있는 서버(2026-12-16)면 선생님도 학생처럼 내 집 기록("선생님")을 불러와요
       G.loadHome(hi.saved && hi.saved.home ? hi.saved.home : null);
       if (hi.saved && hi.saved.home && hi.saved.home.wall && window.HOME && HOME.adoptWall) HOME.adoptWall(hi.saved.home.wall); // 서버의 내 벽지(첫 저장이 덮어쓰지 않게)
     }
@@ -2106,7 +2109,7 @@
 
   // now: 기다리지 않고 바로 보내요(방 크기를 바꾸고 다시 불러오기 직전처럼). rs: 내 방 크기(0 작은 방·1 보통 방·2 넓은 방) — 기기를 바꿔도 같은 크기로 열려요
   NET.saveHome = function (now) {
-    if (!NET.online || NET.role !== "student" || !NET.G) return;
+    if (!NET.online || !NET.G || !(NET.role === "student" || NET.myPlot != null)) return; // 선생님 집이 있으면 선생님도 저장(2026-12-16)
     clearTimeout(NET.saveTimer);
     function send() {
       var G = NET.G;
@@ -2305,7 +2308,7 @@
       D[k].owned = !!owned[k];
       delete D[k].fence; // 마당과 겹치지 않게 — 나중에 주인이 생기는 집도 있어서(2026-11-30) 서버 반에서는 모든 집의 작은 울타리를 뺌
     }
-    var mk = NET.role === "student" && NET.myPlot != null && D[NET.myPlot] ? NET.myPlot : -1;
+    var mk = (NET.role === "student" || NET.role === "teacher") && NET.myPlot != null && D[NET.myPlot] ? NET.myPlot : -1;
     if (mk >= 0) {
       for (var j = 0; j < D.length; j++) D[j].mine = false;
       D[mk].mine = true;
@@ -2322,7 +2325,7 @@
     if (!G || !G.SG || !G.SG.items || !G.SG.tex) return;
     var SG = G.SG,
       D = G.D,
-      T = NET.role === "teacher",
+      T = NET.role === "teacher" && NET.myPlot == null, // 집이 없는 선생님(옛 서버): '내 집' 자리를 그 집 주인 이름으로. 선생님 집이 있으면 학생처럼 「⭐ 나의 집」(2026-12-16)
       mine = -1;
     for (var k = 0; k < D.length; k++) {
       var o = ownerOf(k),
@@ -2414,7 +2417,7 @@
     if (!G || !G.D || !G.D[k]) return;
     var y = NET.yards && NET.yards[k];
     if (G.D[k].mine) {
-      if (NET.role === "teacher") G.loadHome({ yard: Array.isArray(y) ? y : null, room: [] });
+      if (NET.role === "teacher" && NET.myPlot == null) G.loadHome({ yard: Array.isArray(y) ? y : null, room: [] });
       return; // 학생의 내 집은 내 기기 것 그대로
     }
     if (window.PLAZA_YARD) {
