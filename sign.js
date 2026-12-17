@@ -36,8 +36,10 @@
   function local() { if (!MEM) MEM = clean(jget("plaza.plq", null)); return clean(MEM); }
   var ALL7 = [1, 2, 3, 4, 5, 6, 7];
   // 선생님(서버 반, 선생님 집이 있을 때)은 간판·집 모양이 모두 열려 있어요(2026-12-17 선생님: "선생님은 관리자 모드라서 모든 게 다 열려 있게")
-  function tAll() { return isT() && NET.myPlot != null; }
-  function me() { if (tAll()) { var q = NET.plqMe || {}; return clean({ own: ALL7, ho: ALL7, s: q.s, c: q.c, h: q.h }); } return online() ? clean(NET.plqMe) : local(); }
+  // 서버 없는 시험판의 선생님(주소 ?teacher)도 똑같이 모두 열림(2026-12-17 시험판·진짜 서버 비교에서 찾음)
+  function simT() { try { return !online() && new URLSearchParams(location.search).has("teacher"); } catch (e) { return false; } }
+  function tAll() { return (isT() && NET.myPlot != null) || simT(); }
+  function me() { if (tAll()) { var q = (online() ? NET.plqMe : local()) || {}; return clean({ own: ALL7, ho: ALL7, s: q.s, c: q.c, h: q.h }); } return online() ? clean(NET.plqMe) : local(); }
   function setMe(p) {
     p = clean(p);
     if (online()) {
