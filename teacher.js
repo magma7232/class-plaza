@@ -34,6 +34,7 @@
   var css = document.createElement("style");
   css.textContent =
     "#tchBar{position:fixed;z-index:6;display:flex;gap:6px;padding:0;background:none;box-shadow:none}" +
+    "#tchBar #tchRain{background:linear-gradient(#ffd43b,#f59f00);color:#5c3b00}" +
     "#tchBar button{border:0;border-radius:999px;padding:6px 11px;font:900 14px/1 inherit;font-family:inherit;color:#fff;background:rgba(112,72,232,.92);box-shadow:0 2px 8px rgba(0,0,0,.2);cursor:pointer;touch-action:manipulation;white-space:nowrap}" +
     "#tchMenu{position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;max-width:calc(100vw - 20px);max-height:calc(100vh - 20px);overflow:auto;box-sizing:border-box;padding:12px 12px 10px;border-radius:18px}" +
     "#tchMenu .tH{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:900;color:#3b2a7a}#tchMenu .tH b{flex:1}" +
@@ -79,11 +80,23 @@
     bar.className = "ui";
     bSpd = document.createElement("button"); bSpd.type = "button"; bSpd.id = "tchSpd";
     bTp = document.createElement("button"); bTp.type = "button"; bTp.id = "tchTp"; bTp.textContent = "🧭 순간이동";
+    bGr = document.createElement("button"); bGr.type = "button"; bGr.id = "tchRain"; bGr.textContent = "✨ 황금 사과 비"; bGr.title = "선생님 특별 능력: 광장 사과나무마다 황금 사과가 우수수(서버 반이면 학생 화면에도)";
+    bGr.onclick = function (e) { e.stopPropagation(); goldRain(); };
     bSpd.onclick = function (e) { e.stopPropagation(); setSpd(SPDS[(SPDS.indexOf(spd) + 1) % SPDS.length]); };
     bTp.onclick = function (e) { e.stopPropagation(); menu ? close() : open(); };
     ["pointerdown", "touchstart", "mousedown"].forEach(function (t) { bar.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
-    bar.appendChild(bSpd); bar.appendChild(bTp);
+    bar.appendChild(bSpd); bar.appendChild(bTp); bar.appendChild(bGr);
     document.body.appendChild(bar);
+  }
+  // ✨ 황금 사과 비(2026-12-17 선생님): 서버 반은 모두에게(net.js NET.goldRain), 서버 없는 시험판은 이 화면만. 10초에 한 번
+  var bGr = null, grAt = 0;
+  function goldRain() {
+    var g = G();
+    if (!g || !isT() || Date.now() - grAt < 10000) return;
+    grAt = Date.now();
+    if (window.NET && NET.online && NET.goldRain) NET.goldRain(true);
+    else if (window.HOME && HOME.goldRain) { HOME.goldRain(3); try { g.fns.Ln("✨ 황금 사과 비", "사과나무마다 황금 사과가 떨어졌어요!", "주우면 황금 사과 문제(✨🍎)가 생겨요", 6); } catch (e) {} }
+    if (bGr) { bGr.disabled = true; bGr.style.opacity = ".5"; setTimeout(function () { if (bGr) { bGr.disabled = false; bGr.style.opacity = "1"; } }, 10000); }
   }
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function locked(wid) { return !!(wid && window.PLAZA_WORLDS && !PLAZA_WORLDS.isOpen(wid)); }
