@@ -914,7 +914,7 @@
     var me = document.currentScript;
     if (!me || !me.src) return;
     var SRC = new URL("../hidden_reveal.js", me.src).href;
-    var HID = ["sarang", "heart", "jelly", "giant", "magnet", "pyramid_run", "jangteo3d", "castle", "starlight", "island"];   // 광장서버 HID_WORLDS와 같게
+    var HID = ["sarang", "heart", "pyramid_run", "jangteo3d", "castle", "starlight", "island"];   // 승부의 방이 있는 월드(2026-12-17 선생님: 젤리와 팡·거인과 꼬마·자석 친구는 미니게임이라 승부의 방 없음)
     var q = new URLSearchParams(location.search);
     var parts = location.pathname.split("/").filter(Boolean);
     var WK = (parts[parts.length - 1] || "").replace(/\.html?$/i, "");

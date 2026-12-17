@@ -466,7 +466,7 @@
   //  이 세 월드는 하·중·상 대신 '셋 중 몇 개를 끝까지 깼나'(0~3)로 셈. 셋 다 깨면 세 월드 모두 열리고, 금고는 월드마다 따로 한 번씩.
   //  깬 기록 = plaza.cleared(back.js 7번, 끝까지 깨면 적음) 또는 예전 난이도 깬 기록(plaza.diffClear3·plaza.diffClear)이 하나라도 있으면
   var HID_COOP = ["jelly", "giant", "magnet"];
-  var HID_NONE = ["cards"];   // 승부의 방(금고)이 아직 없는 월드(광장서버 HID_WORLDS에도 없음) — 문 창에 도전 단추를 안 붙임
+  var HID_NONE = ["cards", "jelly", "giant", "magnet"];   /* 2026-12-17 선생님: 협동 3종은 미니게임이라 승부의 방 없음 */   // 승부의 방(금고)이 아직 없는 월드(광장서버 HID_WORLDS에도 없음) — 문 창에 도전 단추를 안 붙임
   function hidCoopClr() {
     var n = 0;
     try {
