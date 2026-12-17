@@ -1364,7 +1364,7 @@
     NET.saveT = (NET.saveT || 0) - dt;
     if (NET.saveT <= 0) {
       NET.saveT = 10;
-      if (NET.role === "student" && G.Yf !== NET.lastApples) NET.saveHome();
+      if ((NET.role === "student" || NET.myPlot != null) && G.Yf !== NET.lastApples) NET.saveHome(); // 선생님 집이 있으면 선생님도(2026-12-17)
     }
     NET.statusT = (NET.statusT || 0) - dt;
     if (NET.statusT <= 0) {

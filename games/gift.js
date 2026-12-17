@@ -44,8 +44,7 @@
     if (!l || l.day !== today() || !Array.isArray(l.keys) || typeof l.g !== 'object' || !l.g) l = { day: today(), n: 0, c: 0, keys: [], g: {} };
     return l;
   }
-  // 펫(2026-12-08, ../powers.js): 하트 특공대 승부의 방 도전에 성공한 학생만 상자에 펫이 섞여요(kind 'pet', 가진 펫은 plaza.pets)
-  // 선물 꼬리(2026-12-10): 반짝이 꼬리를 하나라도 연 학생만 상자에 새 꼬리 8가지가 섞여요(kind 'trail', 가진 꼬리는 plaza.trails)
+  // 펫·꼬리(../powers.js): 승부의 방 도전에 한 번이라도 성공한 학생(또는 선생님이 열어 준 학생)만 상자에 섞여요(giftOpen — kind 'pet' 가진 펫은 plaza.pets, kind 'trail' 가진 꼬리는 plaza.trails)
   var catM = null, catK = '';
   function cat() {
     var c = (window.PLAZA_CATALOG || {}).items || {}, P = window.PLAZA_POWERS, pc = P && P.petCatalog && P.petCatalog(), tc = P && P.trailCatalog && P.trailCatalog();
@@ -72,9 +71,9 @@
     var C = cat(), o = owned(), fresh = Object.keys(C).filter(function (id) { return !C[id].only && !ownedHas(o, C[id], id) });   // only: 그 게임 상자 전용(피라미드)은 빼요
     if (isT()) { var ts = tSeen(), f2 = fresh.filter(function (id) { return ts.indexOf(id) < 0 }); if (f2.length) fresh = f2; else if (fresh.length) jput('plaza.tGiftSeen', []) }
     if (!fresh.length) return null;
-    var pets = fresh.filter(function (id) { return special(C[id]) });   // 펫·꼬리가 남아 있으면 넷에 하나는 그중에서(둘 다 남았으면 셋에 하나쯤)
-    var both = pets.some(function (id) { return C[id].kind === 'pet' }) && pets.some(function (id) { return C[id].kind === 'trail' });
-    if (pets.length && (pets.length === fresh.length || Math.random() < (both ? .33 : .25))) fresh = pets;
+    var pets = fresh.filter(function (id) { return special(C[id]) });   // 펫·꼬리가 남아 있으면 낮은 확률(powers.js SPECIAL_P, 2026-12-17 선생님: "낮은 확률로")로 그중에서
+    var sp = (window.PLAZA_POWERS && PLAZA_POWERS.SPECIAL_P) || .12;
+    if (pets.length && (pets.length === fresh.length || Math.random() < sp)) fresh = pets;
     else if (pets.length) fresh = fresh.filter(function (id) { return !special(C[id]) });
     var homes = fresh.filter(function (id) { return C[id].kind === 'home' });
     if (homes.length && homes.length < fresh.length && Math.random() < .5) fresh = homes;
@@ -142,7 +141,7 @@
     var o = document.getElementById('pgCard'); o && o.remove();
     o = document.createElement('div'); o.id = 'pgCard'; if (gold) o.className = 'gold';
     o.innerHTML = '<div class="i s">' + (gold ? '🌟' : '🎁') + '</div><div><b>' + title + '</b><small>상자를 여는 중…</small></div>';
-    var FF = window.PLAZA_FONTFOR, full = title + C.name + (R[C.rarity] || '') + ' · 집 소품 · 마당 소품 · 펫 친구 🌟 상 모드 좋은 선물 · 👩‍🏫 선생님 점검 · 옷장에 안 들어가요' + where(C) + '상자를 여는 중…';
+    var FF = window.PLAZA_FONTFOR, full = title + C.name + (R[C.rarity] || '') + ' · 집 소품 · 마당 소품 · 펫 🌟 상 모드 좋은 선물 · 👩‍🏫 선생님 점검 · 옷장에 안 들어가요' + where(C) + '상자를 여는 중…';
     var opened = false;
     o.style.fontFamily = FF('상자를 여는 중…' + title);
     FF.prep(full).then(function () { if (opened && o.parentNode) o.style.fontFamily = FF(full); });   // 이 카드에 나올 글자를 미리 받아 둠(0.95초 뒤 이름이 나올 때 다시 재고, 늦게 받아지면 그때 주아로)
@@ -151,7 +150,7 @@
       o.style.fontFamily = FF(full); opened = true;
       var i = o.querySelector('.i'); i.className = 'i o'; i.textContent = C.emoji;
       if (C.css) i.style.background = C.css;
-      o.querySelector('div:last-child').innerHTML = '<b>' + C.name + '<em class="r' + C.rarity + '">' + R[C.rarity] + (C.kind === 'home' ? (C.yard ? ' · 마당 소품' : ' · 집 소품') : C.kind === 'pet' ? ' · 펫 친구' : C.kind === 'trail' ? ' · 반짝이 꼬리' : '') + '</em></b><small>' + (gold ? '🌟 상 모드 좋은 선물 · ' : '') + (isT() ? '👩‍🏫 선생님 점검 · 옷장에 안 들어가요' : where(C)) + '</small>';
+      o.querySelector('div:last-child').innerHTML = '<b>' + C.name + '<em class="r' + C.rarity + '">' + R[C.rarity] + (C.kind === 'home' ? (C.yard ? ' · 마당 소품' : ' · 집 소품') : C.kind === 'pet' ? ' · 펫' : C.kind === 'trail' ? ' · 반짝이 꼬리' : '') + '</em></b><small>' + (gold ? '🌟 상 모드 좋은 선물 · ' : '') + (isT() ? '👩‍🏫 선생님 점검 · 옷장에 안 들어가요' : where(C)) + '</small>';
       chime();
     }, 950));
     var tk = isT() ? 0.5 : 1;   // 선생님 점검 판은 절반만 떠 있게(끝 화면·결과 숫자를 오래 가리지 않게, 2026-11-26 검토)

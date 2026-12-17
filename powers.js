@@ -1,10 +1,11 @@
 /* 특별 능력 목록·기록(2026-12-08 선생님: "그림자 금고(승부의 방)를 풀어서 얻는 특별한 선물에 다양한 기능을")
  * 광장(index.html)·게임 페이지의 선물 상자(games/gift.js)·승부의 방 페이지(games/hidden.html)가 같이 쓰는 약속. 그림·움직임은 광장 묶음 안 캐릭터3D/pipeline/plaza_powers.js
  *
- *  월드마다 승부의 방 도전에 성공하면 능력 하나가 열려요(학생 이름마다 — 도전 기록 plaza.hidden[반|이름][월드].r === 1, 서버 반이면 hi.hid가 먼저):
- *    오늘은 내가 요리사!(jangteo3d) → 💨 대시          하트 특공대(heart) → 🐾 펫 친구(처음 하나 + 그 뒤 선물 상자에 펫)
- *    피라미드 대탈출(pyramid_run) → 🚀 슈퍼 점프       사랑둥이 대모험(sarang) → 💗 하트 발자국
- *    카드 코드 월드 6곳 → 걸을 때 뒤에 생기는 반짝이 꼬리(월드마다 모양이 달라요)
+ *  ★ 2026-12-17 선생님: "대시는 모두에게. 슈퍼 점프·하트 발자국은 승부의 방을 깨야 — 아무 승부의 방 1개를 깨면 슈퍼 점프, 또 하나를 깨면 하트 발자국.
+ *    승부의 방을 많이 성공할수록 차별성이 있게" → 움직임 능력은 월드가 아니라 '성공한 승부의 방 수'(서로 다른 월드)로 열려요(MOVE, count()):
+ *      💨 대시 = 모두 처음부터 · 🚀 슈퍼 점프 = 1번 성공 · 💗 하트 발자국 = 2번 성공 · 3번부터는 새 능력 없이 축하만
+ *    (성공 기록은 학생 이름마다 — plaza.hidden[반|이름][월드].r === 1, 서버 반이면 hi.hid가 먼저, 다른 패드 기록은 plaza.pow.u)
+ *  (예전 2026-12-08: 월드마다 능력 — 요리사 대시 · 하트 펫 · 피라미드 슈퍼 점프 · 사랑둥이 하트 발자국 · 카드 코드 월드 꼬리)
  *  선생님 기기는 모두 열린 것처럼 미리 보기만(기록은 안 함).
  *  고른 것(꼬리·펫·켜고 끄기)은 이 기기에 저장(plaza.pow · 선생님은 plaza.tpow). 가진 펫은 옷처럼 기기에(plaza.pets).
  *  다른 패드에서 연 능력도 알도록 광장이 서버 기록을 plaza.pow.u에 적어 두고, 게임 페이지는 그것도 함께 봐요.
@@ -13,7 +14,7 @@
  *  ★ 2026-12-10 다시(선생님: "반짝이 꼬리·선물 상자 꼬리·펫은 전부 선물 상자로만, 승부의 방을 하나라도 성공한 학생에게만 뜨게, 선생님이 원하면 학생에게 풀어 줄 수 있게"):
  *    - 꼬리 14가지(예전 월드 꼬리 6 + 선물 꼬리 8)와 펫 15가지는 모두 선물 상자에서만 나와요. 월드가 꼬리·펫을 바로 주지 않아요(하트 특공대 첫 펫도 없음)
  *    - 상자에 섞이는 조건 giftOpen(): 어느 월드든 승부의 방 도전에 한 번이라도 성공 · 또는 선생님이 「🎁 펫·꼬리 열어 주기」(서버 rec.pwo → hi.pwo, 게임 페이지는 wok.pwo, 기기 기억 plaza.pwo)
- *    - 대시·슈퍼 점프·하트 발자국은 예전처럼 그 월드 성공으로 바로 열려요
+ *    - (2026-12-17) 슈퍼 점프·하트 발자국은 성공 수로(위 ★)
  */
 (function () {
   if (window.PLAZA_POWERS) return;
@@ -21,12 +22,12 @@
   function jput(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   var Q = new URLSearchParams(location.search);
 
-  // 월드 → 능력. kind: dash | jump | foot = 바로 열림 · gift = 바로 주는 능력 없음(성공하면 선물 상자에 펫·꼬리가 섞이기 시작)
+  // 승부의 방이 있는 월드(성공 기록을 세는 곳). 2026-12-17부터 월드마다 다른 능력은 없고 모두 kind "gift"(성공 = 수 하나 + 선물 상자에 펫·꼬리)
   var ABIL = {
-    jangteo3d: { kind: "dash", icon: "💨", name: "대시", desc: "순간 휙! 앞으로 빠르게 달려 나가요", wn: "오늘은 내가 요리사!" },
+    jangteo3d: { kind: "gift", icon: "🎁", name: "펫·꼬리 선물 상자", desc: "이제 선물 상자에서 펫과 반짝이 꼬리가 나와요", wn: "오늘은 내가 요리사!" },
     heart: { kind: "gift", icon: "🎁", name: "펫·꼬리 선물 상자", desc: "이제 선물 상자에서 펫과 반짝이 꼬리가 나와요", wn: "하트 특공대" },
-    pyramid_run: { kind: "jump", icon: "🚀", name: "슈퍼 점프", desc: "점프가 두 배 높아져요", wn: "피라미드 대탈출" },
-    sarang: { kind: "foot", icon: "💗", name: "하트 발자국", desc: "걸을 때 하트 발자국이 남아요", wn: "사랑둥이 대모험" },
+    pyramid_run: { kind: "gift", icon: "🎁", name: "펫·꼬리 선물 상자", desc: "이제 선물 상자에서 펫과 반짝이 꼬리가 나와요", wn: "피라미드 대탈출" },
+    sarang: { kind: "gift", icon: "🎁", name: "펫·꼬리 선물 상자", desc: "이제 선물 상자에서 펫과 반짝이 꼬리가 나와요", wn: "사랑둥이 대모험" },
     starlight: { kind: "gift", icon: "🎁", name: "펫·꼬리 선물 상자", desc: "이제 선물 상자에서 펫과 반짝이 꼬리가 나와요", wn: "하트별 구조대" },
     giant: { kind: "gift", icon: "🎁", name: "펫·꼬리 선물 상자", desc: "이제 선물 상자에서 펫과 반짝이 꼬리가 나와요", wn: "거인과 꼬마" },
     jelly: { kind: "gift", icon: "🎁", name: "펫·꼬리 선물 상자", desc: "이제 선물 상자에서 펫과 반짝이 꼬리가 나와요", wn: "젤리와 팡" },
@@ -35,6 +36,13 @@
     island: { kind: "gift", icon: "🎁", name: "펫·꼬리 선물 상자", desc: "이제 선물 상자에서 펫과 반짝이 꼬리가 나와요", wn: "하트섬 원정대" },
   };
   var ORDER = ["jangteo3d", "heart", "pyramid_run", "sarang", "starlight", "giant", "jelly", "magnet", "castle", "island"];
+  // 움직임 능력(2026-12-17): n = 성공한 승부의 방 수가 이만큼이면 열림(0 = 모두에게 처음부터)
+  var MOVE = {
+    dash: { kind: "dash", n: 0, icon: "💨", name: "대시", desc: "순간 휙! 앞으로 빠르게 달려 나가요" },
+    jump: { kind: "jump", n: 1, icon: "🚀", name: "슈퍼 점프", desc: "점프가 두 배 높아져요" },
+    foot: { kind: "foot", n: 2, icon: "💗", name: "하트 발자국", desc: "걸을 때 하트 발자국이 남아요" },
+  };
+  var MOVE_ORDER = ["dash", "jump", "foot"];
   // 펫 15가지(코드로 그린 작은 3D, 모양은 plaza_powers.js). rarity 1 보통 · 2 희귀 · 3 전설
   var PETS = [
     ["pet_snail", "달팽이", "🐌", 1], ["pet_cat", "아기 고양이", "🐱", 1], ["pet_dog", "아기 강아지", "🐶", 1], ["pet_ball", "피구공", "🏐", 1],
@@ -47,6 +55,8 @@
   // 선물 상자에서 나오는 꼬리 8가지(2026-12-10). [id, 이름, 그림 글자, 희귀도, 꼬리 모양 t(plaza_powers.js trailEmit), 설명]
   //   그림 글자는 모두 Emoji 0.6(낡은 갤럭시탭에서도 보임). 꼬리를 하나라도 연 학생만 상자에 섞여요(TRAIL_GIFT_ALL = true면 누구나)
   var TRAIL_GIFT_ALL = false;
+  // 선물 상자 한 번에 펫·꼬리(특별 선물)가 나올 확률(2026-12-17 선생님: "낮은 확률로") — gift.js pick·plaza_chars.js roll이 같이 씀
+  var SPECIAL_P = 0.12;
   var TRAILS = [
     ["tr_note", "음표 꼬리", "🎵", 1, "note", "걸으면 알록달록 음표가 둥실둥실 떠올라요"],
     ["tr_clover", "네잎클로버 꼬리", "🍀", 1, "clover", "걸으면 행운의 네잎클로버가 팔랑팔랑 날려요"],
@@ -105,9 +115,16 @@
     // 선생님이 열어 준 펫·꼬리(서버 hi.pwo · pwopen)도 기기에 적어 둠 → 게임 페이지의 선물 상자가 알게
     try { if (window.NET && NET.online && NET.name && NET.pwo != null) { var m = jget("plaza.pwo", null); if (!m || typeof m !== "object") m = {}; if (!!m[me] !== !!NET.pwo) { if (NET.pwo) m[me] = 1; else delete m[me]; jput("plaza.pwo", m); } } } catch (e) {}
   }
-  // 처음부터 모두에게 열린 능력(2026-12-16): 대시
+  // 처음부터 모두에게 열린 능력(2026-12-16): 대시(예전엔 요리사 승부의 방 = jangteo3d)
   var FREE = { jangteo3d: 1 };
   function has(w) { return !!(FREE[w] || unlocked()[w]); }
+  // 성공한 승부의 방 수(서로 다른 월드). u = unlocked() 같은 {월드: 1}
+  function count(u) { u = u || unlocked(); var n = 0; for (var w in u) if (u[w] && ABIL[w]) n++; return n; }
+  // 성공 수 n에서 열리는 움직임 {dash, jump, foot}
+  function movesAt(n) { var o = {}; MOVE_ORDER.forEach(function (k) { o[k] = (n | 0) >= MOVE[k].n ? 1 : 0; }); return o; }
+  function moves() { return movesAt(count()); }
+  // 성공 수가 a → b로 늘 때 새로 열린 움직임(MOVE 항목 목록)
+  function gained(a, b) { return MOVE_ORDER.filter(function (k) { return MOVE[k].n > (a | 0) && MOVE[k].n <= (b | 0); }).map(function (k) { return MOVE[k]; }); }
   // 선생님이 이 학생에게 펫·꼬리를 열어 주었나(서버 반: NET.pwo, 게임 페이지·다른 때: 기기 기억 plaza.pwo {누구: 1|0})
   function teacherOpen() {
     try { if (window.NET && NET.online && NET.pwo != null) return !!NET.pwo; } catch (e) {}
@@ -131,7 +148,7 @@
     fire();
     return true;
   }
-  // 선물 꼬리: 꼬리를 하나라도 연 학생(카드 코드 월드 승부의 방 도전 성공)만 상자에서 나와요. 선생님은 모두 가진 것처럼 미리 보기
+  // 선물 꼬리: 승부의 방 도전에 한 번이라도 성공한 학생(또는 선생님이 열어 준 학생)만 상자에서 나와요. 선생님은 모두 가진 것처럼 미리 보기
   function trailsOn() { return giftOpen(); }
   function ownTrails() { if (isT()) return TRAILS.map(function (t) { return t[0]; }); var v = jget("plaza.trails", []); return Array.isArray(v) ? v.filter(function (i) { return TRAIL[i]; }) : []; }
   function giveTrail(id) {
@@ -164,10 +181,10 @@
   function petCatalog() { return petsOn() ? PET : null; }
   // 지금 켠 효과(내 화면·친구 화면이 같은 것을 그림). 열린 것만
   function active() {
-    var u = unlocked(), p = prefs(), out = { dash: 0, jump: 0, foot: 0, trail: "", pet: "" };
+    var m = moves(), p = prefs(), out = { dash: 0, jump: 0, foot: 0, trail: "", pet: "" };
     if (p.dash !== 0) out.dash = 1; // 대시는 모든 학생에게 처음부터(2026-12-16 선생님: "학생들도 대시 능력은 열어 줘")
-    if (u.pyramid_run && p.jump !== 0) out.jump = 1;
-    if (u.sarang && p.foot !== 0) out.foot = 1;
+    if (m.jump && p.jump !== 0) out.jump = 1; // 승부의 방 1번 성공(2026-12-17)
+    if (m.foot && p.foot !== 0) out.foot = 1; // 승부의 방 2번 성공
     var tw = p.trail;
     // 꼬리는 옷장 「🌈 꼬리」 칸에서 고른 것만(고른 적이 없으면 꺼짐 — 2026-12-10 선생님: "항상 옷장에서")
     if (tw && TRAIL[tw] && ownTrails().indexOf(tw) >= 0) out.trail = TRAIL[tw].t; // 가진 꼬리만(선물 상자로 받은 것)
@@ -180,11 +197,11 @@
   function fire() { subs.forEach(function (f) { try { f(); } catch (e) {} }); }
 
   window.PLAZA_POWERS = {
-    ABIL: ABIL, ORDER: ORDER, PETS: PETS, PET: PET, TRAILS: TRAILS, TRAIL: TRAIL,
+    ABIL: ABIL, ORDER: ORDER, SPECIAL_P: SPECIAL_P, MOVE: MOVE, MOVE_ORDER: MOVE_ORDER, count: count, movesAt: movesAt, moves: moves, gained: gained, PETS: PETS, PET: PET, TRAILS: TRAILS, TRAIL: TRAIL,
     trailsOn: trailsOn, ownTrails: ownTrails, giveTrail: giveTrail, trailCatalog: trailCatalog, trailItem: function (id) { return TRAIL[id] || null; }, newMark: newMark, trailMark: trailMark,
     // 옷장 「✨ 특별 능력」 칸을 보일지: 꼬리가 아닌 능력(대시·점프·발자국·펫)이 하나라도 열렸나. 꼬리는 따로 「🌈 꼬리」 칸(늘 보임)
     free: function (w) { return !!FREE[w]; },
-    anyOpen: function () { return true; /* 대시는 모두에게 열려 있어서 「✨ 특별 능력」 칸은 늘 보여요(2026-12-16) */ if (isT() || ownPets().length) return true; var u = unlocked(); return Object.keys(u).some(function (w) { return ABIL[w] && ABIL[w].kind !== "gift"; }) || giftOpen(); },
+    anyOpen: function () { return true; /* 대시는 모두에게 열려 있어서 「✨ 특별 능력」 칸은 늘 보여요(2026-12-16) */ },
     giftOpen: giftOpen, teacherOpen: teacherOpen, setTeacherOpen: setTeacherOpen,
     isT: isT, who: who, unlocked: unlocked, has: has, petsOn: petsOn, cacheUnlock: cacheUnlock,
     prefs: prefs, setPref: setPref, ownPets: ownPets, givePet: givePet, firstPet: firstPet, petCatalog: petCatalog,

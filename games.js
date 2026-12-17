@@ -890,7 +890,7 @@
   function isT() { return !!(window.PLAZA_GAMES && PLAZA_GAMES.isTeacher && PLAZA_GAMES.isTeacher()); }
   function canShow() {
     var g = G();
-    if (!g || !g.S || !g.Y || !g.tp || isT()) return false;
+    if (!g || !g.S || !g.Y || !g.tp) return false; // 선생님에게도 보여요(2026-12-17 선생님: "학생들한테 뜨는 버튼이 선생님한테는 안 떠")
     var s = document.getElementById("start");
     if (s && !s.hidden) return false;
     var c = document.getElementById("count");

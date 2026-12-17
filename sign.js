@@ -34,7 +34,10 @@
   //  — 저장소가 막힌 기기·창(앱 안 미리 보기 등)에서는 읽을 때마다 빈 기록이 와서, 코인은 줄었는데 뽑은 것은 잊어 같은 것이 다시 나왔음)
   var MEM = null;
   function local() { if (!MEM) MEM = clean(jget("plaza.plq", null)); return clean(MEM); }
-  function me() { return online() ? clean(NET.plqMe) : local(); }
+  var ALL7 = [1, 2, 3, 4, 5, 6, 7];
+  // 선생님(서버 반, 선생님 집이 있을 때)은 간판·집 모양이 모두 열려 있어요(2026-12-17 선생님: "선생님은 관리자 모드라서 모든 게 다 열려 있게")
+  function tAll() { return isT() && NET.myPlot != null; }
+  function me() { if (tAll()) { var q = NET.plqMe || {}; return clean({ own: ALL7, ho: ALL7, s: q.s, c: q.c, h: q.h }); } return online() ? clean(NET.plqMe) : local(); }
   function setMe(p) {
     p = clean(p);
     if (online()) {
@@ -101,7 +104,7 @@
   function canShow() {
     var go = window.PLAZA_GO_CENTER && PLAZA_GO_CENTER.el;
     var g = G();
-    if (!(go && !go.hidden && go.getClientRects().length && g && g.D && !isT())) return false;
+    if (!(go && !go.hidden && go.getClientRects().length && g && g.D && (!isT() || tAll()))) return false;
     // 움직이는 화면을 가리지 않게 내 집 근처에 왔을 때만(2026-12-03 선생님)
     var h = g.D.filter(function (x) { return x.mine; })[0], Y = g.Y;
     if (!h || !Y || Y.hidden || (g.S && g.S.loc && g.S.loc !== "village")) return false;
@@ -196,11 +199,12 @@
     }
     [].forEach.call(cl.children, function (b) { b.classList.toggle("on", +b.getAttribute("data-c") === p.c); });
     var left = 7 - p.own.length, cn = coins(), gb = ov.querySelector(".gacha");
+    gb.hidden = tAll(); ov.querySelector(".hg").hidden = tAll();
     gb.textContent = left ? "🎁 간판 뽑기 (코인 " + PLQ_COST + "개)" : "🎉 간판을 모두 모았어요!";
     gb.disabled = busy || !left || cn < PLQ_COST;
     var nt = ov.querySelector(".nt");
     nt.className = "nt" + (msg && msg.ok ? " ok" : "");
-    nt.textContent = msg ? msg.t : left ? (cn >= PLQ_COST ? "내 코인 " + cn + "개 · 아직 없는 간판 " + left + "개 중 하나가 나와요" : "코인 " + PLQ_COST + "개가 필요해요 (지금 " + cn + "개) · 사과로 문제를 풀어 코인을 모아요") : "";
+    nt.textContent = tAll() ? "👩‍🏫 선생님은 간판·집 모양을 모두 쓸 수 있어요" : msg ? msg.t : left ? (cn >= PLQ_COST ? "내 코인 " + cn + "개 · 아직 없는 간판 " + left + "개 중 하나가 나와요" : "코인 " + PLQ_COST + "개가 필요해요 (지금 " + cn + "개) · 사과로 문제를 풀어 코인을 모아요") : "";
     // ---- 집 모양 ----
     var NM = window.PLM ? PLM.NAMES : ["기본 집", "딸기 집", "빵 집", "곰돌이 집", "구름 집", "컵케이크 집", "수박 집", "찻주전자 집"];
     var hs = ov.querySelector(".hs");
@@ -223,7 +227,7 @@
     hb.disabled = busy || !hl || cn < HCOST;
     var hn = ov.querySelector(".hn");
     hn.className = "nt hn" + (hmsg && hmsg.ok ? " ok" : "");
-    hn.textContent = hmsg ? hmsg.t : hl ? (cn >= HCOST ? "아직 없는 집 모양 " + hl + "개 중 하나가 나와요 · 가진 모양은 언제든 바꿀 수 있어요" : "코인 " + HCOST + "개를 모으면 새 집을 뽑아요 · 지금 " + cn + "개") : "";
+    hn.textContent = tAll() ? "" : hmsg ? hmsg.t : hl ? (cn >= HCOST ? "아직 없는 집 모양 " + hl + "개 중 하나가 나와요 · 가진 모양은 언제든 바꿀 수 있어요" : "코인 " + HCOST + "개를 모으면 새 집을 뽑아요 · 지금 " + cn + "개") : "";
   }
   // 기본 집 그림(원래 광장 집: 내 집 지붕 색)
   function basicHouse(cv) {
