@@ -49,6 +49,7 @@
 
   var css = document.createElement("style");
   css.textContent =
+    "#gradeChip{display:none!important}" + // 2026-12-17 선생님: "학년은 1년에 한 번 정하면 그대로라 필요 없어" → 숨김(학년 바꾸기는 👩‍🏫 선생님 판 「🎓 학년」)
     "#gradeChip{position:fixed;left:calc(96px + env(safe-area-inset-left));top:calc(56px + env(safe-area-inset-top));padding:4px 11px;border-radius:999px;font-size:14px;font-weight:900;color:#4b5d75;border:0;font-family:inherit;z-index:5}" +
     "#gradeChip.edit{cursor:pointer;box-shadow:0 0 0 2px #ffc94d inset}" +
     "#gradePick{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(96px + env(safe-area-inset-top));padding:10px;border-radius:16px;z-index:30;max-width:calc(100vw - 20px)}" +

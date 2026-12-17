@@ -198,7 +198,7 @@
         dead = true;
         freeze(false); // 수업 문이 닫히면 얼음도 풀어요(얼음 판이 「수업 시간이 아니에요」를 덮지 않게, 2026-12-01)
         block();
-      } else if (m.t === "recall") startRecall(m.sec | 0);
+      } else if (m.t === "recall") startRecall(m.sec | 0, !!m.cd);
       else if (m.t === "greset") greset(m.g, m.n);
       else if (m.t === "pwopen" && m.v != null && !("ok" in m)) pwoSet(m.v);
       else if (m.t === "removed") removed(m); // 학생 명단(2026-12-06): 선생님이 내 이름을 지움·고침·집을 바꿈
@@ -313,7 +313,7 @@
   // ---------- 2) 모두 광장으로 ----------
   var rc = null,
     rcT = null;
-  function startRecall(sec) {
+  function startRecall(sec, cd) { // cd: 「🏠 광장으로 모두 돌아오기」(2026-12-17) — "N초 후에 광장으로 돌아갑니다"
     clearInterval(rcT);
     if (!sec) {
       if (rc) rc.style.display = "none";
@@ -344,6 +344,7 @@
         return;
       }
       rc.querySelector("[data-n]").textContent = left;
+      rc.firstChild.textContent = cd ? "🏠 " + left + "초 후에 광장으로 돌아갑니다" : "📣 선생님이 불러요! 곧 광장으로 가요";
     };
     tick();
     rcT = setInterval(tick, 200);

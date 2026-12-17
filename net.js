@@ -601,6 +601,7 @@
         if (m.fresh && m.role === "student") NET.forgetName(NET.name); // 학생 명단(2026-12-06): 명단에 처음 오른 이름 → 이 기기에 남은 같은 이름의 옛 기록(지운 학생)을 지움
         NET.hid = m.hid && typeof m.hid === "object" ? m.hid : null; // 그림자 금고 요약(2026-12-06) {월드: [r, 남은 ms]} — games.js hidRec이 이 기기 기록보다 먼저 봄
         NET.hidAt = Date.now();
+        NET.htk = Math.max(0, m.htk | 0); // 선생님이 더 준 승부의 방 도전권(2026-12-17, 옛 서버는 칸 없음 → 0)
         NET.pwo = "pwo" in m ? (m.pwo ? 1 : 0) : null; // 선생님이 펫·꼬리를 열어 줌(2026-12-10, 옛 서버는 칸 없음 → 기기 기억)
         if (m.grade >= 1 && m.grade <= 6 && window.PLAZA_SET_GRADE) PLAZA_SET_GRADE(m.grade, "server"); // 선생님이 정한 우리 반 학년(grade.js)
         else if (m.role === "teacher" && window.PLAZA_GRADE && NET.cloud) { try { NET.cloud.send({ t: "grade", g: PLAZA_GRADE() }); } catch (e) {} } // 반 학년을 아직 안 정했으면 선생님 기기의 학년(🎓 표시)을 반 학년으로(검토)
@@ -689,6 +690,12 @@
       case "g":
         if (NET.G && NET.arena && NET.arena.link) NET.onGroupData(m.m, m.from, "cloud");
         return;
+      case "htk": // 선생님이 나에게 승부의 방 도전권을 줌(2026-12-17)
+        if (m.v != null && !("ok" in m)) {
+          NET.htk = Math.max(0, m.v | 0);
+          if (m.n > 0 && NET.G) try { NET.G.fns.Kt(NET.G.Y, "🗝️ 선생님이 승부의 방 도전권 " + m.n + "개를 주셨어요!", 4); } catch (e) {}
+        }
+        return;
       case "pwopen": // 선생님이 나에게 펫·꼬리 선물 상자를 열어 줌·잠금(2026-12-10)
         if (m.v != null && !("ok" in m)) {
           NET.pwo = m.v ? 1 : 0;
@@ -741,7 +748,7 @@
         if (typeof oldK === "number" && oldK !== m.k && ownerOf(oldK) == null) NET.queueYard(oldK, true);
         return;
       case "recall":
-        NET.startRecall(m.sec | 0);
+        NET.startRecall(m.sec | 0, false, !!m.cd);
         return;
       case "prog":
         var before = NET.prog ? NET.prog.stars : 0;
@@ -2691,8 +2698,28 @@
     }
     NET.updateGatherBtn();
   };
-  NET.startRecall = function (sec, late) {
-    if (sec > 0 && NET.G) { // 광장에 있으면 수를 세지 않고 바로 모여요
+  // 「🏠 광장으로 모두 돌아오기」(2026-12-17 선생님: "누르면 5초 후에 광장으로 돌아갑니다 하고 모두 광장으로"): 광장에 있는 학생도 5초를 센 뒤 모여요(cd)
+  NET.homeAll = function () {
+    if (NET.online) {
+      if (NET.role !== "teacher" || !NET.cloud) return;
+      NET.recallAt = 0;
+      NET.cloud.send({ t: "recall", sec: 5, cd: 1 }); // 서버가 선생님 기기에도 보내 줘요(옛 서버는 cd를 모름 → 광장 학생은 바로 모임)
+      return;
+    }
+    NET.startRecall(5, false, true); // 서버 없는 시험판: 이 화면에서만
+  };
+  NET.startRecall = function (sec, late, cd) {
+    if (!$("recallBox")) {
+      var rb0 = document.createElement("div");
+      rb0.id = "recallBox";
+      rb0.hidden = true;
+      rb0.style.cssText = "position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:58;text-align:center;pointer-events:none";
+      rb0.innerHTML = '<div class="rcT" style="display:inline-block;background:rgba(255,255,255,.95);border-radius:999px;padding:8px 20px;font-size:20px;font-weight:900;color:#d6336c;box-shadow:0 6px 18px rgba(30,60,100,.25)"></div><div id="rcNum" style="font-size:96px;font-weight:900;color:#fff;text-shadow:0 4px 0 #d6336c,0 8px 26px rgba(120,20,60,.45)">5</div>';
+      document.body.appendChild(rb0);
+    }
+    var rcT = $("recallBox").querySelector(".rcT");
+    if (rcT) rcT.textContent = cd ? "🏠 " + sec + "초 후에 광장으로 돌아갑니다" : "📣 모두 광장으로 모여요!";
+    if (sec > 0 && NET.G && !cd) { // 광장에 있으면 수를 세지 않고 바로 모여요
       clearInterval(NET.recallT);
       NET.recallT = null;
       NET.recallLeft = 0;
@@ -2721,11 +2748,13 @@
         NET.recallT = null;
         el.hidden = true;
         NET.updateGatherBtn();
-        NET.gatherNow(false);
+        if (NET.online) NET.gatherNow(false);
+        else if (NET.G) NET.G.fns.ua(); // 서버 없는 시험판: 가짜 친구들을 모으고 나는 무대 앞으로(PLZ_GATHER_ME)
         return;
       }
       if (left !== last) {
         last = left;
+        if (cd && rcT) rcT.textContent = "🏠 " + left + "초 후에 광장으로 돌아갑니다";
         $("rcNum").textContent = left;
         $("rcNum").classList.remove("pop");
         void $("rcNum").offsetWidth;
@@ -2825,6 +2854,18 @@
       NET.sendT = 0;
       if (!quiet) G.fns.Ln("📣 선생님", "모두 광장에 모였어요!", "선생님을 봐요", 5);
     });
+  };
+
+  // 「📣 광장으로 모여라!」(원래 ua) 때 '나'도 광장으로(2026-12-17 선생님: "시험판에서 광장으로 모여라를 누르니 내가 안 보여").
+  // 모이기 동안 카메라는 '나'와 광장 가운데의 중간을 봐서, 멀리 있던 선생님(시험판·진짜 서버 모두)은 화면 밖으로 빠졌어요.
+  // 선생님 = 학생들 앞(무대 쪽, gatherNow와 같은 자리) · 서버 없는 시험판 학생 = 멀리 있을 때만 앞줄로. 서버 반 학생은 gatherNow가 자리를 줘요
+  window.PLZ_GATHER_ME = function () {
+    var G = NET.G;
+    if (!G || !G.Y || !G.tp) return;
+    var Y = G.Y, T = false;
+    try { T = window.PLAZA_GAMES && PLAZA_GAMES.isTeacher ? PLAZA_GAMES.isTeacher() : NET.role === "teacher"; } catch (e) {}
+    if (T) { if (Math.hypot(Y.x - GATHER.tx, Y.z - GATHER.tz) > 1.2) { G.tp(GATHER.tx, GATHER.tz, 0); NET.lastSent = null; } return; }
+    if (!NET.online && Math.hypot(Y.x, Y.z - 6) > 9) G.tp(0, 7.5, Math.PI);
   };
 
   // ---------------------------------------------------------------- 반 별(게임을 깬 횟수)과 광장 변화

@@ -171,7 +171,7 @@
       badges +
       '<div class="gate"><div class="beam"></div><div class="arch"></div><div class="hole"><div class="lf"></div><div class="rt"></div><div class="crack"></div></div><div class="key">🗝️</div></div>' +
       '<div class="tx"><p class="t1">' + (coop ? "협동 게임 3개를 모두 깨서" : "하·중·상을 모두 깨서") + '</p><p class="t2">승부의 방 기회를 얻었습니다!</p>' +
-      '<p class="t3">' + where + '</p><p><span class="t4">' + (coop ? "문마다 기회는 단 한 번뿐이에요" : "기회는 단 한 번뿐이에요") + '</span></p></div>' +
+      '<p class="t3">' + where + '</p><p><span class="t4">' + (coop ? "문마다 도전권 2개를 받아요" : "도전권 2개를 받아요") + '</span></p></div>' +
       "</div><div class=\"tap\">화면을 누르면 계속</div>";
     // 누르기: 장면이 다 나온 뒤에만 닫힘, 뒤의 게임·광장으로 새지 않게
     ["pointerdown", "pointerup", "pointermove", "touchstart", "touchend", "touchmove", "mousedown", "mouseup", "click", "wheel", "contextmenu"].forEach(function (k) {

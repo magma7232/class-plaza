@@ -484,7 +484,7 @@
     try {
       // 서버 반: 서버가 알려 준 기록이 먼저(다른 패드에서 끝낸 금고도 맞게) — 남은 시간은 서버 시계로 잰 ms를 이 기기 시계로 옮김
       var S = window.NET && NET.online && NET.hid && NET.hid[w];
-      if (S && S.length >= 2) return { r: S[0] | 0, dl: S[0] ? 0 : (NET.hidAt || Date.now()) + (+S[1] || 0), srv: 1 };
+      if (S && S.length >= 2) return { r: S[0] | 0, dl: S[0] ? 0 : (NET.hidAt || Date.now()) + (+S[1] || 0), srv: 1, ti: (S[3] | 0) || 1 };
       var who = window.NET && NET.online && NET.name ? String(NET.room || "") + "|" + String(NET.name) : "local";
       var a = JSON.parse(localStorage.getItem("plaza.hidden") || "{}") || {};
       return (a[who] && a[who][w]) || null;
@@ -495,12 +495,16 @@
     if (isTeacher()) return { k: "open" };
     var r = hidRec(T.wid);
     if (r && r.r === 1) return { k: "won" };
-    if (r && (r.r === 2 || (r.dl && r.dl <= Date.now()))) return { k: "lost" };
+    // 도전권 2개(2026-12-17 선생님: "한 번에 못 푸는 학생도 있어서 도전권 2개, 한 번에 성공하면 끝") + 선생님이 더 준 도전권(NET.htk)
+    if (r && (r.r === 2 || (r.dl && r.dl <= Date.now()))) { var tl = hidLeftOf(r); return tl > 0 ? { k: "retry", n: tl } : { k: "lost" }; }
     if (r && r.dl) return { k: "going", left: r.dl - Date.now() };
     if (window.PLAZA_HID_TEST) return { k: "open" };
     var coop = HID_COOP.indexOf(T.wid) >= 0, n = coop ? hidCoopClr() : hidClr(T.wid);
     return n >= 3 ? { k: "open", coop: coop } : n > 0 ? { k: "tease", n: n, coop: coop } : null;
   }
+  var HID_ROUNDS = 2; // 월드마다 도전권(광장서버 HID_ROUNDS, 히든방 main.js와 같게). 선생님은 무제한
+  function hidHtk() { return window.NET && NET.online ? Math.max(0, NET.htk | 0) : 0; } // 선생님이 더 준 도전권(어느 월드에서나)
+  function hidLeftOf(r) { return !r ? HID_ROUNDS : r.r === 1 ? 0 : Math.max(0, HID_ROUNDS - ((r.ti | 0) || 1)) + hidHtk(); }
   var HID_CSS = "margin-top:8px;padding:7px 10px;border-radius:10px;background:#231a3a;color:#f3d9a4;font-size:13px;font-weight:800;line-height:1.35";
   // 승부의 방이 열리는 장면(2026-12-10, hidden_reveal.js): 이 월드의 하·중·상을(협동 3종은 협동 게임 셋을) 다 깼는데 아직 장면을 못 본 학생이 문 앞 창을 열면 한 번.
   //  본 기록 plaza.hidSeen {"이름|월드"}는 게임 쪽(back.js 11번)과 같이 씀. 선생님 기기는 안 나옴(게임 안 👩‍🏫 바로 가기로 볼 수 있음)
@@ -529,21 +533,22 @@
     if (h && h.k === "open") hidReveal(T);
     if (!h) return "";
     if (h.k === "tease") return "<div style='" + HID_CSS + "'>" + (h.coop ? "🗝️ 협동 게임 3개(젤리와 팡·거인과 꼬마·자석 친구)를 모두 깨면 무언가가 열려요 (" : "🗝️ 이 월드의 하·중·상을 모두 깨면 무언가가 열려요 (") + h.n + "/3)</div>";
-    if (h.k === "open") return "<div style='" + HID_CSS + "'>🗝️ 이 월드에 <b>승부의 방</b>이 열렸어요 · 도전은 단 한 번뿐이에요" + (isTeacher() ? " (선생님 점검: 기록 안 함)" : "") + "</div>";
+    if (h.k === "open") return "<div style='" + HID_CSS + "'>🗝️ 이 월드에 <b>승부의 방</b>이 열렸어요 · " + (isTeacher() ? "선생님 점검: 도전권 무제한·기록 안 함" : "<b>도전권 " + (HID_ROUNDS + hidHtk()) + "개</b>") + "</div>";
+    if (h.k === "retry") return "<div style='" + HID_CSS + "'>🗝️ 승부의 방 <b>도전권 " + h.n + "개</b>가 남았어요 · 다시 도전할 수 있어요</div>";
     if (h.k === "going") { var s = Math.max(0, Math.ceil(h.left / 1000)); return "<div style='" + HID_CSS + "'>⏳ 승부의 방 도전 중 · 남은 시간 " + Math.floor(s / 60) + "분 " + (s % 60) + "초</div>"; }
     if (h.k === "won") return "<div style='" + HID_CSS + "'>🗝️ 이 월드의 승부의 방 도전에 성공했어요</div>";
-    return "<div style='" + HID_CSS + ";color:#b8a9d6'>🗝️ 이 월드의 승부의 방은 끝났어요</div>";
+    return "<div style='" + HID_CSS + ";color:#b8a9d6'>🗝️ 이 월드의 승부의 방 도전권을 모두 썼어요</div>";
   }
   // 버튼 목록(아니요 · … · 들어가기)의 들어가기 앞에 금고 단추를 끼움. before = 창을 닫고 상태를 정리하는 함수(창마다 다름)
   function withHid(T, btns, before) {
     var h = hidState(T);
     var again = !!(window.PLAZA_HID_TEST && h && (h.k === "won" || h.k === "lost")); // 혼자 해보는 시험판만: 끝난 금고에도 들어가 「기록 지우고 다시」
-    if (!h || (h.k !== "open" && h.k !== "going" && !again)) return btns;
+    if (!h || (h.k !== "open" && h.k !== "going" && h.k !== "retry" && !again)) return btns;
     var b = {
-      label: h.k === "going" ? "🗝️ 도전으로 돌아가기" : again ? "🗝️ 도전 다시 보기(시험판)" : "🗝️ 승부의 방",
+      label: h.k === "going" ? "🗝️ 도전으로 돌아가기" : again ? "🗝️ 도전 다시 보기(시험판)" : h.k === "retry" ? "🗝️ 다시 도전" : "🗝️ 승부의 방",
       fn: function () {
         try { before && before(); } catch (e) {}
-        var H = { ext: "games/hidden.html", name: "승부의 방", color: 0x7b5ce0, noChar: true, params: { w: T.wid } };
+        var H = { ext: "games/hidden.html", name: "승부의 방", color: 0x7b5ce0, noChar: true, params: { w: T.wid, htk: hidHtk() } };
         try { NET.G.ht.whoosh(); } catch (e) {}
         warp(T, function () { window.PLAZA_GAMES.go(H); });
       },

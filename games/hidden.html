@@ -472,7 +472,7 @@ body[data-sc=scRules] #plazaTeach.solo,#rulesOv.on~#plazaTeach.solo{left:300px!i
   <h1 class="ttl fade" id="introTtl">승부의 방</h1>
   <div class="sub">
     <div class="fade" id="iL1"></div>
-    <div class="fade" id="iL2">이 방에 들어올 수 있는 기회는 <b>단 한 번</b>뿐이에요.</div>
+    <div class="fade" id="iL2">이 방의 <b>도전권은 2개</b>예요. 도전을 시작할 때 1개를 써요.</div>
     <div class="fade" id="iL3">도전에 성공한 사람만이, 무엇을 받는지 알 수 있어요.</div>
   </div>
   <div class="row fade" id="iRow" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button class="btn ghost" data-act="home">광장으로</button><button class="btn pulse" id="toRules">규칙 듣기 ▶</button></div>
@@ -509,7 +509,7 @@ body[data-sc=scRules] #plazaTeach.solo,#rulesOv.on~#plazaTeach.solo{left:300px!i
     <p id="oP1">문제는 <b class="gold">1개</b>입니다.</p>
     <p id="oP2"><b class="gold">세 번</b>을 틀리면 도전에 실패합니다.</p>
     <p id="oP3">제한 시간은 <b class="gold">15분</b>입니다.</p>
-    <p id="oP4">도전에 실패하면 <b class="gold">다시 도전할 수 없습니다.</b></p>
+    <p id="oP4">남은 <b class="gold">도전권 2개</b> · 도전을 시작할 때 1개를 써요.</p>
     <div class="row" style="margin-top:18px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button class="btn ghost" data-act="home">광장으로 돌아가기</button><button class="btn ghost" id="oRules">튜토리얼 복습하기</button><button class="btn red" id="oStart">도전</button></div>
   </div>
 </section>
@@ -574,7 +574,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
 <script src="back.js" data-pos="none"></script>
 <script>
 /* 그림자 금고(히든 방) — 2026-12-06
- * 한 월드에서 하·중·상을 모두 깬 학생만, 그 월드에서 딱 한 번 도전하는 카드 코드 방(데블스 플랜의 카드 규칙 같은 느낌).
+ * 한 월드에서 하·중·상을 모두 깬 학생만, 그 월드에서 도전권 2개로(2026-12-17, 한 번에 성공하면 끝 · 선생님이 도전권을 더 줄 수 있음) 도전하는 카드 코드 방(데블스 플랜의 카드 규칙 같은 느낌).
  * 흐름: 들어오는 화면 → 규칙 설명(영상처럼 움직이는 카드) → 연습 금고 → 다짐 → 3·2·1 → 15분 도전(기회 3번) → 성공(코인 35 + 선물 상자 5) / 탈락
  * 기록: 이 기기(localStorage 'plaza.hidden' {누구: {월드: {s, dl, p, r, m, e, gifted}}}) + 서버(back.js 지켜보기 연결로 {t:'hid'})
  *   시작하면 그 자리에서 기회를 쓴 것. 패드를 꺼도 시간은 흐름(끝나는 때 dl을 적어 둠, 서버는 자기 시계로 15분).
@@ -651,7 +651,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
   var $ = function (id) { return document.getElementById(id); };
   var screens = ["scIntro", "scLocked", "scDone", "scRules", "scPrac", "scOath", "scCount", "scGame", "scDiff", "scMulti", "scWin", "scLose"];
   var cur = "";
-  function show(id) { if (id !== "scWin" && typeof rwStop === "function") rwStop(); cur = id; try { document.body.dataset.sc = id; } catch (e) {} screens.forEach(function (s) { var e = $(s); if (e) e.classList.toggle("on", s === id); }); window.dispatchEvent(new Event("resize")); }
+  function show(id) { if (id !== "scWin" && typeof rwStop === "function") rwStop(); if (id === "scOath" && typeof oathText === "function") try { oathText(); } catch (e) {} cur = id; try { document.body.dataset.sc = id; } catch (e) {} screens.forEach(function (s) { var e = $(s); if (e) e.classList.toggle("on", s === id); }); window.dispatchEvent(new Event("resize")); }
   var tt = null;
   function toast(t, bad, ms) { var e = $("toast"); e.innerHTML = t; e.className = "toast in" + (bad ? " bad" : ""); clearTimeout(tt); tt = setTimeout(function () { e.className = "toast" + (bad ? " bad" : ""); }, ms || 2600); }
   function ask(title, body, buttons) {
@@ -720,7 +720,21 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
   function rec() { if (isT()) return TREC; var a = recAll(); return (a[RKEY] && a[RKEY][W]) || null; }
   function setRec(r) { if (isT()) { TREC = r; return; } var a = recAll(); (a[RKEY] = a[RKEY] && typeof a[RKEY] === "object" ? a[RKEY] : {})[W] = r; lsPut("plaza.hidden", a); }
   var srvUsed = [];
-  function usedP() { var a = recAll()[RKEY] || {}, o = srvUsed.slice(); for (var k in a) if (k !== W && a[k] && a[k].p) o.push(a[k].p); return o; }
+  function usedP() { var a = recAll()[RKEY] || {}, o = srvUsed.slice(); for (var k in a) if (k !== W && a[k] && a[k].p) o.push(a[k].p); var r = rec(); if (r && !isT()) { if (r.p) o.push(r.p); if (Array.isArray(r.u)) o = o.concat(r.u); } return o; }
+  // ---------- 도전권(2026-12-17 선생님: "한 번에 잘 못 풀기도 해서 도전권 2개, 한 번에 성공하면 끝 · 선생님은 도전권을 더 줄 수 있게") ----------
+  // 월드마다 도전권 2개(도전을 시작할 때 1개). 2개를 다 쓰면 선생님이 준 도전권(HTK, 서버 rec.htk — 어느 월드에서나)에서 1개.
+  // 기록 r.ti = 몇 번째 도전(없으면 1), r.u = 앞 도전 문제(같은 문제를 또 안 냄). 선생님 기기는 무제한(기록 안 함)
+  var ROUNDS = 2, HTK = Math.max(0, parseInt(Q.get("htk"), 10) || 0), NOTK = false;
+  function tiOf(r) { return r ? (r.ti | 0) || 1 : 0; }
+  function ticketsLeft(r) { return !r ? ROUNDS : r.r === 1 ? 0 : Math.max(0, ROUNDS - tiOf(r)) + HTK; }
+  function canRetry(r) { return !!(r && r.r === 2 && ticketsLeft(r) > 0); }
+  function nextRec(o) { var r = rec(); if (isT() || !r) return Object.assign(o, { ti: 1 }); return Object.assign(o, { ti: tiOf(r) + 1, u: (Array.isArray(r.u) ? r.u : []).concat(r.p ? [r.p] : []).slice(-4) }); }
+  function tkB(n) { return "<b class='gold'>도전권 " + n + "개</b>"; }
+  function noTicket() {
+    NOTK = true;
+    try { stopGame(); } catch (e) {}
+    ask("도전권이 없어요", "<p>이 승부의 방 도전권을 모두 썼어요.</p><p>선생님께 도전권을 받으면 다시 도전할 수 있어요.</p>", [{ label: "광장으로", fn: home }]);
+  }
   var SRV = { on: !!(ROOM && Q.get("ticket")) && !isT(), last: null, pend: null, qT: 0 };
   function srvSend(o) { if (!SRV.on || !window.PLAZA_WATCH) return false; o.t = "hid"; o.w = W; return PLAZA_WATCH.send(o); }
   function want(a, extra) { if (!SRV.on) return; SRV.pend = Object.assign({ a: a }, extra || {}); srvSend(Object.assign({}, SRV.pend)); }
@@ -734,16 +748,26 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     if (m.w !== W || m.tch) return;
     SRV.last = m;
     if (Array.isArray(m.used)) srvUsed = m.used.filter(function (x) { return typeof x === "string"; });
-    var h = m.h, r = rec();
+    var h = m.h, r = rec(), lt = tiOf(r), st = h ? (h.ti | 0) || 1 : 0;
+    if (typeof m.htk === "number") HTK = Math.max(0, m.htk | 0);
+    if (m.noticket && SRV.pend && SRV.pend.a === "start") { // 서버: 도전권이 없어 시작 못 함 → 이 기기 기록을 서버 기록으로 되돌림
+      SRV.pend = null;
+      if (h) setRec({ s: Date.now(), dl: Date.now(), p: h.p, r: h.r | 0, m: h.m | 0, e: h.e || Date.now(), ti: st });
+      else { var a0 = recAll(); if (a0[RKEY]) delete a0[RKEY][W]; lsPut("plaza.hidden", a0); }
+      return noTicket();
+    }
+    if (r && !r.r && lt > st && SRV.pend && SRV.pend.a === "start") return; // 이 도전을 서버가 아직 못 받음(편지를 다시 보냄)
+    if (h && st > lt) r = null; // 다른 패드에서 다음 도전을 시작함: 서버 기록으로 새로
     if (SRV.pend) { // 서버가 받아 적었으면 그만 보내요
       var p = SRV.pend;
-      if (h && ((p.a === "start") || (p.a === "miss" && (h.m | 0) >= p.n) || (p.a === "win" && h.r === 1) || (p.a === "lose" && h.r))) SRV.pend = null;
+      if (h && ((p.a === "start" && st >= ((p.k | 0) || 1)) || (p.a === "miss" && (h.m | 0) >= p.n) || (p.a === "win" && h.r === 1) || (p.a === "lose" && h.r))) SRV.pend = null;
       if (h && h.r === 2 && p.a === "win") SRV.pend = null; // 서버가 이미 탈락으로 적음(시간이 지난 뒤 성공 편지)
       if (h && h.r) SRV.pend = null; // 서버가 이미 끝낸 금고(시간·다른 패드): 틀림 편지를 계속 다시 보내지 않게(검토)
     }
-    if (!h) { if (r && !r.r && !SRV.pend) want("start", { p: r.p }); return; } // 이 기기에서 먼저 시작했는데 서버가 모름
+    if (!h) { if (r && !r.r && !SRV.pend) want("start", { p: r.p, k: tiOf(r) }); return; } // 이 기기에서 먼저 시작했는데 서버가 모름
     // 서버 기록을 이 기기에 맞춤(다른 패드에서 시작했어도 같은 문제·같은 시계)
     var nr = Object.assign({}, r || {});
+    nr.ti = st;
     if (!r || r.p !== h.p) { nr.p = h.p; nr.s = Date.now(); if (DIFF) { nr.rs = [Date.now() - (LIMIT - (m.left | 0)) + 2900]; nr.mk = [[], [], []]; } } // 다른 패드에서 시작한 금고: 그 시각으로 라운드 시간표
     if (!h.r) nr.dl = Date.now() + (m.left | 0);
     nr.m = Math.max(nr.m | 0, h.m | 0);
@@ -1211,11 +1235,20 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
   $("oRules").onclick = function () { snd("tap"); openRules(false, "oath"); };
   $("oStart").onclick = function () {
     snd("heart");
-    ask("도전할 준비가 되었나요?", "", [
+    var n0 = ticketsLeft(rec()), free = isT() || TEST;
+    ask("도전할 준비가 되었나요?", free ? "" : "<p>시작하면 도전권 1개를 써요. (남은 " + tkB(n0) + ")</p>", [
       { label: "아직입니다", cls: "ghost" },
-      { label: "시작", cls: "red", fn: DIFF ? dBegin : MULTI ? mBegin : begin },
+      { label: "시작", cls: "red", fn: function () {
+        var r = rec(); if (r && !isT() && !canRetry(r)) return r.r === 2 ? noTicket() : route(true);
+        (DIFF ? dBegin : MULTI ? mBegin : begin)();
+      } },
     ]);
   };
+  // 다짐 화면 글: 남은 도전권(2026-12-17)
+  function oathText() {
+    var n = ticketsLeft(rec());
+    $("oP4").innerHTML = isT() ? "선생님은 도전권 없이 몇 번이든 할 수 있어요." : "남은 " + tkB(n) + " · 도전을 시작할 때 1개를 써요." + (n === 1 ? " <b>마지막 도전권</b>이에요." : "");
+  }
   function pickProblem() {
     var fixed = probById(Q.get("hp")); if (fixed) return fixed;
     var g = grade(), L = (D.probs || {})[g] || [], used = usedP();
@@ -1224,15 +1257,16 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     return Object.assign({ g: g, id: g + "-" + p.no }, p);
   }
   function begin() {
-    var r = rec(); if (r && !isT()) return route(true); // 다른 창에서 이미 시작
-    var p = pickProblem(), now = Date.now();
-    setRec({ s: now, dl: now + LIMIT, p: p.id, r: 0, m: 0 });
-    want("start", { p: p.id });
+    var r = rec(); if (r && !isT() && !canRetry(r)) return route(true); // 다른 창에서 이미 시작
+    var p = pickProblem(), now = Date.now(), nr = nextRec({ s: now, dl: now + LIMIT, p: p.id, r: 0, m: 0 });
+    setRec(nr);
+    want("start", { p: p.id, k: nr.ti });
     countdown(function () { startGame(); });
   }
   function countdown(cb) {
     show("scCount"); var n = 3, el = $("cNum");
-    (function tick() { if (n === 0) { cb(); return; } el.textContent = n; el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; snd(n === 1 ? "boom" : "heart"); n--; setTimeout(tick, 950); })();
+    NOTK = false;
+    (function tick() { if (NOTK) return; if (n === 0) { cb(); return; } el.textContent = n; el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; snd(n === 1 ? "boom" : "heart"); n--; setTimeout(tick, 950); })();
   }
 
   // ---------- 진짜 도전 ----------
@@ -1525,6 +1559,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     stopGame(); snd("no");
     $("lsTtl").textContent = why === "time" ? "시간이 모두 지났어요" : why === "score" ? "아쉽게 점수가 모자랐어요" : "도전 실패";
     $("lsTxt").textContent = why === "time" ? (MULTI ? "15분 안에 " + MCFG.n + "문제를 모두 풀지 못했어요." : "15분 안에 비밀번호를 찾지 못했어요.") + " 이번 도전은 여기까지예요." : why === "score" ? "3라운드 합계 " + ((r && r.tot) | 0) + "점 — " + D_GOAL + "점이 넘어야 금고가 열려요. 이번 도전은 여기까지예요." : (MULTI === "fence" ? "정답 확인 3번을 모두 썼어요. 이번 도전은 여기까지예요." : MULTI ? "3번 틀렸어요. 이번 도전은 여기까지예요." : "") || "금고 열기 기회 3번을 모두 썼어요. 이번 도전은 여기까지예요.";
+    if (!isT()) { var n1 = ticketsLeft(rec()); $("lsTxt").textContent += n1 > 0 ? " 남은 도전권 " + n1 + "개 · 광장의 문에서 다시 도전할 수 있어요." : " 도전권을 모두 썼어요."; }
     show("scLose");
   }
 
@@ -1540,9 +1575,14 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
       if (cur === "scWin" || cur === "scLose") return; // 방금 끝난 화면은 그대로
       if (DIFF && cur === "scDiff" && DG.st === "fin") return; // 3라운드 결과를 보는 중(「금고 열기 ▶」·「결과 보기 ▶」를 누를 때까지)
       if (ending && (cur === "scGame")) return;
+      if (canRetry(r) && !isT()) { // 앞 도전이 탈락했고 도전권이 남음: 다음 도전(처음 화면부터)
+        if (["scIntro", "scRules", "scPrac", "scOath", "scCount"].indexOf(cur) >= 0) return;
+        stopGame();
+        return intro();
+      }
       stopGame();
       $("dnTtl").textContent = r.r === 1 ? "이미 성공한 도전" : "이미 끝난 도전";
-      $("dnTxt").innerHTML = r.r === 1 ? (day(r.e) + "에 " + WN + "의 승부의 방 도전에 성공했어요! 🎉<br>도전은 월드마다 한 번뿐이에요.") : (day(r.e) + "에 " + WN + "의 승부의 방에 참여했어요.<br>도전은 월드마다 한 번뿐이에요.");
+      $("dnTxt").innerHTML = r.r === 1 ? (day(r.e) + "에 " + WN + "의 승부의 방 도전에 성공했어요! 🎉<br>성공한 승부의 방은 다시 도전하지 않아요.") : (day(r.e) + "에 " + WN + "의 승부의 방 도전권을 모두 썼어요.<br>선생님께 도전권을 받으면 다시 도전할 수 있어요.");
       $("dnReset").hidden = !TEST;
       show("scDone");
       if (r.r === 1 && !r.gifted && !isT()) giveGifts(function (ids) { if (ids.length) toast("받지 못했던 선물 상자 " + ids.length + "개가 들어왔어요!"); });
@@ -1570,6 +1610,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
   function intro() {
     show("scIntro");
     $("iL1").innerHTML = "<b>" + WN + "</b>의 하·중·상을 모두 깬 사람에게만 열리는 방.";
+    var r2 = rec(); $("iL2").innerHTML = isT() ? "이 방의 <b>도전권은 2개</b>예요. (선생님은 무제한)" : r2 && r2.r === 2 ? "남은 <b>도전권 " + ticketsLeft(r2) + "개</b> · 다시 도전할 수 있어요." : "이 방의 <b>도전권은 2개</b>예요. 도전을 시작할 때 1개를 써요.";
     ["introVault", "introTtl", "iL1", "iL2", "iL3", "iRow"].forEach(function (id, i) { var e = $(id); e.classList.remove("in"); setTimeout(function () { e.classList.add("in"); if (i === 1) snd("boom"); }, [250, 850, 1650, 2250, 2850, 3450][i]); });
   }
   $("toRules").onclick = function () { snd("tap"); ac(); openRules(false); };
@@ -1577,7 +1618,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
   $("gExit").onclick = function () { // 나가도 시간은 흐르고, 15분 안에 다시 들어오면 이어서(한 번뿐인 기회는 이미 씀)
     snd("tap");
     var r = rec(), left = r ? r.dl - Date.now() : 0;
-    ask("정말 나갈까요?", "<p>나가도 <b class='gold'>시간은 계속 흘러요</b>(남은 시간 " + fmt(left) + ").</p><p>시간 안에 다시 들어오면 이어서 할 수 있지만, 시간이 지나면 다시 도전할 수 없어요.</p>", [
+    ask("정말 나갈까요?", "<p>나가도 <b class='gold'>시간은 계속 흘러요</b>(남은 시간 " + fmt(left) + ").</p><p>시간 안에 다시 들어오면 이어서 할 수 있지만, 시간이 지나면 이번 도전은 실패로 끝나요.</p>", [
       { label: "계속 풀래요", cls: "" },
       { label: "나가기", cls: "ghost", fn: home },
     ]);
@@ -1622,6 +1663,8 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
   function dPick() {
     var fx = (Q.get("hds") || "").split(",").map(function (x) { return parseInt(x, 10); }).filter(function (n) { return dSet(n); });
     var pool = DSETS.map(function (s) { return s.id; }).filter(function (n) { return fx.indexOf(n) < 0; }), o = fx.slice(0, D_ROUNDS);
+    var r0 = rec(), prev = []; try { if (r0 && r0.p && !isT()) prev = dSetsOf(r0.p).map(function (s) { return s.id; }); } catch (e) {} // 두 번째 도전은 첫 도전 그림을 빼고(2026-12-17)
+    if (pool.length - prev.length >= D_ROUNDS) pool = pool.filter(function (n) { return prev.indexOf(n) < 0; });
     while (o.length < D_ROUNDS && pool.length) o.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     return o;
   }
@@ -1867,7 +1910,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
 
   // ---------- 진짜 도전 ----------
   function dBegin() {
-    var r = rec(); if (r && !isT()) return route(true);
+    var r = rec(); if (r && !isT() && !canRetry(r)) return route(true);
     var ids = dPick(), now = Date.now(), p = dCode(ids);
     if (ids.length < D_ROUNDS) return toast("그림을 찾지 못했어요", true);
     var S = dSetsOf(p);
@@ -1876,8 +1919,9 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     dReady(S, function () { // 그림을 받은 뒤 시작(기회는 이때 씀)
       if (cur !== "scCount") return;
       var t = Date.now();
-      setRec({ s: t, dl: t + LIMIT, p: p, r: 0, m: 0, rs: [t + 2900], mk: [[], [], []] });
-      want("start", { p: p });
+      var nr = nextRec({ s: t, dl: t + LIMIT, p: p, r: 0, m: 0, rs: [t + 2900], mk: [[], [], []] });
+      setRec(nr);
+      want("start", { p: p, k: nr.ti });
       countdown(function () { dStart(); });
     });
   }
@@ -2336,10 +2380,10 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
 
   // ---------- 진짜 도전 ----------
   function mBegin() {
-    var r = rec(); if (r && !isT()) return route(true);
-    var p = mPick(), now = Date.now();
-    setRec({ s: now, dl: now + LIMIT, p: p, r: 0, m: 0, sv: [], lk: [], wr: [], f: [] });
-    want("start", { p: p });
+    var r = rec(); if (r && !isT() && !canRetry(r)) return route(true);
+    var p = mPick(), now = Date.now(), nr = nextRec({ s: now, dl: now + LIMIT, p: p, r: 0, m: 0, sv: [], lk: [], wr: [], f: [] });
+    setRec(nr);
+    want("start", { p: p, k: nr.ti });
     countdown(function () { mStart(); });
   }
   function mFix(r) { var n = MCFG.n; ["sv", "lk", "wr"].forEach(function (k) { if (!Array.isArray(r[k])) r[k] = []; for (var i = 0; i < n; i++) r[k][i] = +r[k][i] || 0; }); if (!Array.isArray(r.f)) r.f = []; for (var i = 0; i < n; i++) if (!Array.isArray(r.f[i])) r.f[i] = []; return r; }
