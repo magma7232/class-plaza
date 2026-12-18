@@ -13978,7 +13978,7 @@ try {
       for (let k = 0; k < Hi; k++) { const t = Mt[k]; t.fruits && t.bun && !t.bun.length && t.regrowT && C >= t.regrowT && inField(t) && ripenTree(t, C, !1) }
     };
     // 흔들 때(원래 코드 $f가 부름): 이번에 떨어질 사과에 bun 표시. false면 아무것도 안 떨어짐(쉬는 중·빈 나무)
-    HOME.ungold = l => { l.py = 0; if (l.gold) { l.gold = 0; l.col.setHex(l.c0) } CK() && !FREE && ripeInit && (l.grow = HOLD) };   // 다시 나무로 돌아온 사과 자리는 그 나무가 다시 열릴 때까지 빈 채로
+    HOME.ungold = l => { l.py = 0; l.rain = 0; if (l.gold) { l.gold = 0; l.col.setHex(l.c0) } CK() && !FREE && ripeInit && (l.grow = HOLD) };   // 다시 나무로 돌아온 사과 자리는 그 나무가 다시 열릴 때까지 빈 채로
     HOME.bunch = t => {
       if (!t.bun || !CK() || FREE) { t.fruits.forEach(l => l.bun = 1); return !0 }   // 관리하지 않는 나무·예전 방식
       if (!t.bun.length || C < (t.coolT || 0)) return !1;
@@ -13993,6 +13993,24 @@ try {
     // 선생님 특별 능력 「✨ 황금 사과 비」(2026-12-17 선생님: "한 번에 나무에서 모두 황금 사과가 우수수"): 광장 안 사과나무마다 흔들리며 황금 사과 N개가 떨어짐.
     //  떨어질 자리는 안 열린 자리(HOLD)부터 쓰고 모자라면 열린 사과. 남은 뭉텅이는 나무에 남은 사과 수에 맞춰 줄이고(다 떨어지면 REGROW_SEC 뒤 다시 열림 — 뭉텅이가 남았는데 사과가 없어 영영 안 열리지 않게).
     //  줍기는 원래 황금 사과와 같음(HOME.pick → ✨🍎+1). 서버 반은 net.js가 모든 학생 기기에서도 같은 함수를 부름
+    // 2026-12-18 선생님: "황금 사과비는 10초 동안만, 지나면 모두 사라지고 다시 원래대로 사과나무를 흔들어야" — 바닥에 남은(또는 떨어지는 중인) 비 사과는 10초 뒤 반짝 사라지고 그 자리는 나무가 다시 열릴 때까지 빔(ungold)
+    const RAIN_SEC = 10;
+    let rainEnd = 0;
+    const rainTick = () => {
+      if (!rainEnd || C < rainEnd) return;
+      rainEnd = 0;
+      let gone = 0;
+      for (const l of Yo) {
+        if (!l.rain) continue;
+        if (C < l.rain) { rainEnd = rainEnd ? Math.min(rainEnd, l.rain) : l.rain; continue }
+        l.rain = 0;
+        if (l.st !== "fall" && l.st !== "ground") continue;
+        if (gone < 40) fs(l.x, .4, l.z, 3, 16773120, .9);
+        l.st = "gone"; l.timer = .05; gone++;
+      }
+      gone && S.loc === "village" && Kt(Y, "✨ 황금 사과 비가 끝났어요", 1.8);
+    };
+    HOME.rainLeft = () => Yo.filter(l => l.rain && (l.st === "fall" || l.st === "ground")).length;   // 점검용
     HOME.goldRain = (n) => {
       n = n || 3;
       let trees = 0, drops = 0;
@@ -14008,6 +14026,7 @@ try {
         for (const l of pick) {
           if (l.grow < 1) { l.grow = 1; l.py = 0; Yu(t, Ma); const z = Zp[l.k]; fo.set(z[0], z[1], z[2]).applyMatrix4(Ma); l.x = fo.x; l.y = fo.y; l.z = fo.z }
           l.bun = 0; l.st = "fall"; l.vy = 1.2 + Math.random() * 1.4;
+          l.rain = C + RAIN_SEC; rainEnd = Math.max(rainEnd, l.rain);   // 10초 뒤 못 주운 것은 사라짐
           if (!l.gold && l.col) { l.gold = 1; l.c0 = l.col.getHex(); l.col.setHex(16762920) }
           const u = t.x + (Math.random() * 2.8 - 1.4), m = t.z + (1 + Math.random()) * t.s;
           l.vx = (u - l.x) / .55; l.vz = (m - l.z) / .55;
@@ -14088,6 +14107,7 @@ try {
     };
     HOME.tick = dt => {
       ripeTick();
+      rainTick();
       hmRec = null;   // 방 짓기(Jo)는 한 번에 끝나므로 여기서는 언제나 비어 있어야 함(짓다가 오류가 나도 끌기 미리 보기가 3D 자리로 새지 않게)
       thQ.length && thTick();
       if (!hmArmed && (S.loc === "room" || S.deco === "room")) { hmArmed = !0; Jo(Wi.room) }   // 처음 방에 들어가면 트리포 가구를 받기 시작

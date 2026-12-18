@@ -2708,7 +2708,7 @@
     var G = NET.G;
     if (!G || !window.HOME || !HOME.goldRain) return;
     HOME.goldRain(3);
-    if (G.S && G.S.loc === "village") try { G.fns.Ln("✨ 황금 사과 비", NET.role === "teacher" ? "사과나무마다 황금 사과가 떨어졌어요!" : "선생님이 황금 사과 비를 내려 주셨어요!", "사과나무 밑을 돌아다니며 황금 사과를 주워요", 6); } catch (e) {}
+    if (G.S && G.S.loc === "village") try { G.fns.Ln("✨ 황금 사과 비", NET.role === "teacher" ? "사과나무마다 황금 사과가 떨어졌어요!" : "선생님이 황금 사과 비를 내려 주셨어요!", "10초 안에 주워요!", 6); } catch (e) {}
   };
   // 「🏠 광장으로 모두 돌아오기」(2026-12-17 선생님: "누르면 5초 후에 광장으로 돌아갑니다 하고 모두 광장으로"): 광장에 있는 학생도 5초를 센 뒤 모여요(cd)
   NET.homeAll = function () {

@@ -95,7 +95,7 @@
     if (!g || !isT() || Date.now() - grAt < 10000) return;
     grAt = Date.now();
     if (window.NET && NET.online && NET.goldRain) NET.goldRain(true);
-    else if (window.HOME && HOME.goldRain) { HOME.goldRain(3); try { g.fns.Ln("✨ 황금 사과 비", "사과나무마다 황금 사과가 떨어졌어요!", "주우면 황금 사과 문제(✨🍎)가 생겨요", 6); } catch (e) {} }
+    else if (window.HOME && HOME.goldRain) { HOME.goldRain(3); try { g.fns.Ln("✨ 황금 사과 비", "사과나무마다 황금 사과가 떨어졌어요!", "10초 안에 주워요!", 6); } catch (e) {} }
     if (bGr) { bGr.disabled = true; bGr.style.opacity = ".5"; setTimeout(function () { if (bGr) { bGr.disabled = false; bGr.style.opacity = "1"; } }, 10000); }
   }
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
