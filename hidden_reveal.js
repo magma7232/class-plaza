@@ -10,7 +10,7 @@
   if (window.PLAZA_HID_REVEAL) return;
   var NAMES = {
     sarang: "사랑둥이 대모험", heart: "하트 특공대", jelly: "젤리와 팡", giant: "거인과 꼬마", magnet: "자석 친구",
-    pyramid_run: "피라미드 대탈출", jangteo3d: "오늘은 내가 요리사!", castle: "꿈빛 성 탐정단", starlight: "하트별 구조대", island: "하트섬 원정대",
+    pyramid_run: "피라미드 대탈출", jangteo3d: "오늘은 내가 요리사!", castle: "꿈빛 성 탐정단", starlight: "하트별 구조대", island: "하트섬 원정대", cards: "하트 카드 대결",
   };
   var FONT = "font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;";
   var CSS =
@@ -41,6 +41,7 @@
     "font-style:normal;font-size:min(4.6vmin,28px);display:flex;align-items:center;justify-content:center;transform:scale(0);box-shadow:0 0 1.6vmin rgba(255,216,74,.9)}" +
     "#hrOv .bd.on i{animation:hrPop .4s .25s cubic-bezier(.3,1.6,.5,1) forwards}" +
     // 협동 3종 도장: 게임 그림 + 아래 이름
+    "#hrOv .badges.l5{gap:2vmin}#hrOv .badges.l5 .bd{width:min(11vmin,72px);height:min(11vmin,72px);font-size:min(5.6vmin,34px)}" +
     "#hrOv .badges.co{gap:5vmin}#hrOv .badges.co .bd{font-size:min(7vmin,44px);margin-bottom:min(4.6vmin,28px)}" +
     "#hrOv .bd b{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:min(1.4vmin,9px);white-space:nowrap;font-size:min(3.3vmin,17px);font-weight:900;color:#f3e8ff;text-shadow:0 .3vmin .8vmin #000}" +
     // 문
@@ -153,7 +154,7 @@
     if (!document.getElementById("hrCss")) { var st = document.createElement("style"); st.id = "hrCss"; st.textContent = CSS; (document.head || document.documentElement).appendChild(st); }
     var nm = opt.name || NAMES[opt.w] || "이 월드";
     // 협동 3종(opt.coop, 2026-12-10): 하·중·상 도장 대신 세 게임 도장, 글도 '협동 게임 3개를 모두 깨서'. 금고는 세 문에 하나씩
-    var coop = !!opt.coop;
+    var coop = !!opt.coop, lv5 = opt.w === "cards";   // 하트 카드 대결(2026-12-20): 하·중·상 대신 1~5단계
     var where = coop
       ? (opt.where === "door" ? "협동 게임 문에서 「🗝️ 승부의 방」을 눌러요" : "광장의 <b>협동 게임 문</b>에서 도전할 수 있어요")
       : opt.where === "door"
@@ -161,6 +162,7 @@
       : "광장의 <b>「" + esc(nm) + "」</b> 문에서 도전할 수 있어요";
     var badges = coop
       ? '<div class="badges co"><div class="bd" style="background:#e8a400">🍯<i>✔</i><b>젤리와 팡</b></div><div class="bd" style="background:#7b5ce0">👣<i>✔</i><b>거인과 꼬마</b></div><div class="bd" style="background:#1c7ed6">🧲<i>✔</i><b>자석 친구</b></div></div>'
+      : lv5 ? '<div class="badges l5">' + ["#2f9e44", "#1c7ed6", "#9c36b5", "#e8590c", "#c92a2a"].map(function (c, k) { return '<div class="bd" style="background:' + c + '">' + (k + 1) + '<i>✔</i></div>'; }).join("") + "</div>"
       : '<div class="badges"><div class="bd" style="background:#2f9e44">하<i>✔</i></div><div class="bd" style="background:#1c7ed6">중<i>✔</i></div><div class="bd" style="background:#9c36b5">상<i>✔</i></div></div>';
     done = opt.onDone || null;
     ov = document.createElement("div"); ov.id = "hrOv";
@@ -170,7 +172,7 @@
       '<div class="stage' + (coop ? ' co' : '') + '">' +
       badges +
       '<div class="gate"><div class="beam"></div><div class="arch"></div><div class="hole"><div class="lf"></div><div class="rt"></div><div class="crack"></div></div><div class="key">🗝️</div></div>' +
-      '<div class="tx"><p class="t1">' + (coop ? "협동 게임 3개를 모두 깨서" : "하·중·상을 모두 깨서") + '</p><p class="t2">승부의 방 기회를 얻었습니다!</p>' +
+      '<div class="tx"><p class="t1">' + (coop ? "협동 게임 3개를 모두 깨서" : lv5 ? "1~5단계를 모두 깨서" : "하·중·상을 모두 깨서") + '</p><p class="t2">승부의 방 기회를 얻었습니다!</p>' +
       '<p class="t3">' + where + '</p><p><span class="t4">' + (coop ? "문마다 도전권 2개를 받아요" : "도전권 2개를 받아요") + '</span></p></div>' +
       "</div><div class=\"tap\">화면을 누르면 계속</div>";
     // 누르기: 장면이 다 나온 뒤에만 닫힘, 뒤의 게임·광장으로 새지 않게
@@ -184,7 +186,8 @@
     requestAnimationFrame(function () { ov && ov.classList.add("in"); });
     droneOn();
     var bds = ov.querySelectorAll(".bd");
-    [0, 1, 2].forEach(function (k) { later(500 + k * 420, function () { if (!ov) return; bds[k].classList.add("on"); tone([523, 659, 784][k], 0, 0.5, 0.18, "triangle"); tone([1046, 1318, 1568][k], 0.25, 0.35, 0.08); }); });
+    var gap = bds.length > 3 ? 280 : 420;   // 1~5단계(카드 대결)는 다섯 개를 조금 빨리
+    [].forEach.call(bds, function (e, k) { later(500 + k * gap, function () { if (!ov) return; e.classList.add("on"); tone([523, 587, 659, 784, 880][k] || 880, 0, 0.5, 0.18, "triangle"); tone([1046, 1175, 1318, 1568, 1760][k] || 1760, 0.25, 0.35, 0.08); }); });
     later(1950, function () { var b = q(".badges"); b && b.classList.add("up"); var g = q(".gate"); g && g.classList.add("on"); tone(98, 0, 1.6, 0.22, "sine", 70); });
     later(2900, function () { var g = q(".gate"); g && g.classList.add("glow"); tone(880, 0, 0.9, 0.05, "sine", 1760); });
     later(3400, function () { var g = q(".gate"); if (!g) return; g.classList.add("open"); creak(); var f = q(".fl"); f && f.classList.add("on"); });

@@ -914,7 +914,7 @@
     var me = document.currentScript;
     if (!me || !me.src) return;
     var SRC = new URL("../hidden_reveal.js", me.src).href;
-    var HID = ["sarang", "heart", "pyramid_run", "jangteo3d", "castle", "starlight", "island"];   // 승부의 방이 있는 월드(2026-12-17 선생님: 젤리와 팡·거인과 꼬마·자석 친구는 미니게임이라 승부의 방 없음)
+    var HID = ["sarang", "heart", "pyramid_run", "jangteo3d", "castle", "starlight", "island", "cards"];   // 2026-12-20 하트 카드 대결 = 칠교판 놀이(1~5단계를 모두 이기면)   // 승부의 방이 있는 월드(2026-12-17 선생님: 젤리와 팡·거인과 꼬마·자석 친구는 미니게임이라 승부의 방 없음)
     var q = new URLSearchParams(location.search);
     var parts = location.pathname.split("/").filter(Boolean);
     var WK = (parts[parts.length - 1] || "").replace(/\.html?$/i, "");
@@ -931,6 +931,12 @@
       var any = function (o) { return !!(o && typeof o === "object" && Object.keys(o).length); };
       COOP.forEach(function (w) { if (w === now || c[w] || any(a[w]) || any(b[w])) n++; });
       return n;
+    };
+    // 하트 카드 대결: 컴퓨터 1~5단계를 모두 이겼나(카드 게임 저장 cards.save@이름의 wins, now = 방금 이긴 단계)
+    var cardsLv5 = function (now) {
+      var w = {}; try { var nm = "", R = window.PLAZA_ROOM; if (R && R.myName) nm = R.myName() || ""; if (!nm) nm = (q.get("join") ? "" : q.get("name")) || localStorage.getItem("uriban-name") || ""; nm = String(nm).trim().slice(0, 12) || "나"; var sv = JSON.parse(localStorage.getItem("cards.save@" + nm) || "null"); w = (sv && sv.wins) || {}; } catch (e) {}
+      for (var k = 1; k <= 5; k++) if (!((w[k] | 0) > 0) && k !== (now | 0)) return false;
+      return true;
     };
     var seenAll = function () { return jget("plaza.hidSeen"); };
     var seen = function (w) {
@@ -972,6 +978,7 @@
       var w = String(d.diffGame || window.PLAZA_DIFF_GAME || WK);
       if (HID.indexOf(w) < 0) return;
       if (isCoop(w)) { setTimeout(function () { if (coopClr(w) >= 3 && !seen(w)) show(w, false); }, 300); return; }   // 협동 3종: 난이도 없이 셋 다 깼나
+      if (w === "cards") { setTimeout(function () { if (cardsLv5(d.lv) && !seen(w)) show(w, false); }, 300); return; }
       if (!(d.diff | 0)) return;
       setTimeout(function () {   // gift.js·8번이 깬 기록을 먼저 적게
         var c = window.PLAZA_DIFF_CLEARED ? window.PLAZA_DIFF_CLEARED(w) : {};
@@ -981,7 +988,7 @@
     (window.PLAZA_TEACHER_EXTRA = window.PLAZA_TEACHER_EXTRA || []).push(function () {
       var w = String(window.PLAZA_DIFF_GAME || WK);
       if (!isT() || HID.indexOf(w) < 0) return [];
-      return [{ group: "🗝️ 승부의 방", icon: "🗝️", label: "승부의 방 열림 장면 보기", hint: isCoop(w) ? "학생이 협동 게임 3개를 모두 깼을 때 나오는 장면" : "학생이 하·중·상을 모두 깼을 때 나오는 장면", fn: function () { show(w, true); } }];
+      return [{ group: "🗝️ 승부의 방", icon: "🗝️", label: "승부의 방 열림 장면 보기", hint: isCoop(w) ? "학생이 협동 게임 3개를 모두 깼을 때 나오는 장면" : w === "cards" ? "학생이 1~5단계를 모두 깼을 때 나오는 장면" : "학생이 하·중·상을 모두 깼을 때 나오는 장면", fn: function () { show(w, true); } }];
     });
     window.__hidReveal = { show: show, seen: seen, coopClr: coopClr, reset: function () { try { localStorage.removeItem("plaza.hidSeen"); } catch (e) {} } };
   } catch (e) {}
