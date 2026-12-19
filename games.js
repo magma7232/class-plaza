@@ -417,12 +417,13 @@
     { key: "island", name: "하트섬 원정대", emoji: "😈", goal: "그림자 악마둥이를 찾아가요! (친구 6명까지)", ext: "games/island.html", wid: "island", color: 0xff7ab8 },   // 마지막 보스(2026-11-24, 하트섬원정대/)
     { key: "starlight", name: "하트별 구조대", emoji: "🚀", goal: "꺼진 하트별을 다시 켜자! 로봇을 피해 카드 조각을 모아 5층 하트별 스위치까지 (친구 4명까지)", ext: "games/starlight.html", wid: "starlight", color: 0xff8fb7 },   // 시계탑 문(옛 별빛 정거장 탈출, 별빛정거장/). 2026-12-03 사랑둥이 방탈출은 없앰(선생님) → 고르기 창 없이 바로
     { key: "cards", name: "하트 카드 대결", emoji: "🃏", goal: "카드로 하트 친구들을 불러 상대 왕 탑을 꽃밭으로 바꿔요! (컴퓨터 또는 친구 1명)", ext: "games/cards.html", wid: "cards", color: 0xff6fa5 },   // 놀이터 맞은편 카드 문(2026-12-11, 카드대결/). 승부의 방 = 칠교판 놀이(2026-12-20, 컴퓨터 1~5단계를 모두 이기면)
+    { key: "farm", name: "비밀 텃밭", emoji: "🌱", goal: "톱 하나로 시작해요! 나무를 베고 밭을 일궈 방울토마토·감자·고구마를 키워요", ext: "games/farm.html", wid: "farm", color: 0x7fdc6a },   // 풍차 남쪽 통나무 아치 문(2026-12-19, 텃밭/)
   ];
   // 광장 옷 → 피라미드 꾸미기(피라미드는 자기 꾸미기 14가지만 입힘). 거꾸로(피라미드 → 광장)는 games/uriban_bridge.js
   var PYR_ACC = { bow: "ribbon", flower_crown: "flower", sunglasses: "glasses", cat_ears: "cat", magician_hat: "magic", grad_cap: "grad", star_antenna: "antenna", egg_hat: "egg", pharaoh_nemes: "nemes", halo: "halo", kinball_hat: "minikin", backpack_mint: "backpack", cape_red: "cape", butterfly_wings: "butterfly" };
   // ---------- 월드 잠금(2026-11-25, worlds.js): 월드 이름(wid) = 게임 파일 이름(back.js가 '끝까지 깼다'를 이 이름으로 알려 줌) ----------
   // 순서대로 모드의 차례 = 이야기 순서(이야기장면/README.md: 1화 사랑둥이 → 하트 특공대 → 젤리와 팡 → 거인과 꼬마 → 자석 친구 → 피라미드 → 7화 뚝딱 장터 → 번외 꿈빛 성·하트별 구조대 → 마지막 화 하트섬)
-  var ORDER = ["sarang", "heart", "jelly", "giant", "magnet", "pyramid_run", "jangteo3d", "castle", "starlight", "cards", "island"];
+  var ORDER = ["sarang", "heart", "jelly", "giant", "magnet", "pyramid_run", "jangteo3d", "castle", "starlight", "cards", "farm", "island"];
   function worldsList() {
     var out = [], G = window.NET && NET.G;
     for (var k in LIST) {
@@ -470,7 +471,7 @@
   //  이 세 월드는 하·중·상 대신 '셋 중 몇 개를 끝까지 깼나'(0~3)로 셈. 셋 다 깨면 세 월드 모두 열리고, 금고는 월드마다 따로 한 번씩.
   //  깬 기록 = plaza.cleared(back.js 7번, 끝까지 깨면 적음) 또는 예전 난이도 깬 기록(plaza.diffClear3·plaza.diffClear)이 하나라도 있으면
   var HID_COOP = ["jelly", "giant", "magnet"];
-  var HID_NONE = ["jelly", "giant", "magnet"];   /* 2026-12-20: 하트 카드 대결 = 칠교판 놀이(1~5단계를 모두 이기면) */   /* 2026-12-17 선생님: 협동 3종은 미니게임이라 승부의 방 없음 */   // 승부의 방(금고)이 아직 없는 월드(광장서버 HID_WORLDS에도 없음) — 문 창에 도전 단추를 안 붙임
+  var HID_NONE = ["jelly", "giant", "magnet", "farm"];   /* 2026-12-20: 하트 카드 대결 = 칠교판 놀이(1~5단계를 모두 이기면) */   /* 2026-12-17 선생님: 협동 3종은 미니게임이라 승부의 방 없음 */   // 승부의 방(금고)이 아직 없는 월드(광장서버 HID_WORLDS에도 없음) — 문 창에 도전 단추를 안 붙임
   function hidCoopClr() {
     var n = 0;
     try {

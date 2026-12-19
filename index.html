@@ -9188,6 +9188,93 @@ sign(48.3,-29.6,"🍄 버섯 마을",-.2);/* 광장 명소 입구 4곳 (2026-11-
       DOORS.cardsSign = m;
     }
   }
+  // 8) 바람 풍차 남쪽 사과나무 빈터(-29, -29): 통나무 아치 + 덩굴 잎·꽃 + 호박·당근 + 작은 울타리 → 비밀 텃밭(2026-12-19, 텃밭/)
+  //    게임 안 들어오는 곳(빛나는 그루터기 문)과 같은 숲 느낌. 이름판 그림이 없어서 카드 문처럼 코드로 그린 나무 팻말
+  {
+    const X0 = -29, Z0 = -29;
+    const LOG = 0x8a5a33, LOGD = 0x6b4325, BARK = 0xa8743f, LEAF = 0x5cb85a, LEAF2 = 0x86d06a, SOIL = 0x7a5232, GRASS = 0x9ad46a;
+    const PUMP = 0xf28b2e, CARROT = 0xf5852a, FLW = [0xfff1f6, 0xffd34d, 0xff8fb7];
+    // 바닥: 둥근 풀밭 + 문 앞 흙길(이랑 세 줄)
+    W(new or(disk(2.05), 28), GRASS, f(X0, .012, Z0 + .4, 0, 1, 1, 1, -Math.PI / 2));
+    W(new or(disk(1.5), 24), SOIL, f(X0, .02, Z0 + .55, 0, 1, .7, 1, -Math.PI / 2));
+    for (const u of [-.55, 0, .55]) W(new pe(.32, .05, 1.1), 0x6a4429, f(X0 + u, .03, Z0 + .75));
+    // 통나무 기둥 둘(나이테 뚜껑 + 이끼 띠)
+    for (const sx of [-1, 1]) {
+      const x = X0 + sx * .86;
+      W(new ot(.21, .25, 1.98, 10), LOG, f(x, .99, Z0));
+      W(new ot(.215, .215, .04, 10), BARK, f(x, 1.99, Z0));
+      W(new ot(.255, .26, .16, 10), 0x6fa64a, f(x, .12, Z0));
+      for (const [y, a] of [[.6, .4], [1.35, 2.2]]) W(new pe(.05, .22, .05), LOGD, f(x + Math.cos(a) * .22, y, Z0 + Math.sin(a) * .22, a));
+      cir(x, Z0, .3);
+    }
+    // 위: 반원 통나무(문 둘레)
+    W(new ls(.86, .19, 8, 18, Math.PI), LOG, f(X0, 1.95, Z0));
+    // 덩굴 잎·꽃(아치를 따라 띄엄띄엄)
+    for (let k = 0; k < 15; k++) {
+      const a = (k + .5) / 15 * Math.PI, r = .86 + (k % 2 ? .14 : .06), x = X0 + Math.cos(a) * r, y = 1.95 + Math.sin(a) * r;
+      W(new tt(.15 + (k % 3) * .03, 7, 5), k % 2 ? LEAF : LEAF2, f(x, y, Z0 + .1 + (k % 2) * .06, a, 1.2, .7, .9));
+      if (k % 3 === 1) W(new tt(.07, 7, 5), FLW[k % 3 === 1 ? (k / 3 | 0) % 3 : 0], f(x, y + .06, Z0 + .24), { glow: !0 });
+    }
+    // 꼭대기 새싹(떡잎 둘) — 텃밭의 표시
+    W(new ot(.035, .045, .45, 6), 0x4e9a3e, f(X0, 3.0, Z0 + .02));
+    for (const sd of [-1, 1]) W(new tt(.24, 10, 6), LEAF2, f(X0 + sd * .25, 3.24, Z0 + .02, 0, 1.25, .38, .7, 0, -sd * .45));
+    // 문 옆: 호박·당근·물뿌리개 대신 작은 양동이
+    const pump = (x, z, k) => { for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; W(new tt(.2 * k, 8, 6), PUMP, f(x + Math.cos(a) * .1 * k, .17 * k, z + Math.sin(a) * .1 * k, a, .75, .85, 1.05)); } W(new ot(.025, .035, .14 * k, 5), 0x5c8a2e, f(x, .38 * k, z)); };
+    pump(X0 - 1.45, Z0 + .55, 1.15); pump(X0 - 1.15, Z0 + 1.05, .8); pump(X0 + 1.42, Z0 + .7, .95);
+    cir(X0 - 1.4, Z0 + .7, .35); cir(X0 + 1.42, Z0 + .7, .25);
+    for (const [u, v, rz] of [[1.35, 1.2, .2], [1.6, 1.05, -.15]]) { W(new ot(.07, .0, .34, 7), CARROT, f(X0 + u, .17, Z0 + v, 0, 1, 1, 1, Math.PI / 2 - .25, rz)); for (const q of [-.06, .06]) W(new pe(.03, .16, .03), LEAF, f(X0 + u + q, .09, Z0 + v - .2, 0, 1, 1, 1, -.5, q * 4)); }
+    // 작은 나무 울타리(양옆으로 짧게)
+    for (const sd of [-1, 1]) {
+      for (let i = 0; i < 3; i++) W(new pe(.09, .62, .09), BARK, f(X0 + sd * (1.95 + i * .55), .31, Z0 - .25));
+      for (const y of [.22, .46]) W(new pe(1.2, .07, .05), LOG, f(X0 + sd * 2.5, y, Z0 - .25));
+      for (let i = 0; i < 3; i++) cir(X0 + sd * (1.95 + i * .55), Z0 - .25, .14);
+    }
+    const d = swirl(arch(.62, 1.95), 0, 1.285, 1 / (.62 * 1.12), 1 / (1.285 * 1.1), 0x7fdc6a, "door_farm",
+      "(vLp.y < 1.95 ? min(0.62 - abs(vLp.x), vLp.y) : 0.62 - length(vLp - vec2(0.0, 1.95))) * " + N(1 / (.62 * 1.12)));
+    d.m.position.set(X0, .03, Z0 + .02);
+    DOORS.farm = Object.assign(d, { x: X0, z: Z0 + .6, r: 1.35 });
+    clearTrees(X0, Z0 + .4, 3.4);
+    clearTrees(X0 + .6, Z0 - 3.2, 2.4);   // 아치 바로 뒤 사과나무가 문 꼭대기를 가림
+    clearRocks(X0, Z0 + .4, 3.4);
+    // 나무 팻말: 문 오른쪽 앞(카드 문 팻말과 같은 그리기, 글씨는 간판 글꼴이 받아진 뒤에)
+    {
+      const sx = X0 + 2.75, sz = Z0 + 1.35, sry = -.3, c = Math.cos(sry), s = Math.sin(sry), wd = 1.9, ht = .72, tilt = .2, TXT = "비밀 텃밭";
+      for (const u of [-.72, .72]) { W(new pe(.1, 1.15, .1), 9067066, f(sx + u * c, .57, sz - u * s, sry)); cir(sx + u * c, sz - u * s, .16); }
+      const cv = document.createElement("canvas"); cv.width = 512; cv.height = 192;
+      const tex = new Uo(cv); tex.anisotropy = 2;
+      const draw = withText => {
+        const g = cv.getContext("2d"), Wd = cv.width, Ht = cv.height;
+        const rr = (x, y, w2, h2, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w2, y, x + w2, y + h2, r); g.arcTo(x + w2, y + h2, x, y + h2, r); g.arcTo(x, y + h2, x, y, r); g.arcTo(x, y, x + w2, y, r); g.closePath(); };
+        const leaf = (x, y, k, rot) => { g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = "#7fd36a"; g.beginPath(); g.moveTo(0, k); g.quadraticCurveTo(k * .9, 0, 0, -k); g.quadraticCurveTo(-k * .9, 0, 0, k); g.fill(); g.strokeStyle = "#3f8a37"; g.lineWidth = 3; g.beginPath(); g.moveTo(0, k * .8); g.lineTo(0, -k * .8); g.stroke(); g.restore(); };
+        g.clearRect(0, 0, Wd, Ht);
+        const gr = g.createLinearGradient(0, 0, 0, Ht); gr.addColorStop(0, "#a8764a"); gr.addColorStop(1, "#7a4f2c");
+        g.fillStyle = gr; rr(6, 6, Wd - 12, Ht - 12, 30); g.fill();
+        g.lineWidth = 10; g.strokeStyle = "#86d06a"; rr(11, 11, Wd - 22, Ht - 22, 26); g.stroke();
+        g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 3; for (let y = 48; y < Ht - 30; y += 34) { g.beginPath(); g.moveTo(40, y); g.lineTo(Wd - 40, y + 4); g.stroke(); }
+        leaf(50, Ht / 2 - 8, 22, -.5); leaf(68, Ht / 2 + 14, 16, .6); leaf(Wd - 50, Ht / 2 - 8, 22, .5); leaf(Wd - 68, Ht / 2 + 14, 16, -.6);
+        if (!withText) return;
+        g.textAlign = "center"; g.textBaseline = "middle";
+        const fam = withText === 2 ? "px sans-serif" : "px PlaqueFont", maxW = Wd - 170;
+        let fs = 70; g.font = (withText === 2 ? "bold " : "") + fs + fam;
+        const tw = g.measureText(TXT).width; if (tw > maxW) { fs = Math.floor(fs * maxW / tw); g.font = (withText === 2 ? "bold " : "") + fs + fam; }
+        g.lineJoin = "round"; g.lineWidth = 12; g.strokeStyle = "#4a2a12"; g.strokeText(TXT, Wd / 2, Ht / 2 + 4);
+        g.fillStyle = "#fff4d6"; g.fillText(TXT, Wd / 2, Ht / 2 + 4);
+      };
+      draw(0); tex.needsUpdate = !0;
+      let tries = 0;
+      const fontOk = () => { try { for (const ff of document.fonts) if (String(ff.family).replace(/["']/g, "") === "PlaqueFont" && ff.status === "loaded") return !0; } catch (e) {} return !1; };
+      const poll = () => { if (fontOk()) { draw(1); tex.needsUpdate = !0; return; } if (++tries > 30) { draw(2); tex.needsUpdate = !0; return; } setTimeout(poll, 1000); };
+      setTimeout(poll, 300);
+      const P = [], U = [], hh = ht;
+      for (const [a, bq] of [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]) {
+        const lx = a * wd, ly = .62 + bq * hh * Math.cos(tilt), lz = -bq * hh * Math.sin(tilt) + .06;
+        P.push(sx + lx * c + lz * s, ly, sz - lx * s + lz * c); U.push(a + .5, bq);
+      }
+      const g = new un; g.setAttribute("position", new jt(new Float32Array(P), 3)); g.setAttribute("uv", new jt(new Float32Array(U), 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
+      const m = new vt(g, Z(new Rt({ map: tex, alphaTest: .5, side: Un }), "fsign")); m.frustumCulled = !1; w.add(m); T.push(m);
+      DOORS.farmSign = m;
+    }
+  }
   // 2026-12-06: 풍차 문 바로 앞(오른쪽 0.8)에 저절로 놓인 바위가 문으로 걷는 길을 막아서 치움
   clearRocks(-30.0, -40.6, 1.1);
 
