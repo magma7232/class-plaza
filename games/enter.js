@@ -56,6 +56,7 @@
     timer = setInterval(function () {
       var s = d.getElementById("stOv");
       if (s && s.classList.contains("in")) return hide("story");   // 이야기 무대가 막을 올림 → 바로 영상
+      if (s && s.classList.contains("slow")) return hide("slow");   // 와이파이가 느려 배경을 오래 받는 중 → 제목과 '불러오고 있어요'를 보여 줌
       var now = Date.now();
       if (now - t0 > 14000) return hide("timeout");
       if (!loadedAt) return;

@@ -441,7 +441,22 @@
   function wOpen(T) { return !T || !T.wid || !window.PLAZA_WORLDS || isTeacher() || window.PLAZA_WORLDS.isOpen(T.wid); }
   function lockNote(T) { return T && T.wid && window.PLAZA_WORLDS && isTeacher() && !window.PLAZA_WORLDS.isOpen(T.wid) ? "<div style='margin-top:6px;font-size:13px;color:#7048e8;font-weight:800'>🔒 학생에게는 아직 잠긴 월드예요(선생님은 들어갈 수 있어요)</div>" : ""; }
   // 사과 코인(2026-11-26, coin.js): 들어갈 때 🪙1. 선생님·코인 입장 끔·방금 낸 게임은 그냥(PLAZA_COIN.entry)
-  function coinNote(T) { try { return window.PLAZA_COIN ? PLAZA_COIN.note(T) : ""; } catch (e) { return ""; } }
+  // 이야기 영상 배경 미리 받기(2026-12-23): 문 앞에서 「들어갈까요?」가 뜨면 그 게임의 무대 파일을 받아 둠 → 느린 와이파이에서도 새 배경이 바로 나옴.
+  //   같은 주소(?v=내용 번호)라 게임 페이지는 받아 둔 것을 그대로 씀. 광장에 들어온 뒤 조금 있다가 공통 파일도(반 전체가 한꺼번에 받지 않게 기기마다 다른 때). 실패해도 아무 일 없음
+  var spList = null, spGot = {};
+  function spGet(u) { return spGot[u] || (spGot[u] = fetch(u, { priority: "low" }).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function () { return true; }).catch(function () { delete spGot[u]; return false; })); }
+  function storyPre(T) {
+    if (!/^http/.test(location.protocol) || !window.fetch) return Promise.resolve(false);
+    if (!spList) spList = fetch("story/sets/list.json?t=" + Date.now()).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { spList = null; return null; });
+    return spList.then(function (L) {
+      if (!L || !L.v) return false;
+      var n = T && L.g[T.wid], f = function (k) { return spGet("story/sets/" + k + ".js?v=" + L.v[k]); };
+      return f("_common").then(function (a) { return n ? f(n).then(function (b) { return a && b; }) : T ? false : a; });
+    });
+  }
+  window.PLAZA_STORY_PRE = storyPre;
+  setTimeout(function () { storyPre(null); }, 15000 + Math.random() * 25000);
+  function coinNote(T) { storyPre(T); try { return window.PLAZA_COIN ? PLAZA_COIN.note(T) : ""; } catch (e) { return ""; } }
   function coinLabel(T) { try { return window.PLAZA_COIN ? PLAZA_COIN.label(T) : "🚪 들어가기"; } catch (e) { return "🚪 들어가기"; } }
   // 코인을 내면 go(), 코인이 없으면 문제 카드(coin.js가 띄움)
   function payGo(T, go, no) {
