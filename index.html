@@ -3622,7 +3622,8 @@ window.makeChar3D = function (K, D, opt) {
       var yT = D.eye - D.r * 0.12, yB = yT - D.r * 0.66, A = 1.2;
       var W = hex(0xf4f8fc), P = hex(0xd3dfec), E = hex(0xb9d0ea);
       var NU = 22, NV = 9, G = [], TB = [];   // 겉면 거리를 미리 재 둠(surf가 같은 점을 여러 번 물음)
-      for (var i = 0; i <= NU; i++) { var u0 = i / NU, az0 = Math.PI / 2 + (u0 - 0.5) * 2 * A, q = Math.pow(2 * u0 - 1, 2); TB.push([elAt(yT - D.r * 0.12 * q, az0), elAt(yB + D.r * 0.08 * q, az0)]); }
+      for (var i = 0; i <= NU; i++) { var u0 = i / NU, az0 = Math.PI / 2 + (u0 - 0.5) * 2 * A, q = Math.pow(2 * u0 - 1, 2), nb = 0.2 * Math.exp(-Math.pow((u0 - 0.5) * 2 * A / 0.34, 2));   // nb: 가운데는 콧등까지 올려 코를 덮음(2026-12-22)
+        TB.push([elAt(yT + D.r * (nb - 0.12 * q), az0), elAt(yB + D.r * 0.08 * q, az0)]); }
       for (var j = 0; j <= NV; j++) for (i = 0; i <= NU; i++) { var u = i / NU, v = j / NV, az = Math.PI / 2 + (u - 0.5) * 2 * A, el = TB[i][0] + v * (TB[i][1] - TB[i][0]); G.push([el, az, Rs(el, az)]); }
       m.surf(function (u, v) {
         var i = Math.round(u * NU), j = Math.round(v * NV), g = G[j * (NU + 1) + i], d = H.dir(g[0], g[1]), r = g[2] + 0.011 + 0.014 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
@@ -11260,7 +11261,7 @@ window.PLZ_FR = (() => {
   function worker() {
     if (WK || wkBad) return WK;
     try {
-      WK = new Worker("items3d_worker.js?v=d1f763c2e0");
+      WK = new Worker("items3d_worker.js?v=e9ee6f4828");
       WK.onmessage = ev => { let m = ev.data, r = rqs[m.rq]; if (!r) return; delete rqs[m.rq]; m.err && console.warn("friend item", r.id, m.err); r.cb(m.g || null) };
       WK.onerror = ev => { ev.preventDefault && ev.preventDefault(); wkBad = !0; WK = null; for (let k in rqs) { mainQ.push(rqs[k].fb); delete rqs[k] } };   // 일꾼이 안 되면 기다리던 것도 화면에서
     } catch (e) { wkBad = !0; WK = null }
@@ -12309,7 +12310,7 @@ window.PLZ_PW = (() => {
  * plaza_inject.py가 광장 묶음 안(function r0 앞)에 넣는다 — 광장 이름(w 장면 · Y 나 · S 장소 · Dt 구슬 캐릭터 · rn · Z · Rt · vt · un · jt · W · xe · f · Ln · TX …)을 그대로 씀.
  *  날씨 6가지: sun 맑음 · cloud 흐림 · rain 비 · snow 눈 · storm 눈보라 · dust 미세먼지(+ auto 자동 = 날짜 행사의 날씨, 없으면 맑음)
  *   - 하늘·안개 색, 마을 물건 색(TX 분위기 색에 곱함), 땅(비: 살짝 젖음 · 눈: 하얗게), 비·눈 알갱이(메시 하나, 움직임은 셰이더가 — 자바스크립트는 숫자 몇 개만)
- *   - 알갱이 수는 화질(PLZ_Q)에 따라: 85% 이상 전부 · 60% 이상 절반 · 그 아래 4분의 1 · 가장 낮은 화질(45%)이면 0(안개·색만)
+ *   - 알갱이 수는 화질(PLZ_Q)에 따라: 85% 이상 전부 · 60% 이상 60% · 그 아래 40%(가장 낮은 화질에서도 꼭 보이게, 대신 조금 굵게)
  *   - 미세먼지: 노르스름한 안개 + 모두 마스크(나·친구·선생님, 벗을 수 없음) + 「미세먼지가 많아요. 모두 마스크를 써요.」
  *       3D 동물(나·친구)은 옷 목록 얼굴 칸에 items3d.js dust_mask를 넣어 입힘(PLZ_WXWEAR·PLZ_WXLK) ·
  *       구슬 캐릭터는 머리 공 행렬을 그대로 따라가는 마스크 덩어리 하나(InstancedMesh) · 하트 선생님은 얼굴에 마스크 조각
@@ -12323,7 +12324,7 @@ const PLZ_WX = (() => {
   const WX = {
     sun: { name: "맑음", icon: "☀️", tint: [1, 1, 1], sky: 0, k: 0, fog: [30, 76] },
     cloud: { name: "흐림", icon: "☁️", tint: [.86, .88, .93], sky: 13423580, k: .8, fog: [26, 70], say: "구름이 끼었어요." },
-    rain: { name: "비", icon: "🌧️", tint: [.76, .8, .89], sky: 11122374, k: .85, fog: [22, 62], wet: 1, p: "rain", say: "광장에 비가 와요." },
+    rain: { name: "비", icon: "🌧️", tint: [.7, .74, .83], sky: 9476272, k: .85, fog: [22, 62], wet: 1, p: "rain", say: "광장에 비가 와요." },
     snow: { name: "눈", icon: "❄️", tint: [.96, .98, 1.04], sky: 15134455, k: .85, fog: [24, 68], snow: 1, p: "snow", say: "광장에 눈이 와요." },
     storm: { name: "눈보라", icon: "🌨️", tint: [.9, .93, 1], sky: 14673904, k: .95, fog: [11, 44], snow: 1, p: "storm", say: "눈보라가 불어요." },
     dust: { name: "미세먼지", icon: "😷", tint: [.93, .89, .78], sky: 14274478, k: .92, fog: [7, 40], p: "dust", mask: 1, say: "미세먼지가 많아요. 모두 마스크를 써요." }
@@ -12385,7 +12386,7 @@ const PLZ_WX = (() => {
   // ---- 알갱이(비·눈·눈보라·미세먼지): 한 덩어리, 자리는 셰이더가 시간으로 계산(내 둘레 상자 안에서 되풀이) ----
   const PMAX = 1400, BOX = [32, 11, 28];
   const PS = {
-    rain: { n: 1400, v: [-1.4, -15, -.8], s: [.028, .62], sway: 0, col: [.74, .82, .97], a: .55, m: 0 },
+    rain: { n: 1400, v: [-1.4, -15, -.8], s: [.036, .8], sway: 0, col: [.86, .92, 1], a: .72, m: 0 },
     snow: { n: 900, v: [.3, -1.25, .15], s: [.085, .085], sway: .35, col: [1, 1, 1], a: .95, m: 1 },
     storm: { n: 1400, v: [-6.5, -3.2, -1.2], s: [.075, .075], sway: .7, col: [.98, .99, 1], a: .9, m: 1 },
     dust: { n: 520, v: [.35, -.05, .12], s: [.07, .07], sway: .3, col: [.86, .79, .58], a: .38, m: 1 }
@@ -12393,18 +12394,21 @@ const PLZ_WX = (() => {
   let pm = null;
   const PU = { uT: { value: 0 }, uO: { value: [0, 5.5, 0] }, uBox: { value: BOX }, uV: { value: [0, -1, 0] }, uS: { value: [.05, .05] }, uSway: { value: 0 }, uMode: { value: 0 }, uCol: { value: [1, 1, 1] }, uA: { value: 1 } };
   const PVS = `uniform float uT;uniform vec3 uO;uniform vec3 uBox;uniform vec3 uV;uniform vec2 uS;uniform float uSway;uniform float uMode;uniform float uCurve;uniform float uCurveZ;
-attribute vec2 aC;varying vec2 vC;varying float vF;
+attribute vec2 aC;varying vec2 vC;varying float vF;varying float vK;
 void main(){
   vec3 b=position;vec3 lo=uO-uBox*0.5;vec3 p=lo+mod(b*uBox+uV*uT-lo,uBox);
   p.x+=sin(uT*1.7+b.z*31.0)*uSway;p.z+=cos(uT*1.3+b.x*27.0)*uSway*0.6;
   vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);vec3 U=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
-  vec3 D=uMode<0.5?normalize(uV):U;
-  vec3 wp=p+R*aC.x*uS.x+D*aC.y*uS.y;float dz=wp.z-uCurveZ;wp.y-=uCurve*dz*dz;
+  vec3 D=uMode<0.5?-normalize(uV):U;
+  vec3 wp=p+R*aC.x*uS.x+D*aC.y*uS.y;vK=0.0;
+  if(uMode<0.5&&b.y>0.72){float ph=uT*2.2+b.x*57.0,h=floor(ph);vK=fract(ph)+0.001;
+    vec2 g=fract(b.xz*7.13+h*vec2(0.618,0.383));g=lo.xz+mod(g*uBox.xz-lo.xz,uBox.xz);p=vec3(g.x,0.6,g.y);
+    float w=0.12+0.34*vK;wp=vec3(g.x+aC.x*w,0.07,g.y-aC.y*w);}float dz=wp.z-uCurveZ;wp.y-=uCurve*dz*dz;
   vec3 e=abs((p-uO)/(uBox*0.5));vF=(1.0-smoothstep(0.75,1.0,max(e.x,e.z)))*smoothstep(0.0,0.5,p.y);
   vC=aC*2.0;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.0);
 }`;
-  const PFS = `uniform vec3 uCol;uniform float uA;uniform float uMode;varying vec2 vC;varying float vF;
-void main(){float a;if(uMode<0.5)a=(1.0-abs(vC.x))*(0.3+0.7*(0.5-0.5*vC.y));else a=1.0-smoothstep(0.35,1.0,length(vC));a*=uA*vF;if(a<0.01)discard;gl_FragColor=vec4(uCol,a);}`;
+  const PFS = `uniform vec3 uCol;uniform float uA;uniform float uMode;varying vec2 vC;varying float vF;varying float vK;
+void main(){float a;if(vK>0.0){float d=length(vC);a=smoothstep(0.5,0.78,d)*(1.0-smoothstep(0.78,1.0,d))*(1.0-vK)*1.25;}else if(uMode<0.5)a=(1.0-abs(vC.x))*(0.3+0.7*(0.5-0.5*vC.y));else a=1.0-smoothstep(0.35,1.0,length(vC));a*=uA*vF;if(a<0.01)discard;gl_FragColor=vec4(uCol,a);}`;
   function parts() {
     if (pm) return pm;
     let pos = new Float32Array(PMAX * 12), ac = new Float32Array(PMAX * 8), idx = new Uint16Array(PMAX * 6), rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(4321);
@@ -12439,18 +12443,40 @@ void main(){float a;if(uMode<0.5)a=(1.0-abs(vC.x))*(0.3+0.7*(0.5-0.5*vC.y));else
   let tg = null;
   function tchMaskGeo() {
     if (tg) return tg;
-    let NU = 16, NV = 6, pos = [], nrm = [], idx = [], F = .275;
+    /* 입(반원, z .312까지)을 다 덮게 앞으로 볼록 · 위 끝은 안경 바로 아래(코 쪽만 살짝 올라감) · 아래 끝은 별 배지 위 */
+    const NU = 28, NV = 14, HW = .275, F = .262;
+    const top = x => .858 + .062 * Math.exp(-Math.pow(x / .1, 2)), bot = x => .762 - .078 * Math.pow(Math.max(0, Math.cos(Math.PI / 2 * x / HW)), 1.1);
+    const at = (u, v) => {   /* u -1~1, v 0(아래)~1(위) */
+      let x = u * HW, c = Math.pow(Math.max(0, Math.cos(Math.PI / 2 * u)), .55), y = bot(x) + (top(x) - bot(x)) * v, m = Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, v * .86 + .07))), .5);
+      return [x, y, F + c * (.03 + .082 * m) + .0045 * c * Math.cos(v * Math.PI * 6)];   /* 끝 항 = 가로 주름 */
+    };
+    let pos = [], nrm = [], idx = [];
     for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
-      let u = i / NU, v = j / NV, x = (u - .5) * .46, y = .735 + v * .16 - .035 * Math.pow(2 * u - 1, 2) * (v > .5 ? 1 : -1), z = F + .025 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v) - Math.max(0, Math.abs(x) - .14) * .5;
-      pos.push(x, y, z); nrm.push(x * .6, 0, 1);
+      let u = i / NU * 2 - 1, v = j / NV, p = at(u, v), a = at(Math.max(-1, u - .02), v), b = at(Math.min(1, u + .02), v), c = at(u, Math.max(0, v - .02)), d = at(u, Math.min(1, v + .02));
+      let U = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], V = [d[0] - c[0], d[1] - c[1], d[2] - c[2]], n = [U[1] * V[2] - U[2] * V[1], U[2] * V[0] - U[0] * V[2], U[0] * V[1] - U[1] * V[0]], l = Math.hypot(...n) || 1;
+      pos.push(...p); nrm.push(n[0] / l, n[1] / l, n[2] / l);
     }
     for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { let k = j * (NU + 1) + i; idx.push(k, k + 1, k + NU + 1, k + 1, k + NU + 2, k + NU + 1) }
     let g = new un(); g.setAttribute("position", new jt(new Float32Array(pos), 3)); g.setAttribute("normal", new jt(new Float32Array(nrm), 3)); g.setIndex(idx);
-    g = g.toNonIndexed(); Re(g, 16054524, { vert: !0 });
+    g = g.toNonIndexed(); Re(g, 16252927, { vert: !0 });
     let col = g.attributes.color, p = g.attributes.position;
-    for (let k = 0; k < col.count; k++) { let y = p.getY(k); if (Math.abs(y - .79) < .012 || Math.abs(y - .845) < .012) col.setXYZ(k, col.getX(k) * .86, col.getY(k) * .9, col.getZ(k) * .95) }
+    for (let k = 0; k < col.count; k++) {   /* 위·아래 단은 옅은 하늘색, 주름 골은 조금 어둡게 */
+      let x = p.getX(k), y = p.getY(k), v = (y - bot(x)) / (top(x) - bot(x)), s = v < .09 || v > .91 ? [.72, .86, 1] : [1, 1, 1], q = .95 + .05 * Math.cos(v * Math.PI * 6);
+      col.setXYZ(k, col.getX(k) * s[0] * q, col.getY(k) * s[1] * q, col.getZ(k) * s[2] * q);
+    }
     let L = [g];
-    for (let sx of [-1, 1]) { let b = new pe(.24, .016, .012); b.rotateY(sx * .55); b.translate(sx * .33, .82, .19); L.push(Re(b.toNonIndexed(), 13621224, { vert: !0 })) }
+    /* 끈: 마스크 양 끝 위·아래에서 하트 옆을 돌아 뒤로(하트 너비에 맞춤) */
+    for (let y of [.775, .846]) {
+      /* 하트 옆선(plaza_friends.js heart 곡선)에서 바깥으로 o만큼 부푼 선이 높이 y와 만나는 반 너비 */
+      let hwAt = o => { let hx = 0; for (let t = 0; t <= 1; t += .005) { let q = 1 - t, x = .3 * q * q * t + 1.5 * q * t * t + .5 * t * t * t, Y0 = -.42 * q * q * q - .9 * q * q * t - .15 * q * t * t + .17 * t * t * t, dx = .3 * q * q + 2.4 * q * t, dy = .36 * q * q + 1.5 * q * t + .66 * t * t, l = Math.hypot(dx, dy) || 1; if (Y0 - dx / l * o <= y - .84) hx = x + dy / l * o } return hx };
+      let g0 = .009, S = [[0, .25], [.05, .2366], [.0866, .2], [.1, .15]].map(([o, z]) => [hwAt(o + g0 * o * 10), z + g0 * (o < .09 ? 1 : .5)]);   /* 모서리 둥근 마디 */
+      let R = [[HW - .015, F], ...S, ...S.slice().reverse().map(([x, z]) => [x, -z]), [0, -.262]];
+      for (let sx of [-1, 1]) for (let k = 0; k + 1 < R.length; k++) {
+        let [x0, z0] = R[k], [x1, z1] = R[k + 1], d = Math.hypot(x1 - x0, z1 - z0), b = new pe(d + .01, .017, .016);
+        b.rotateY(-Math.atan2(z1 - z0, sx * (x1 - x0))); b.translate(sx * (x0 + x1) / 2, y, (z0 + z1) / 2);
+        L.push(Re(b.toNonIndexed(), 15791357, { vert: !0 }));
+      }
+    }
     return tg = Oe(L);
   }
   const tMasks = new Map();
@@ -12459,7 +12485,7 @@ void main(){float a;if(uMode<0.5)a=(1.0-abs(vC.x))*(0.3+0.7*(0.5-0.5*vC.y));else
       if (o.name !== "teacher") continue;
       let m = tMasks.get(o);
       if (!m && on) { m = new vt(tchMaskGeo(), ce); m.frustumCulled = !1; m.name = "wxTchMask"; o.add(m); tMasks.set(o, m) }
-      m && (m.visible = on);
+      m && (m.visible = on, m.material = o.material);   // 몰래 보기(흐리게)면 마스크도 같이 흐리게
     }
   }
 
@@ -12587,11 +12613,11 @@ void main(){float a;if(uMode<0.5)a=(1.0-abs(vC.x))*(0.3+0.7*(0.5-0.5*vC.y));else
     snowV += ((vil && W2.snow ? 1 : 0) - snowV) * Math.min(1, dt * .8); wetV += ((vil && W2.wet ? 1 : 0) - wetV) * Math.min(1, dt * .8);
     GU.uWxSnow.value = snowV; GU.uWxWet.value = wetV;
     // 알갱이
-    let P = PS[W2.p], n = P && vil ? Math.round(P.n * (q >= .85 ? 1 : q >= .6 ? .5 : q > .47 ? .25 : 0)) : 0;
+    let P = PS[W2.p], n = P && vil ? Math.round(P.n * (q >= .85 ? 1 : q >= .6 ? .6 : .4)) : 0;   // 가장 낮은 화질에서도 꼭 보임(예전엔 0이라 낡은 패드에서 비·눈이 안 왔음)
     if (n > 0) {
       let m = parts();
       m.visible = !0; m.geometry.setDrawRange(0, n * 6);
-      PU.uT.value += dt; PU.uO.value = [Y.x, 5.5, Y.z - 1]; PU.uV.value = P.v; PU.uS.value = P.s; PU.uSway.value = P.sway; PU.uMode.value = P.m; PU.uCol.value = P.col; PU.uA.value = P.a;
+      PU.uT.value += dt; PU.uO.value = [Y.x, 5.5, Y.z - 1]; PU.uV.value = P.v; PU.uS.value = [P.s[0] * (q >= .85 ? 1 : q >= .6 ? 1.25 : 1.6), P.s[1] * (P.m && q < .6 ? 1.6 : P.m && q < .85 ? 1.25 : 1)];   /* 화질이 낮으면 한 점이 커져서 가는 빗줄기가 사라짐 → 조금 굵게 */ PU.uSway.value = P.sway; PU.uMode.value = P.m; PU.uCol.value = P.col; PU.uA.value = P.a;
     } else if (pm) pm.visible = !1;
     // 행사 꾸미기
     showDeco(vil && ev && ev.deco ? ev.deco : "");
@@ -12610,8 +12636,8 @@ void main(){float a;if(uMode<0.5)a=(1.0-abs(vC.x))*(0.3+0.7*(0.5-0.5*vC.y));else
       let o = orbMask();
       if (o) { o.instanceMatrix.array.set(Dt.head.instanceMatrix.array); o.count = Dt.head.count; o.instanceMatrix.needsUpdate = !0; o.visible = !0 }
     } else if (om) om.visible = !1;
-    if (mk !== masksOn || (frameN & 31) === 0) teacherMasks(mk);
-    masksOn = mk;
+    if (mk || mk !== masksOn) teacherMasks(mk);
+    masksOn = mk; Dt.blush && (Dt.blush.visible = !mk);   /* 구슬 캐릭터 볼은 마스크 밑(뚫고 나와 보였음) */
     if (note && (noteT += dt) > .4) sayNow();
     stat.ms = performance.now() - t0; stat.n = n;
   }
@@ -12667,7 +12693,7 @@ void main(){float a;if(uMode<0.5)a=(1.0-abs(vC.x))*(0.3+0.7*(0.5-0.5*vC.y));else
   }
   window.PLAZA_WX = { onCloud };
   if (window.NET && typeof NET.wx === "string") setMode(NET.wx, "hi");   // 서버 hi가 이 파일보다 먼저 왔을 때(나중에 들어온 학생)
-  window.__wx = { set: m => setMode(m, "test"), pick, get mode() { return mode }, get eff() { return eff() }, get ev() { return ev && ev.id }, eventOf, stat, open, close, masked,
+  window.__wx = { hideParts: v => { if (pm) pm.material.visible = !v }, set: m => setMode(m, "test"), pick, get mode() { return mode }, get eff() { return eff() }, get ev() { return ev && ev.id }, eventOf, stat, open, close, masked,
     info: () => ({ mode, eff: eff(), ev: ev && ev.id, deco: shownDeco, parts: stat.n, partsVis: !!(pm && pm.visible), orbMask: !!(om && om.visible), tchMasks: [...tMasks.values()].filter(m => m.visible && m.parent && m.parent.visible).length, fog: [w.fog.near, w.fog.far], snow: snowV, wet: wetV, ms: stat.ms }) };
   return { frame, onCloud };
 })();

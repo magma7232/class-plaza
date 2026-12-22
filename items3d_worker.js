@@ -2630,7 +2630,8 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       var yT = D.eye - D.r * 0.12, yB = yT - D.r * 0.66, A = 1.2;
       var W = hex(0xf4f8fc), P = hex(0xd3dfec), E = hex(0xb9d0ea);
       var NU = 22, NV = 9, G = [], TB = [];   // 겉면 거리를 미리 재 둠(surf가 같은 점을 여러 번 물음)
-      for (var i = 0; i <= NU; i++) { var u0 = i / NU, az0 = Math.PI / 2 + (u0 - 0.5) * 2 * A, q = Math.pow(2 * u0 - 1, 2); TB.push([elAt(yT - D.r * 0.12 * q, az0), elAt(yB + D.r * 0.08 * q, az0)]); }
+      for (var i = 0; i <= NU; i++) { var u0 = i / NU, az0 = Math.PI / 2 + (u0 - 0.5) * 2 * A, q = Math.pow(2 * u0 - 1, 2), nb = 0.2 * Math.exp(-Math.pow((u0 - 0.5) * 2 * A / 0.34, 2));   // nb: 가운데는 콧등까지 올려 코를 덮음(2026-12-22)
+        TB.push([elAt(yT + D.r * (nb - 0.12 * q), az0), elAt(yB + D.r * 0.08 * q, az0)]); }
       for (var j = 0; j <= NV; j++) for (i = 0; i <= NU; i++) { var u = i / NU, v = j / NV, az = Math.PI / 2 + (u - 0.5) * 2 * A, el = TB[i][0] + v * (TB[i][1] - TB[i][0]); G.push([el, az, Rs(el, az)]); }
       m.surf(function (u, v) {
         var i = Math.round(u * NU), j = Math.round(v * NV), g = G[j * (NU + 1) + i], d = H.dir(g[0], g[1]), r = g[2] + 0.011 + 0.014 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
