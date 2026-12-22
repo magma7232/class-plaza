@@ -28,7 +28,7 @@
     APPLE_Q: 5, // 사과 1개로 푸는 문제 수(2026-11-30 선생님: 1 → 5). 남은 문제 수는 이 기기에(plaza.qLeft) — 서버는 맞힌 수·코인만 셈
     GUESS_ROW: 4, // 찍기 막기(2026-12-22 선생님): 이만큼 연속으로 틀리면 쉬기
     GUESS_N: 8, GUESS_BAD: 6, // 또는 최근 8문제 가운데 6개가 틀리면(3개 틀리고 1개 맞히기를 되풀이) 쉬기
-    GUESS_SEC: 120, // 쉬는 시간(초). 시간이 다 된 문제는 찍은 것이 아니라서 안 셈
+    GUESS_SEC: 100, // 쉬는 시간(초). 시간이 다 된 문제는 찍은 것이 아니라서 안 셈
     GOLD_STEP: 5, // 황금 사과 문제를 맞히면 이만큼으로 셈
     PLQ_COST: 12, // 집 간판 뽑기 값(2026-12-03 선생님: 1 → 12, 서버 index.js PLQ_COST와 같게)
     GOLD_P: 0.06, // 나무를 흔들어 떨어지는 사과 하나가 황금 사과일 확률(6%)
@@ -84,7 +84,7 @@
   // 찍기 막기: 이 기기·이 이름의 최근 답(1 맞힘·0 틀림)과 쉬는 끝 시각. 새로고침해도 남아요
   function qLock() { var o = jget("plaza.qLock", null); return o && o.who === who() ? o : { who: who(), h: [], until: 0 }; }
   function lockLeft() { var u = qLock().until - Date.now(); return u > 0 ? Math.ceil(Math.min(u, CFG.GUESS_SEC * 1000) / 1000) : 0; }
-  function lockTxt() { var s = lockLeft(); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
+  function lockTxt() { return lockLeft() + "초"; }
   function noteAns(ok) {
     var o = qLock(), h = o.h.concat(ok ? 1 : 0).slice(-CFG.GUESS_N), row = h.slice(-CFG.GUESS_ROW);
     var bad = function (a) { return a.filter(function (x) { return !x; }).length; };
@@ -492,7 +492,7 @@
     cur = me;
     c.innerHTML = topHtml() +
       '<div class="cq-big no" style="margin-top:14px">🔒 잠깐 쉬어요</div><div class="cq-rest"></div>' +
-      '<div class="cq-tip" style="text-align:center">틀린 문제가 많아서 2분 동안 쉬어요.<br>다음에는 문제를 끝까지 읽고 천천히 골라요.</div>' +
+      '<div class="cq-tip" style="text-align:center">틀린 문제가 많아서 ' + CFG.GUESS_SEC + '초 동안 쉬어요.<br>다음에는 문제를 끝까지 읽고 천천히 골라요.</div>' +
       '<div class="cq-btns">' + (isT() ? '<button type="button" class="cq-go" data-a="un">👩‍🏫 바로 풀기</button>' : "") + '<button type="button" class="cq-go n" data-a="x">닫기</button></div>';
     var f = function () {
       if (cur !== me || !card) return clearInterval(me.tmT);
@@ -605,7 +605,7 @@
     }
     h += barHtml(got ? st.p : Math.max(p0, st.p));
     var a = apples(), lf = qLeft();
-    if (lk) h += '<div class="cq-lk">🔒 틀린 문제가 많아서 2분 동안 쉬어요. 다음에는 문제를 끝까지 읽고 천천히 골라요.</div>';
+    if (lk) h += '<div class="cq-lk">🔒 틀린 문제가 많아서 ' + CFG.GUESS_SEC + '초 동안 쉬어요. 다음에는 문제를 끝까지 읽고 천천히 골라요.</div>';
     h += '<div class="cq-btns">';
     if (lk) { if (isT()) h += '<button type="button" class="cq-go" data-a="un">👩‍🏫 바로 풀기</button>'; }
     else if (st.g >= 1) h += '<button type="button" class="cq-go g" data-a="g">✨ 황금 사과 문제</button>';
