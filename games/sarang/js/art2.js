@@ -500,13 +500,14 @@ const Art2 = (() => {
     c.restore();
   }
   function grumpAura(c, x, y, r, t) { glowFast(c, x, y, r, [160, 60, 220], 0.55 + Math.sin(t * 5) * 0.15); }
-  function speech(c, x, y, text, a = 1) {
+  function speech(c, x, y, text, a = 1, W = 0) {   // W(화면 너비)를 주면 말풍선이 화면 밖으로 잘리지 않게 몸통만 안쪽으로(가장자리 길 안내 화살표에도 안 가림, 꼬리는 말하는 친구 쪽, 2026-12-22)
     c.save(); c.globalAlpha *= a; c.font = F(17);
     const w = c.measureText(text).width + 26, h = 34;
-    roundRect(c, x - w / 2, y - h, w, h, 14); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#3a2a4a'; c.stroke();
+    let bx = x; if (W && x > -60 && x < W + 60) { bx = Math.max(w / 2 + 66, Math.min(W - w / 2 - 66, x)); x = Math.max(bx - w / 2 + 20, Math.min(bx + w / 2 - 20, x)); }
+    roundRect(c, bx - w / 2, y - h, w, h, 14); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#3a2a4a'; c.stroke();
     c.beginPath(); c.moveTo(x - 7, y - 1); c.lineTo(x, y + 10); c.lineTo(x + 7, y - 1); c.closePath(); c.fill();
     c.beginPath(); c.moveTo(x - 7, y); c.lineTo(x, y + 10); c.lineTo(x + 7, y); c.stroke();
-    c.fillStyle = '#3a2a4a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y - h / 2 + 1);
+    c.fillStyle = '#3a2a4a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, bx, y - h / 2 + 1);
     c.restore();
   }
   function portal(c, x, y, t, a = 1, locked) {

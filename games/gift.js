@@ -146,6 +146,8 @@
     o.style.fontFamily = FF('상자를 여는 중…' + title);
     FF.prep(full).then(function () { if (opened && o.parentNode) o.style.fontFamily = FF(full); });   // 이 카드에 나올 글자를 미리 받아 둠(0.95초 뒤 이름이 나올 때 다시 재고, 늦게 받아지면 그때 주아로)
     document.body.appendChild(o);
+    var low = function () { try { var bn = document.getElementById('banner'); if (!bn || !bn.getClientRects().length || !o.isConnected) return; var q = bn.getBoundingClientRect(), c = o.getBoundingClientRect(); if (q.bottom > 0 && q.top < c.bottom && q.bottom + 8 + c.height < innerHeight) o.style.top = Math.round(q.bottom + 8) + 'px' } catch (e) { } };   // 게임 안내 글(피라미드 #banner)과 겹치면 그 아래로(2026-12-22)
+    [0, 500, 1100].forEach(function (ms) { cardT.push(setTimeout(low, ms)) });
     cardT.push(setTimeout(function () {
       o.style.fontFamily = FF(full); opened = true;
       var i = o.querySelector('.i'); i.className = 'i o'; i.textContent = C.emoji;

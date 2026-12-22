@@ -165,7 +165,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .hint{font:800 13px/1.35 var(--sys);color:var(--dim)}
 .toast{position:fixed;left:50%;top:max(6px,env(safe-area-inset-top));transform:translate(-50%,0);z-index:30;padding:12px 22px;border-radius:14px;background:rgba(12,9,20,.95);box-shadow:inset 0 0 0 2px var(--gold2),0 10px 30px rgba(0,0,0,.5);
-  font:900 clamp(16px,2.6vh,21px)/1.35 var(--sys);color:var(--gold);text-align:center;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw}
+  font:900 clamp(16px,2.6vh,21px)/1.35 var(--sys);color:var(--gold);text-align:center;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;word-break:keep-all}
 .toast.in{opacity:1}.toast.bad{color:#ffc1c1;box-shadow:inset 0 0 0 2px var(--red),0 10px 30px rgba(0,0,0,.5)}
 
 /* ---------- 창 ---------- */
@@ -277,6 +277,10 @@ body[data-sc=scRules] #plazaTeach.solo,#rulesOv.on~#plazaTeach.solo{left:300px!i
 #scLose .vault{filter:grayscale(.4) brightness(.8)}
 #scLose .vault .hub{background:radial-gradient(circle at 40% 35%,#ffb0a0,#b83a30 70%,#5a1510);box-shadow:0 0 14px rgba(255,90,80,.6)}
 .tbar{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:30;display:flex;gap:6px}.tbar button{padding:7px 12px;border:0;border-radius:999px;background:#7b5ce0;color:#fff;font:800 13px/1 var(--sys);box-shadow:0 2px 6px rgba(0,0,0,.35);cursor:pointer}
+.teach #scRules,.teach #scPrac,.teach #scGame,.teach #scMulti,.teach #scDiff{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+.teach #scGame .side,.teach #scPrac .side{margin-bottom:-22px}
+@media (max-height:640px){.teach .conds .hd{font-size:12px;line-height:1.25;margin-bottom:4px}}
+.teach #scPrac,.teach #scGame,.teach #scMulti,.teach #scDiff{padding-left:calc(34px + env(safe-area-inset-left))}
 .tbadge{position:fixed;left:50%;bottom:max(8px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;padding:5px 12px;border-radius:999px;background:rgba(80,60,140,.85);color:#fff;font:800 12px/1 var(--sys);pointer-events:none}
 @media (max-height:640px){.gtop{min-height:44px}.say{padding-left:80px}.say .who .face{width:44px;height:44px}}
 
@@ -630,7 +634,7 @@ body[data-sc=scRules] #plazaTeach.solo,#rulesOv.on~#plazaTeach.solo{left:300px!i
 <div class="ov" id="askOv"><div class="panel"><h2 id="askT"></h2><div id="askB"></div><div class="row" id="askR"></div></div></div>
 <div class="ov" id="rulesOv"></div>
 <div class="toast" id="toast"></div>
-<div class="tbadge" id="tBadge" hidden>🧑‍🏫 선생님 점검 — 기록하지 않아요</div>
+<div class="tbadge" id="tBadge" hidden>👩‍🏫 선생님 점검 — 기록하지 않아요</div>
 
 <script>
 /* 문제(선생님이 다른 AI로 만든 하드퀴즈 4·5·6학년 각 20문제, PDF에서 옮김 — 히든방/problems.json).
@@ -718,7 +722,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
   var $ = function (id) { return document.getElementById(id); };
   var screens = ["scIntro", "scLocked", "scDone", "scRules", "scPrac", "scOath", "scCount", "scGame", "scDiff", "scMulti", "scWin", "scLose"];
   var cur = "";
-  function show(id) { if (id !== "scWin" && typeof rwStop === "function") rwStop(); if (id === "scOath" && typeof oathText === "function") try { oathText(); } catch (e) {} cur = id; try { document.body.dataset.sc = id; } catch (e) {} screens.forEach(function (s) { var e = $(s); if (e) e.classList.toggle("on", s === id); }); window.dispatchEvent(new Event("resize")); }
+  function show(id) { if (id !== "scWin" && typeof rwStop === "function") rwStop(); if (id === "scOath" && typeof oathText === "function") try { oathText(); } catch (e) {} if (id !== cur) $("toast").classList.remove("in"); /* 앞 화면의 알림이 다음 화면에 남지 않게 */ cur = id; try { document.body.dataset.sc = id; } catch (e) {} screens.forEach(function (s) { var e = $(s); if (e) e.classList.toggle("on", s === id); }); window.dispatchEvent(new Event("resize")); }
   var tt = null;
   function toast(t, bad, ms) { var e = $("toast"); e.innerHTML = t; e.className = "toast in" + (bad ? " bad" : ""); clearTimeout(tt); tt = setTimeout(function () { e.className = "toast" + (bad ? " bad" : ""); }, ms || 2600); }
   function ask(title, body, buttons) {
@@ -1299,7 +1303,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
         ask("연습 성공!", "<p>비밀번호 <b class='gold'>" + code.split("").join(" ") + "</b> — 조건 세 개를 모두 만족해요.</p><p>진짜 도전에서는 <b class='gold'>어느 조건이 틀렸는지 알려 주지 않아요.</b> 오늘 한 것처럼 조건을 하나씩 따져 봐요.</p>", [{ label: "다음 ▶", fn: function () { show("scOath"); } }]);
       } else { snd("no"); PB.shakeSel(); toast("아직이에요! 빨간 조건을 다시 따져 봐요 (연습에서만 알려 줘요)", true, 3200); }
     } });
-    toast("연습 문제: 조건 3개를 모두 만족하는 카드 4장을 골라 「확인하기」", false, 3600);
+    toast("연습: 조건에 맞는 카드 4장을 골라요.", false, 3600);
   }
   $("pRules").onclick = function () { snd("tap"); openRules(true); };
 
@@ -1335,10 +1339,11 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     want("start", { p: p.id, k: nr.ti });
     countdown(function () { startGame(); });
   }
+  var cntN = 0; // 3·2·1 차례 번호: 세는 동안 다른 곳(선생님 바로 가기 등)으로 가면 앞의 셈은 시작시키지 않음
   function countdown(cb) {
-    show("scCount"); var n = 3, el = $("cNum");
+    show("scCount"); var n = 3, el = $("cNum"), me = ++cntN;
     NOTK = false;
-    (function tick() { if (NOTK) return; if (n === 0) { cb(); return; } el.textContent = n; el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; snd(n === 1 ? "boom" : "heart"); n--; setTimeout(tick, 950); })();
+    (function tick() { if (NOTK || me !== cntN || cur !== "scCount") return; if (n === 0) { cb(); return; } el.textContent = n; el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; snd(n === 1 ? "boom" : "heart"); n--; setTimeout(tick, 950); })();
   }
 
   // ---------- 진짜 도전 ----------
@@ -1378,25 +1383,27 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     GB.lock = true; snd("dial");
     setTimeout(function () {
       GB.lock = false;
+      r = rec(); if (!r || r.r || ending || cur !== "scGame") return; // 여는 사이 시간이 다 됐거나 다른 화면으로 감
       if (codeHash(GP, code) === GP.h) return win();
-      r = rec(); r.m = (r.m | 0) + 1; setRec(r); want("miss", { n: r.m }); lives();
+      r.m = (r.m | 0) + 1; setRec(r); want("miss", { n: r.m }); lives();
       snd("no"); GB.shakeSel();
       if (r.m >= TRIES) return lose("tries");
       toast("딸깍… 비밀번호가 틀렸어요. 남은 기회 " + (TRIES - r.m) + "번", true, 3200);
     }, 900);
   }
-  function stopGame() { clearInterval(tmr); if (DIFF) dStop(); if (MULTI) mStop(); droneOn(false); if ($("rulesOv").classList.contains("on")) closeRulesOv(); $("askOv").classList.remove("on"); }
+  function stopGame() { cntN++; clearInterval(tmr); if (DIFF) dStop(); if (MULTI) mStop(); droneOn(false); if ($("rulesOv").classList.contains("on")) closeRulesOv(); $("askOv").classList.remove("on"); }
 
   // ---------- 성공 ----------
+  var winN = 0;
   function win() {
     ending = true;
     var r = rec(); r.r = 1; r.e = Date.now(); setRec(r); want("win");
     if (!isT()) { var P = lsGet("plaza.hidPend", []); if (!Array.isArray(P)) P = []; if (!P.some(function (x) { return x && x.w === W && (x.who || "") === WHO; })) P.push({ w: W, who: WHO, t: Date.now() }); lsPut("plaza.hidPend", P); }
-    stopGame(); snd("yes");
+    stopGame(); rwStop(); snd("yes");
     show("scWin");
-    var v = $("winVault"); v.classList.remove("open"); void v.offsetWidth; v.classList.add("open");
+    var v = $("winVault"); v.style.display = ""; $("winReward").hidden = true; v.classList.remove("open"); /* 선생님은 성공 화면을 여러 번 봄: 처음 모습으로(예전엔 두 번째부터 금고 문·보물 상자가 안 보였음) */ void v.offsetWidth; v.classList.add("open");
     var b = document.createElement("div"); b.className = "burst"; document.body.appendChild(b); setTimeout(function () { b.classList.add("go"); }, 900); setTimeout(function () { b.remove(); }, 2400);
-    setTimeout(function () { v.style.display = "none"; $("winReward").hidden = false; reveal(); }, 1600);
+    var me = ++winN; setTimeout(function () { if (cur !== "scWin" || me !== winN) return; v.style.display = "none"; $("winReward").hidden = false; reveal(); }, 1600);
   }
   function rain(n) { var w = document.createElement("div"); w.className = "coin-rain"; document.body.appendChild(w); for (var i = 0; i < n; i++) { var c = document.createElement("i"); c.style.left = (Math.random() * 100) + "vw"; c.style.animationDuration = (1.6 + Math.random() * 1.6) + "s"; c.style.animationDelay = (Math.random() * 1.2) + "s"; w.appendChild(c); } setTimeout(function () { w.remove(); }, 5000); }
   // ---------- 보상 연출(2026-12-08 선생님: "코인이 두루루 올라가고 상자가 나오는 것 말고, 진짜 엄청난 보상·도파민") ----------
@@ -1482,7 +1489,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     function D(ms, fn) { R2.tm.push(setTimeout(function () { if (RW === R2) fn(); }, R2.fast ? ms * 0.12 : ms)); }
     function re(el, c) { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); }
     var sc = $("scWin"), ch = $("rwChest"), tap = $("rwTap"), rays = $("rwRays"), cEl = $("winCoin"), cBox = $("rwCoinBox"), ttl = $("rwTtl"), sub = $("rwSub"), box = $("winBoxes");
-    sc.classList.add("rwOn"); rays.className = "rwRays"; ch.className = "rwChest"; tap.className = "rwTap"; tap.textContent = ""; cBox.className = "coinbig rwCoin"; cEl.textContent = "0";
+    sc.classList.add("rwOn"); rays.className = "rwRays"; ch.className = "rwChest"; ch.style.display = ""; $("winReward").classList.remove("focus"); tap.className = "rwTap"; tap.textContent = ""; cBox.className = "coinbig rwCoin"; cEl.textContent = "0";
     ttl.className = "rwTtl"; ttl.textContent = ""; sub.textContent = ""; box.innerHTML = ""; $("winHome").hidden = true; $("winNote").innerHTML = "";
     var ic = $("rwImgC"), io = $("rwImgO"), bad = function () { ch.classList.add("noimg"); $("rwFb").textContent = "🎁"; };
     ic.onerror = io.onerror = bad; ic.src = "vault_fx/chest.webp"; io.src = "vault_fx/chest_open.webp";
@@ -1561,11 +1568,11 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
       D(R2.fast ? 200 : 1700, function () { abilReveal(R2); }); // 마지막: 새 능력(2026-12-08)
       if (sub.textContent.indexOf("특별") < 0) sub.innerHTML = "선물을 모두 열었어요!";
       ttl.textContent = "도전 성공!"; ttl.classList.add("in"); R2.fx.rain(40);
-      $("winHome").hidden = false; $("winNote").innerHTML = "코인 " + COIN + "개는 <b class='gold'>광장에 돌아가면</b> 들어와요 · 선물은 광장 🏠 나의 집 옷장·꾸미기에서 찾아봐요<br>새 능력은 광장 <b class='gold'>🏠 우리 집 옷장</b>에서 골라요" + (isT() ? "<br>🧑‍🏫 선생님 점검: 코인·선물을 적지 않았어요" : "");
+      $("winHome").hidden = false; $("winNote").innerHTML = "코인 " + COIN + "개는 <b class='gold'>광장에 돌아가면</b> 들어와요 · 선물은 광장 🏠 나의 집 옷장·꾸미기에서 찾아봐요<br>새 능력은 광장 <b class='gold'>🏠 우리 집 옷장</b>에서 골라요" + (isT() ? "<br>👩‍🏫 선생님 점검: 코인·선물을 적지 않았어요" : "");
     }
     R2.all = function () { R2.fast = true; if (R2.ready && R2.taps < 3) autoTap(); if (R2.giftsReady && !R2.busy) idle(); }; // 점검: 빨리 감기
   }
-  function rwStop() { if (RW) { RW.tm.forEach(clearTimeout); if (RW.fx) RW.fx.stop(); RW = null; } var s = $("scWin"); if (s) s.classList.remove("rwOn", "shake"); }
+  function rwStop() { if (RW) { RW.tm.forEach(clearTimeout); if (RW.fx) RW.fx.stop(); RW = null; } var s = $("scWin"); if (s) s.classList.remove("rwOn", "shake"); var ab = $("rwAbil"); if (ab) ab.remove(); }
   // ---------- 새 능력(2026-12-08 선생님: 승부의 방 선물에 광장에서 쓰는 기능) ----------
   //   선물을 다 연 뒤 크게: 「새 능력이 생겼어요!」. 2026-12-17 선생님: 대시는 모두에게, 그다음은 '성공한 승부의 방 수'로
   //   1번째 성공 = 🚀 슈퍼 점프 + 이제 선물 상자에서 펫·꼬리 · 2번째 = 💗 하트 발자국 · 3번째부터 = 축하(새 능력 없음). 목록은 ../powers.js(PLAZA_POWERS.MOVE, gift.js가 불러옴)
@@ -1630,7 +1637,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     var r = rec(); if (r && !r.r) { r.r = 2; r.e = Date.now(); r.why = why; setRec(r); want("lose"); }
     stopGame(); snd("no");
     $("lsTtl").textContent = why === "time" ? "시간이 모두 지났어요" : why === "score" ? "아쉽게 점수가 모자랐어요" : "도전 실패";
-    $("lsTxt").textContent = why === "time" ? (MULTI ? "15분 안에 " + MCFG.n + "문제를 모두 풀지 못했어요." : "15분 안에 비밀번호를 찾지 못했어요.") + " 이번 도전은 여기까지예요." : why === "score" ? "3라운드 합계 " + ((r && r.tot) | 0) + "점 — " + D_GOAL + "점이 넘어야 금고가 열려요. 이번 도전은 여기까지예요." : (MULTI === "fence" ? "정답 확인 3번을 모두 썼어요. 이번 도전은 여기까지예요." : MULTI ? "3번 틀렸어요. 이번 도전은 여기까지예요." : "") || "금고 열기 기회 3번을 모두 썼어요. 이번 도전은 여기까지예요.";
+    $("lsTxt").textContent = why === "time" ? (MULTI ? "15분 안에 " + MCFG.n + "문제를 모두 풀지 못했어요." : DIFF ? "15분 안에 그림 찾기를 마치지 못했어요." : "15분 안에 비밀번호를 찾지 못했어요.") + " 이번 도전은 여기까지예요." : why === "score" ? "3라운드 합계 " + ((r && r.tot) | 0) + "점 — " + D_GOAL + "점을 채워야 금고가 열려요. 이번 도전은 여기까지예요." : (MULTI === "fence" ? "정답 확인 3번을 모두 썼어요. 이번 도전은 여기까지예요." : MULTI ? "3번 틀렸어요. 이번 도전은 여기까지예요." : "") || "금고 열기 기회 3번을 모두 썼어요. 이번 도전은 여기까지예요.";
     if (!isT()) { var n1 = ticketsLeft(rec()); $("lsTxt").textContent += n1 > 0 ? " 남은 도전권 " + n1 + "개 · 광장의 문에서 다시 도전할 수 있어요." : " 도전권을 모두 썼어요."; }
     show("scLose");
   }
@@ -1650,7 +1657,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     if (r && r.r) {
       if (cur === "scWin" || cur === "scLose") return; // 방금 끝난 화면은 그대로
       if (DIFF && cur === "scDiff" && DG.st === "fin") return; // 3라운드 결과를 보는 중(「금고 열기 ▶」·「결과 보기 ▶」를 누를 때까지)
-      if (ending && (cur === "scGame")) return;
+      if (ending && (cur === "scGame" || cur === "scMulti")) return; // 곧 끝 화면이 나옴(3번째 틀림 뒤 0.9초)
       if (canRetry(r) && !isT()) { // 앞 도전이 탈락했고 도전권이 남음: 다음 도전(처음 화면부터)
         if (["scIntro", "scRules", "scPrac", "scOath", "scCount"].indexOf(cur) >= 0) return;
         stopGame();
@@ -1664,6 +1671,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
       if (r.r === 1 && !r.gifted && !isT()) giveGifts(function (ids) { if (ids.length) toast("받지 못했던 선물 상자 " + ids.length + "개가 들어왔어요!"); });
       return;
     }
+    if (r && !r.r && cur === "scCount") return; // 3·2·1을 세는 중에 서버 답이 와도 그대로 셈(예전엔 여러 문제·그림 찾기가 3·2·1을 건너뛰고 「도전이 이어져요」로 시작)
     if (r && !r.r && MULTI && mIsCode(r.p)) return mRoute(); // 여러 문제 금고(15분 안에 모두)
     if (r && !r.r && DIFF && r.rs) return dRoute(); // 달라진 그림 찾기는 라운드 시간표대로(3라운드가 끝나면 채점)
     if (r && !r.r) {
@@ -1722,8 +1730,8 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
   var D_FIND = Math.max(2, parseFloat(Q.get("hfind")) || 90) * 1000; // 찾는 시간(검은 화면 뒤, 일찍 끝낼 수 있음)
   var D_CYC = 1; // 보기·찾기를 몇 번(2026-12-17: 3번 → 1번)
   var D_PLOOK = Math.max(2, parseFloat(Q.get("hplook")) || 20) * 1000; // 연습 그림 보는 시간(찾기는 시간 없음, 보기는 몇 번이든)
-  var D_RT = D_CYC * (D_LOOK + D_GAP + D_FIND); // 라운드 가장 긴 시간
   var D_GAP = Math.max(.5, parseFloat(Q.get("hgap")) || 5) * 1000; // 보기(A) → 찾기(B) 사이 검은 화면(찾기 칸 맨 앞, 찾는 시간에 더함)
+  var D_RT = D_CYC * (D_LOOK + D_GAP + D_FIND); // 라운드 가장 긴 시간(D_GAP 뒤에 — 앞에 두면 NaN이라 선생님 「이 라운드 바로 끝내기」가 3라운드를 통째로 끝냈음, 2026-12-22)
   function fmtL(ms) { var s = Math.round(ms / 1000), m = Math.floor(s / 60), x = s % 60; return (m ? m + "분" : "") + (m && x ? " " : "") + (x ? x + "초" : ""); } // 2분 30초
   function dSegPh(seg, el, len) { // 보기 = A(ph 0), 찾기 = B(ph 1). 찾기 맨 앞 D_GAP 동안은 검은 화면. p = 남은 비율(보기만)
     var gap = seg === "find" && el < D_GAP;
@@ -1942,7 +1950,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
       dBar({ round: "연습<span class='dseg " + DG.seg + "'>" + (DG.seg === "look" ? "👀 보기" : "✏️ 찾기") + "</span>", time: DG.seg === "look" ? fmt(D_PLOOK - el) : f.gap ? fmt(D_GAP - el) : "∞", ab: f.gap ? "" : (f.ph ? "B" : "A"), p: f.p, n: P.marks.length, max: PRAC_D.r.length });
     }
     DG.tmr = setInterval(prBar, 100); prBar();
-    toast("연습 그림: <b>👀 보는 시간</b>(" + D_PLOOK / 1000 + "초) — 그림은 <b>한 번만</b> 보여 줘요. 잘 기억해 두세요!", false, 4200);
+    toast("연습: 👀 <b>" + D_PLOOK / 1000 + "초</b> 동안 그림을 기억해요.", false, 4200);
   }
   $("dSkip").onclick = function () { $("rSkip").onclick(); };
   $("dCheck").onclick = function () {
@@ -1968,7 +1976,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
       h += "<div class='sum'><small>누적</small><b>" + tot + "</b></div></div>";
       h += "<div class='gbar'><i style='width:" + Math.min(100, tot / 15 * 100) + "%'></i><span style='left:" + (D_GOAL / 15 * 100) + "%'>" + D_GOAL + "</span></div>";
       var need = D_GOAL - tot, left = (D_ROUNDS - 1 - o.k) * D_MAX;
-      h += "<div class='rvn'>" + (o.k === D_ROUNDS - 1 ? (tot >= D_GOAL ? "<b class='gold'>" + D_GOAL + "점을 넘었어요!</b>" : D_GOAL + "점에 <b>" + need + "점</b> 모자라요") : (need <= 0 ? "<b class='gold'>벌써 " + D_GOAL + "점!</b> 남은 라운드도 힘내요" : need > left ? "남은 라운드를 모두 맞혀도 " + D_GOAL + "점이 어려워요 — 그래도 끝까지!" : "앞으로 <b>" + need + "점</b> 더 모으면 금고가 열려요")) + "</div>";
+      h += "<div class='rvn'>" + (o.k === D_ROUNDS - 1 ? (tot >= D_GOAL ? "<b class='gold'>" + D_GOAL + "점을 채웠어요!</b>" : D_GOAL + "점에 <b>" + need + "점</b> 모자라요") : (need <= 0 ? "<b class='gold'>벌써 " + D_GOAL + "점!</b> 남은 라운드도 힘내요" : need > left ? "남은 라운드를 모두 맞혀도 " + D_GOAL + "점이 어려워요 — 그래도 끝까지!" : "앞으로 <b>" + need + "점</b> 더 모으면 금고가 열려요")) + "</div>";
     }
     h += "<div class='abv'><button class='tbtn' data-ab='0'>A 그림</button><button class='tbtn on' data-ab='1'>B 그림</button></div>";
     if (o.prac) h += "<div class='rvb'><button class='btn ghost' id='dAgain'>다시 해 보기</button><button class='btn pulse' id='dGoOath'>다음 ▶</button></div>";
@@ -2249,7 +2257,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     ];
     DSETS.forEach(function (s) { j.push({ label: (s.id < 10 ? "0" : "") + s.id + " " + s.t, group: "그림 세트 미리 보기(1라운드로)", icon: "🎨", fn: function () { var o = [s.id], pool = DSETS.map(function (x) { return x.id; }).filter(function (n) { return n !== s.id; }); while (o.length < 3) o.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); dTeach(o); } }); });
     j.push({ label: "성공 화면", group: "끝 화면", icon: "🎉", fn: function () { stopGame(); var t = Date.now(); TREC = { s: t, dl: t + LIMIT, p: dCode([1, 2, 3]), r: 0, m: 0, rs: [t], mk: [[], [], []] }; win(); } });
-    j.push({ label: "탈락 화면(점수 모자람)", group: "끝 화면", icon: "🔒", fn: function () { stopGame(); var t = Date.now(); TREC = { s: t, dl: t + LIMIT, p: dCode([1, 2, 3]), r: 2, m: 0, rs: [t], mk: [[], [], []], tot: 9 }; lose("score"); } });
+    j.push({ label: "탈락 화면(점수 모자람)", group: "끝 화면", icon: "🔒", fn: function () { stopGame(); var t = Date.now(); TREC = { s: t, dl: t + LIMIT, p: dCode([1, 2, 3]), r: 2, m: 0, rs: [t], mk: [[], [], []], tot: 6 }; lose("score"); } });
     return j;
   }
 
@@ -2307,6 +2315,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     for (var t = 0; t < 60; t++) { var sd = 10000 + Math.floor(Math.random() * 90000), L = mGen(g, sd); if (!best) best = sd; if (!L.some(function (q) { return seen.indexOf(q) >= 0; })) { best = sd; break; } }
     return MPRE + g + best;
   }
+  function iga(n) { return "2459".indexOf(String(n).slice(-1)) >= 0 ? "가" : "이"; } // 12가 · 13이(숫자를 읽는 소리의 받침)
   function esc2(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
   // ---------- 미스터리 사인: 그림 글자(토큰) ----------
@@ -2383,7 +2392,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
   var RCOL = ["#22c55e", "#3b82f6", "#f97316", "#a855f7", "#ec4899", "#14b8a6", "#eab308"];
   function RectBoard(host, p, api) { // api: found() 찾은 번호 목록, add(i), done(), locked(), onWrong()
     var n = p.grid.length;
-    host.innerHTML = "<div class='rhead'><span class='rlab'>숫자</span><b class='rt'>" + p.t + "</b><span class='rcnt'></span></div><div class='rmid'><div class='rwrap'><div class='rgrid' style='--n:" + n + "'></div><div class='rlay'></div></div><div class='req'></div></div><div class='rtip'>합이 <b>" + p.t + "</b>이 되는 직사각형을 모두 찾아보세요.</div>";
+    host.innerHTML = "<div class='rhead'><span class='rlab'>숫자</span><b class='rt'>" + p.t + "</b><span class='rcnt'></span></div><div class='rmid'><div class='rwrap'><div class='rgrid' style='--n:" + n + "'></div><div class='rlay'></div></div><div class='req'></div></div><div class='rtip'>합이 <b>" + p.t + "</b>" + iga(p.t) + " 되는 직사각형을 모두 찾아보세요.</div>";
     var G = host.querySelector(".rgrid"), LAY = host.querySelector(".rlay"), cnt = host.querySelector(".rcnt"), EQ = host.querySelector(".req"), cells = [];
     // 2026-12-08 선생님: 찾은 네모마다 가로셈(2 + 3 + 5 = 10)을 같은 색으로 보여 줘요 — 글 설명 대신
     function eqOf(a) { var v = []; for (var r = a[0]; r <= a[2]; r++) for (var c = a[1]; c <= a[3]; c++) v.push(p.grid[r][c]); return v.join(" + ") + " = " + p.t; }
@@ -2709,7 +2718,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
       else S[i] = [-99, -99, S[i][2]];
       save(); paint(); check();
     }
-    svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
+    svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", function () { if (!drag) return; drag = null; paint(); }); // 손가락이 끊기면(얼음·알림 창) 제자리로 — 저절로 돌아가지 않게
     svg.addEventListener("pointerdown", function (ev) { if (ev.target === svg || /kbg|ktray|kdot/.test(ev.target.getAttribute("class") || "")) { sel = -1; paint(); } });
     function turn(i, flip) {
       if (locked() || i < 0) return; var t = free[i], o0 = S[i][2], o1 = tgTurn(t, o0, flip), v0 = tgVar(t, o0), v1 = tgVar(t, o1);
@@ -2743,7 +2752,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     $("mName").innerHTML = "연습 문제<small>시간 제한 없음 · 틀려도 괜찮아요</small>";
     $("mRules").hidden = false; $("mExit").hidden = true; $("mHome").hidden = false; $("mSkip").hidden = false; $("mTime").textContent = "∞"; $("mTime").classList.remove("low");
     show("scMulti"); mTabs(); mBoard();
-    toast(MULTI === "sign" ? "연습 문제 2개: 규칙을 찾아 ?를 맞혀요." : MULTI === "trio" ? "연습 문제: 짝 2개를 찾아요." : MULTI === "tower" ? "연습 문제: 빈칸 2개를 채워요." : MULTI === "tang" ? "연습 문제: 조각 3개로 네모를 채워요." : MULTI === "fence" ? "연습 문제: 숫자에 맞게 울타리를 쳐서 고리를 만들어요. 다 쳤으면 「정답 확인」." : "연습 문제: 합이 10이 되는 네모 3개를 찾아요.", false, 3600);
+    toast(MULTI === "sign" ? "연습 문제: 규칙을 찾아 ?를 맞혀요." : MULTI === "trio" ? "연습 문제: 짝 2개를 찾아요." : MULTI === "tower" ? "연습 문제: 빈칸 2개를 채워요." : MULTI === "tang" ? "연습 문제: 조각 3개로 네모를 채워요." : MULTI === "fence" ? "연습 문제: 숫자에 맞게 울타리를 쳐요." : "연습 문제: 합이 10이 되는 네모 3개를 찾아요.", false, 3600);
   }
 
   // ---------- 진짜 도전 ----------
@@ -2783,7 +2792,8 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
   function mOpen(i) { for (var j = 0; j < i; j++) if (!mSt(j).sv) return false; return true; }
   function mLeftLock(i) { return Math.max(0, mSt(i).lk - Date.now()); }
   function mTabs() {
-    var T2 = $("mTabs"); T2.innerHTML = "";
+    var key = MG.prac + "|" + MG.k + "|" + MG.list.map(function (p, i) { return mSt(i).sv + ":" + (mOpen(i) ? 1 : 0) + ":" + Math.ceil(mLeftLock(i) / 1000); }).join(","); // 바뀐 것이 있을 때만 다시 그림(0.25초마다 새로 만들면 누르는 사이 단추가 바뀌어 톡이 안 먹음)
+    var T2 = $("mTabs"); if (T2.dataset.key === key && T2.children.length === MG.list.length) return; T2.dataset.key = key; T2.innerHTML = "";
     MG.list.forEach(function (p, i) {
       var s = mSt(i), wait = !mOpen(i), b = document.createElement("button"); b.className = "mtab" + (i === MG.k ? " on" : "") + (s.sv ? " ok" : "") + (wait || mLeftLock(i) > 0 ? " lk" : "");
       b.innerHTML = "<b>" + CIRC_M[i] + "</b><small>" + (s.sv ? "✔ 풀었어요" : wait ? "🔒" : mLeftLock(i) > 0 ? "🔒 " + Math.ceil(mLeftLock(i) / 1000) + "초" : MG.prac ? "연습" : "문제") + "</small>";
@@ -2807,11 +2817,11 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
         var s = mSt(i); mPut(i, { wr: s.wr + 1 });
         if (MG.prac && MULTI === "tower") { toast("틀렸어요. 아래 두 칸을 다시 봐요.", true, 2400); mFootUpdate(); return; }
         if (MG.prac && MULTI === "trio") { toast("짝이 아니에요." + (why ? " " + why + "." : ""), true, 2600); mFootUpdate(); return; }
-        if (MG.prac) { toast(MULTI === "sign" ? "틀렸어요. 다시 생각해 봐요. (연습은 몇 번 틀려도 괜찮아요)" : "합이 " + p.t + "이 아니에요. 다시 찾아봐요. (연습은 몇 번 틀려도 괜찮아요)", true, 3000); mFootUpdate(); return; }
+        if (MG.prac) { toast(MULTI === "sign" ? "틀렸어요. 다시 생각해 봐요. (연습은 몇 번 틀려도 괜찮아요)" : "합이 " + p.t + iga(p.t) + " 아니에요. 다시 찾아봐요. (연습은 몇 번 틀려도 괜찮아요)", true, 3000); mFootUpdate(); return; }
         // 2026-12-08 선생님: 그림자 금고는 쉬는 시간 없이, 모든 문제를 합쳐 3번 틀리면 실패
         var r = rec(); if (!r || r.r) return; r.m = (r.m | 0) + 1; setRec(r); want("miss", { n: r.m });
-        if (r.m >= (MCFG.tries || 3)) { mStop(); toast("3번 틀렸어요.", true, 1600); setTimeout(function () { lose("tries"); }, 900); return; }
-        toast((MULTI === "sign" ? "틀렸어요." + (p.hint ? " 💡 힌트를 보세요." : "") : MULTI === "trio" ? "짝이 아니에요." : MULTI === "tower" ? "틀렸어요." : "합이 " + p.t + "이 아니에요.") + " 남은 기회 <b>" + mTriesLeft() + "번</b>", true, 3000);
+        if (r.m >= (MCFG.tries || 3)) { ending = true; mStop(); toast("3번 틀렸어요.", true, 1600); mLater(900, function () { lose("tries"); }); return; }
+        toast((MULTI === "sign" ? "틀렸어요." + (p.hint ? " 💡 힌트를 보세요." : "") : MULTI === "trio" ? "짝이 아니에요." : MULTI === "tower" ? "틀렸어요." : "합이 " + p.t + iga(p.t) + " 아니에요.") + " 남은 기회 <b>" + mTriesLeft() + "번</b>", true, 3000);
         mFootUpdate(true);
       },
     };
@@ -2844,7 +2854,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     snd("no"); var bd = $("mMain").querySelector(".fwrap"); if (bd) { bd.classList.remove("shake"); void bd.offsetWidth; bd.classList.add("shake"); }
     if (MG.prac) { toast("아직 정답이 아니에요. 숫자와 고리를 다시 살펴봐요. (연습은 몇 번이든 확인할 수 있어요)", true, 3200); return; }
     var r = rec(); if (!r || r.r) return; r.m = (r.m | 0) + 1; setRec(r); want("miss", { n: r.m });
-    if (r.m >= (MCFG.tries || 3)) { mStop(); setTimeout(function () { lose("tries"); }, 900); return; }
+    if (r.m >= (MCFG.tries || 3)) { ending = true; mStop(); mLater(900, function () { lose("tries"); }); return; }
     toast("정답이 아니에요. 남은 정답 확인 <b>" + mTriesLeft() + "번</b>", true, 3200); mFootUpdate(true);
   }
   function mFootUpdate(force) {
@@ -2861,11 +2871,12 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     var dis = s.sv || mLeftLock(i) > 0; $("mMain").classList.toggle("locked", !!(mLeftLock(i) > 0 && !s.sv));
     if (MG.P && MG.P.refresh && dis) MG.P.refresh();
   }
+  function mLater(ms, fn) { var r0 = rec() || {}; setTimeout(function () { var r = rec(); if (cur === "scMulti" && !MG.prac && r && r.p === r0.p && r.s === r0.s) fn(); }, ms); } // 그사이 다른 화면·다른 도전으로 갔으면(선생님 바로 가기) 하지 않음
   function mSolved(i) {
     mPut(i, { sv: 1, lk: 0 }); snd("yes"); mTabs(); MG.P.refresh(); mFootUpdate();
     var all = MG.list.every(function (p, j) { return mSt(j).sv; });
     if (MG.prac) { toast(all ? "연습 문제를 모두 풀었어요!" : "맞았어요! 다음 연습 문제도 풀어 봐요.", false, 2600); if (!all) setTimeout(function () { if (MG.prac) { MG.k = mFirst(); mTabs(); mBoard(); } }, 1600); return; }
-    if (all) { MG.st = "fin"; mStop(); toast("<b>" + MG.list.length + "문제를 모두 풀었어요!</b> 도전 성공!", false, 2400); setTimeout(function () { var r = rec(); if (r && !r.r) win(); }, 1800); return; }
+    if (all) { MG.st = "fin"; mStop(); toast("<b>" + MG.list.length + "문제를 모두 풀었어요!</b> 도전 성공!", false, 2400); mLater(1800, function () { var r = rec(); if (r && !r.r) win(); }); return; }
     toast(MULTI === "trio" ? "짝을 모두 찾았어요! 다음 문제로 가요." : MULTI === "tower" ? "탑을 다 채웠어요! 다음 문제로 가요." : MULTI === "tang" ? "모양을 다 채웠어요! 다음 문제로 가요." : "맞았어요! 다음 문제로 가요.", false, 2200);
     setTimeout(function () { if (MG.st !== "play" || cur !== "scMulti") return; MG.k = mFirst(); mTabs(); mBoard(); }, 1700);
   }
@@ -3065,7 +3076,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
         function chk() {
           var n = e.filter(function (v) { return v === 1; }).length;
           msg.innerHTML = "숫자 <b>" + goal + "</b> · 울타리 <b class='" + (n === goal ? "ok" : n > goal ? "over" : "") + "'>" + n + "</b>개";
-          if (n > goal) toast("울타리가 " + n + "개예요. " + goal + "는 딱 " + goal + "개! 울타리를 눌러 하나를 지워 봐요.", false, 2400);
+          if (n > goal) toast("울타리가 " + n + "개예요. " + goal + (goal === 3 ? "은" : "는") + " 딱 " + goal + "개! 울타리를 눌러 하나를 지워 봐요.", false, 2400);
           if (n === goal && !fin) {
             fin = true; snd("yes"); host.querySelector(".fsvg").classList.add("good"); msg.innerHTML += " <b class='ok'>맞아요!</b>";
             if (goal === 2) { var t2 = setTimeout(function () { goal = 3; e = [0, 0, 0, 0]; fin = false; mk(); toast("잘했어요! 이번에는 <b>3</b>이에요.", false, 2200); }, 1100); R.timers.push(t2); }
@@ -3157,7 +3168,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     return j;
   }
 
-  // ---------- 선생님 점검(back.js 🧑‍🏫) ----------
+  // ---------- 선생님 점검(back.js 👩‍🏫) ----------
   window.PLAZA_TEACHER_JUMPS = function () {
     if (!isT()) return [];
     if (DIFF) return dJumps();
@@ -3185,7 +3196,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
   };
 
   // ---------- 시작 ----------
-  if (isT()) $("tBadge").hidden = false;
+  if (isT()) { $("tBadge").hidden = false; document.body.classList.add("teach"); } // teach: 아래쪽 선생님 단추 줄 자리를 비움(카드 Y·Z, 「◀ 이전」을 가리지 않게)
   // 선생님 바로 단추(2026-12-14 선생님: "선생님은 뭐든 다 되게"): 👩‍🏫 창을 열지 않아도 화면 위에 「🔑 정답」「🎉 바로 성공」.
   //  같은 일을 하는 바로 가기(PLAZA_TEACHER_JUMPS)를 이름으로 찾아 부름 — 금고 종류(카드 코드·그림 찾기·여러 문제)마다 알맞은 것
   if (isT()) (function () {

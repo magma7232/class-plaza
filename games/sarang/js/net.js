@@ -18,6 +18,7 @@ const Net = (() => {
     world = worlds[mapId] || (worlds[mapId] = SIM.createWorld(mapId, { noRespawn: true }));
     worldId = mapId;
   }
+  function forget(mapId) { if (mode === 'solo') delete worlds[mapId]; }   // 다음에 들어갈 때 그 맵을 새로
   function flush() {
     if (!world || !world.ev.length) return;
     const ev = world.ev.slice(); world.ev.length = 0;
@@ -104,7 +105,7 @@ const Net = (() => {
   function close() { closing = true; joinCb = null; if (ws) { try { ws.close(); } catch (e) { /* 무시 */ } } ws = null; }
 
   return {
-    on, startSolo, enter, tick, hit, heal, state, shot, emo, join, teacher, close, setHat,
+    on, startSolo, enter, forget, tick, hit, heal, state, shot, emo, join, teacher, close, setHat,
     get mode() { return mode; }, get myId() { return myId; }, get status() { return status; }, get code() { return code; },
     canMulti: typeof WebSocket !== 'undefined' && /^https?:$/.test(location.protocol) && !window.SOLO_ONLY,
   };

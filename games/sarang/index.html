@@ -195,7 +195,10 @@
   #endStat b { color: #fff; font-weight: normal; }
   body.ending #snd, body.ending #bgmBtn, body.ending #pauseBtn { display: none !important; }
   body.mini #pauseBtn { display: none !important; }   /* 미니게임 제목과 겹치지 않게(미니게임에서도 ESC로는 멈춤) */
-  body.mini #snd { left: calc(var(--u) * 12); } body.mini #bgmBtn { left: calc(var(--u) * 18 + max(var(--u) * 36, 30px)); }   /* 미니게임: 소리 단추는 왼쪽 끝(가운데 제목과 겹치지 않게) */
+  /* 미니게임(body.mgame): 소리 단추와 '광장으로'(학생 🏠·⛶ / 선생님 탭)는 왼쪽 끝에 나란히 — 가운데 제목 글씨를 안 가리게(2026-12-22). 물어보는 창(body.mini만)에서는 제자리 */
+  body.mgame #snd { left: calc(var(--u) * 12); } body.mgame #bgmBtn { left: calc(var(--u) * 18 + max(var(--u) * 36, 30px)); }
+  body.mgame #plazaBack, body.mgame #plazaTeach.ptab { left: calc(var(--u) * 34 + max(var(--u) * 36, 30px) * 2); transform: none; }
+  body #plazaTHome.ask { width: auto; }   /* 선생님 🏠 「한 번 더 누르면 광장으로」 글이 작은 탭 밖으로 삐져나오지 않게(2026-12-22) */
   @media (max-height: 520px) {
     #titleBalloon { width: 13vmin; margin: 0; }
     .sub { margin: .6vmin 0 1.2vmin; }

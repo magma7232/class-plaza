@@ -448,7 +448,7 @@
     "border:2px solid rgba(255,255,255,.9);background:rgba(47,140,255,.94);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;white-space:nowrap}" +
     "#plazaTHome.sideL,#plazaTHome.sideR{min-width:30px;height:44px}#plazaTHome.sideL{border-radius:0 14px 14px 0;border-left:0}#plazaTHome.sideR{border-radius:14px 0 0 14px;border-right:0}" +
     "#plazaTHome.edgeT,#plazaTHome.edgeB{width:46px;height:30px}#plazaTHome.edgeT{border-radius:0 0 14px 14px;border-top:0}#plazaTHome.edgeB{border-radius:14px 14px 0 0;border-bottom:0}" +
-    "#plazaTHome.ask{opacity:1;padding:0 12px;background:rgba(214,51,108,.96);font-size:15px}" +
+    "#plazaTHome.ask{opacity:1;width:auto;padding:0 12px;background:rgba(214,51,108,.96);font-size:15px}" +
     "#plazaFS{position:fixed;z-index:2147483000;width:38px;height:38px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;" +
     "border:2px solid rgba(255,255,255,.9);background:rgba(47,140,255,.92);color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}";
   document.head.appendChild(css);
@@ -862,6 +862,35 @@
     return b;
   };
   // ---- 깼을 때 작은 띠 ----
+  // 낮은 화면(1024×600·휴대폰)에서는 끝 화면 글·단추를 덮을 수 있어 가장 덜 겹치는 자리로(2026-12-22)
+  var SPOTS = [["auto", "calc(66px + env(safe-area-inset-bottom,0px))"], ["auto", "calc(6px + env(safe-area-inset-bottom,0px))"], ["calc(6px + env(safe-area-inset-top,0px))", "auto"]];
+  function placeStrip() {
+    if (!strip || !strip.isConnected) return;
+    try {
+      var texts = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n, r = document.createRange();
+      while ((n = w.nextNode()) && texts.length < 400) {
+        var el = n.parentElement;
+        if (!n.nodeValue.trim() || !el || strip.contains(el) || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(el.tagName)) continue;
+        r.selectNodeContents(n); var q = r.getBoundingClientRect();
+        if (q.width < 2 || q.height < 2 || q.bottom < 0 || q.top > innerHeight || q.right < 0 || q.left > innerWidth) continue;
+        if (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+        texts.push(q);
+      }
+      [].forEach.call(document.querySelectorAll("button,img,[role=button]"), function (el) {   // 단추·그림도 안 덮게
+        if (strip.contains(el) || (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))) return;
+        var q = el.getBoundingClientRect(); if (q.width > 4 && q.height > 4 && q.width < innerWidth * 0.6) texts.push(q);
+      });
+      var best = null, bs = 1e9;
+      for (var i = 0; i < SPOTS.length; i++) {
+        strip.style.top = SPOTS[i][0]; strip.style.bottom = SPOTS[i][1];
+        var b = strip.getBoundingClientRect(), a = 0;
+        texts.forEach(function (t) { var x = Math.min(b.right, t.right) - Math.max(b.left, t.left), y = Math.min(b.bottom, t.bottom) - Math.max(b.top, t.top); if (x > 0 && y > 0) a += x * y; });
+        if (a < bs - 1) { bs = a; best = SPOTS[i]; }
+        if (a < 1) break;
+      }
+      strip.style.top = best[0]; strip.style.bottom = best[1];
+    } catch (e) {}
+  }
   var strip = null, stripT = 0;
   function showStrip(g, now) {
     if (!document.body) return;
@@ -871,6 +900,7 @@
     for (var k = 1; k <= MAX; k++) h += '<i class="' + (c[k] ? "ok" : "") + (k === now ? " now" : "") + '">' + NAMES[k] + " " + (c[k] ? "✔" : "☐") + "</i>";
     strip.innerHTML = h;
     strip.style.opacity = "1";
+    [0, 500, 1500, 3000].forEach(function (ms) { setTimeout(placeStrip, ms); });   // 끝 화면 글이 늦게 떠도 비켜 앉게
     clearTimeout(stripT);
     stripT = setTimeout(function () { strip.style.opacity = "0"; }, 7000);
   }

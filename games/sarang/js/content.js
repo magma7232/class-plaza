@@ -85,6 +85,7 @@ function makeContent(G) {
       return;
     }
     if (is('clouds')) { G.say([L('mayor', `투덜 구름이 아직 ${8 - (Q().kills.cloud || 0)}마리 남았구나. 구름이 비를 뿌리는 자리를 잘 보렴.`)]); return; }
+    if (at('toPencil')) { G.say([L('mayor', '공주님을 깨워 줘서 고맙다! 이제 마을이 하품을 안 한단다.', 'joy')]); return; }
     G.say([L('mayor', '고맙다! 졸음이 싹 가시는구나. 공주님을 꼭 깨워 다오.', 'joy')]);
   }
   // 분홍둥이 문제 활동은 없앰(2026-11-30 선생님: "재미없어") — 그냥 말 거는 마을 친구
@@ -111,7 +112,7 @@ function makeContent(G) {
       } else G.say([L('owl', `맑은 방울 ${inv('bell')}/5, 나팔 부품 ${inv('part')}/3이로구나. 조금만 더 힘내렴!`)]);
       return;
     }
-    G.say([L('owl', '후우~ 나팔 소리가 숲까지 들리면 좋겠구나.', 'happy')]);
+    G.say([L('owl', at('toPencil') ? '후우~ 나팔 소리가 숲까지 들렸단다. 공주님이 깨어나셨구나!' : '후우~ 나팔 소리가 숲까지 들리면 좋겠구나.', 'happy')]);
   }
   function forestSpot(id, x, y, kind, emptyText) {
     return G.spot(id, x, y, kind, {
@@ -163,7 +164,7 @@ function makeContent(G) {
       return;
     }
     if (is('numbers')) { G.say([L('knight', `숫자 눈금 ${inv('number')}/10! 낙서 괴물에게 사랑을 주거나, 평원의 종이 더미를 살펴보세요.`)]); return; }
-    G.say([L('knight', '왕자님을 부탁드립니다! 충성!', 'determined')]);
+    G.say([at('toGloom') ? L('knight', '왕자님을 구해 주셔서 고맙습니다! 충성!', 'joy') : L('knight', '왕자님을 부탁드립니다! 충성!', 'determined')]);
   }
   function talkGlue() {
     if (is('numbers') && !flag('glueQuest')) {
@@ -369,7 +370,7 @@ function makeContent(G) {
     cotton: {
       spawn: { x: 600, y: 450 },
       ents: () => [
-        G.npc('mayor', 820, 440, { talk: talkMayor, mark: () => (is('toCotton') ? '!' : null), chat: ['으아암~', '졸려… 쿨…', '구름 좀 걷어 다오~'] }),
+        G.npc('mayor', 820, 440, { talk: talkMayor, mark: () => (is('toCotton') ? '!' : null), chat: () => (at('toOwl') ? ['아, 상쾌하구나!', '이제 하나도 안 졸리단다!'] : ['으아암~', '졸려… 쿨…', '구름 좀 걷어 다오~']) }),
         G.pad('pad_c1', 1300, 482, 'cloud', 1040), ...G.starArc(1300, 482, 5, 200),
         G.breakable('pil_c1', 260, 420, 'pillow'), G.breakable('pil_c2', 1000, 488, 'pillow'),
         G.npc('villager4', 430, 462, { facing: 1, chat: ['구름 침대는 폭신폭신해~', '솜사탕 마을 최고!'], talk: () => G.say([L('v4', '양 촌장님은 마을 가운데에 계셔. 졸음을 걷어 줄 친구를 찾고 계신대!')]) }),
@@ -429,7 +430,7 @@ function makeContent(G) {
         G.breakable('pc_b1', 250, 404, 'paper'),
         G.npc('worm', 380, 446, { facing: 1, chat: ['1센티미터, 2센티미터…', '눈금은 정확하게!'], talk: talkWorm, mark: () => (!flag('measureDone') && at('toPencil') ? '?' : null) }),
         G.npc('villager5', 640, 470, { facing: 1, chat: ['틀린 건 지우면 돼요!', '말랑말랑~'], talk: () => G.say([L('v5', '지우개라고 다 나쁜 건 아니에요! 우리는 틀린 걸 고쳐 주는 친구라고요!', 'determined')]) }),
-        G.npc('knight', 900, 432, { chat: ['충성!', '왕자님을 구해 주세요!'], talk: talkKnight, mark: () => (is('toPencil') ? '!' : null) }),
+        G.npc('knight', 900, 432, { chat: () => (at('toGloom') ? ['충성!', '왕자님, 멋지십니다!'] : ['충성!', '왕자님을 구해 주세요!']), talk: talkKnight, mark: () => (is('toPencil') ? '!' : null) }),
         G.npc('eraserLady', 1180, 462, { talk: () => G.say([
           L('eraserLady', '지우개 대장은 지우개 가루를 비처럼 뿌린단다. 바닥에 분홍 동그라미가 생기면 얼른 피하렴!'),
           L('eraserLady', '길쭉하게 빛나는 줄이 생기면 그 줄에서 위아래로 벗어나야 해. 지우개 빔이 지나가거든!'),
@@ -543,7 +544,7 @@ function makeContent(G) {
       case 'intro': return ['하트 할머니에게 말을 걸어 보자'];
       case 'practice': return [`허수아비에 하트 맞히기 ${k.dummy || 0}/5`, G.touch ? '♥ 버튼을 눌러요' : 'J 또는 Z 키를 눌러요'];
       case 'practice2': return ['큰 하트로 허수아비 맞히기', G.touch ? '♥를 꾹 눌렀다가 떼요!' : 'J 키를 꾹 눌렀다가 떼요!'];
-      case 'toCotton': return ['솜사탕 마을의 양 촌장 찾아가기', '오른쪽 끝 포털 →'];
+      case 'toCotton': return ['솜사탕 마을의 양 촌장 찾아가기', G.mapId === 'cotton' ? '양 촌장은 마을 가운데에 있어요' : '오른쪽 끝 포털 →'];
       case 'clouds': return [`투덜 구름에게 사랑 주기 ${k.cloud || 0}/8`, '졸음 들판에 있어요'];
       case 'toOwl': return ['뒤척이 숲의 부엉 장인 찾아가기'];
       case 'trumpet': return n('bell') >= 5 && n('part') >= 3 ? ['다 모았다! 부엉 장인에게 가자'] : [`맑은 방울 ${n('bell')}/5 · 나팔 부품 ${n('part')}/3`, '버섯에게 사랑을 주고, 숲을 살펴보자'];
@@ -617,6 +618,19 @@ function makeContent(G) {
   const TOWN = ['heart', 'cotton', 'pencil', 'gloom'];
   function mood(id) { if (id === 'gloom') return at('done') ? 1 : cheered() / 5; return 0; }
 
-  return { STEPS, ORDER, idx, newQ, intro, maps, REGION, lines, label, target, onKill, onPickup, onBossDown,
+  // 이야기가 바뀌는 바로 그 순간에 패드가 꺼지거나 「광장으로 모두 돌아오기」로 나갔다가 이어하면, 할 일은 다 했는데 단계만 안 넘어가
+  // 길이 영영 잠겨 있던 곳들을 맞춰 줌(2026-12-22 점검). 맵에 들어갈 때마다 부름 — 정상으로 놀 때는 아무 일도 안 함
+  function fix() {
+    const q = Q();
+    if (is('wake')) q.flags.princessAwake = false;    // 깨우는 이야기 도중에 꺼짐 → 다시 잠든 공주부터
+    if (is('restore')) q.flags.princeOk = false;
+    if (is('trumpet')) q.inv.part = Math.max(inv('part'), Object.keys(PART_SPOTS).filter((k) => q.found[k]).length);   // 날아오던 나팔 부품
+    if (is('numbers') && inv('number') >= 10 && flag('bridge')) step('toTower');
+    if (is('cheer') && cheered() >= 5) step('keys');
+    if (is('keys') && inv('key') >= 3) step('mirror');
+    if (is('mirror') && flag('mirrorOpen')) step('toThrone');
+  }
+
+  return { STEPS, ORDER, idx, newQ, fix, intro, maps, REGION, lines, label, target, onKill, onPickup, onBossDown,
     townOf: (region) => TOWN[region] || 'heart', at, is, mood };
 }

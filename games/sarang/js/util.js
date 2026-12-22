@@ -39,5 +39,6 @@ const U = {
   DIFF_K: { 1: { hp: 0.6, dmg: 0.5 }, 2: { hp: 0.9, dmg: 0.875 }, 3: { hp: 1.3, dmg: 1.3 } },
   // 예전(4단계) 저장의 난이도 → 3단계: 하 → 하 · 중·상 → 중 · 최상 → 상
   diff3(old) { return old >= 4 ? 3 : old >= 2 ? 2 : 1; },
+  ro(w) { const k = (w.charCodeAt(w.length - 1) - 0xac00) % 28; return k > 0 && k !== 8 ? '으로' : '로'; },   // 졸음 들판으로 · 하트 마을로
   hex(h) { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; },
 };

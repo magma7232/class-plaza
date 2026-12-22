@@ -275,9 +275,9 @@
     quiz(o) { return gateQuiz(o); },   // 학년에 맞는 문제 카드(광장 PLAZA_QUIZ.ask) — 같이 하기(서버) 판은 통과
     giveHat(h, name) { if (!Q.hats.includes(h)) Q.hats.push(h); Q.hat = h; player.ch = Art.hero(myColor, h); Net.setHat(h); Sound.play('hat'); FX.burst(player.x, player.y, 120, 'star', 12, { speed: 160 }); toast(`${name}를 얻었어요! (모양만 바뀌어요)`, '#fff36a'); save(); },
     mini(name, cb) {
-      document.body.classList.add('mini'); Mini.heroCh = player.ch;
+      document.body.classList.add('mini', 'mgame'); Mini.heroCh = player.ch;
       toasts.length = 0;
-      Mini.start(name, {}, (win) => { document.body.classList.remove('mini'); Sound.playMusic(map.music); actCool = 0.4; clearPresses(); if (cb) cb(win); save(); });
+      Mini.start(name, {}, (win) => { document.body.classList.remove('mini', 'mgame'); Sound.playMusic(map.music); actCool = 0.4; clearPresses(); if (cb) cb(win); save(); });
     },
     goMap(id, x, y, cb) { goMap(id, x, y, cb); },
     transform(x, y, cb) { transformFx = { x, y, t: 0, cb, played: false }; },
@@ -355,6 +355,7 @@
   function loadMap(id, x, y) {
     qCool = Math.max(qCool, 2); qWin.length = 0; qWinT = 0;   // 새 맵 배경을 그리는 동안의 긴 장면은 화질 판단에 넣지 않음
     const old = mapId;
+    if (outro && !outro.done) Net.forget(old);   // 문으로 나가는 순간 보스가 쓰러졌으면 끝 이야기가 빠지므로 다음에 올 때 보스가 다시 있게(2026-12-22)
     for (const p of pickups) if (p.kind !== 'heal') collect(p, true);
     mapId = id; map = Object.assign({ id }, SIM.MAPS[id]);
     scene = buildScene(map.theme, map.w);
@@ -376,6 +377,7 @@
     if (C.REGION[id] && first) banner = { t: 0, title: C.REGION[id][0], goal: C.REGION[id][1] };
     mapLabel = { text: map.name, t: 0 };
     Net.state({ m: id, x: Math.round(player.x), y: Math.round(player.y), z: 0, f: player.facing, a: 0, hp: Math.round(player.hp), dead: false, q: C.label(), hat: Q.hat || '', force: true });
+    C.fix();
     if (def.enter) def.enter(first, old);
     save();
   }
@@ -388,13 +390,13 @@
       // 2026-11-30: 카드는 시간 제한 + 한 번만 — 맞히면 문이 열리고 사랑 게이지 +40·체력 가득, 못 맞히면 마음 문이 1분 잠김(그 뒤 다시 오면 새 문제)
       if (gateLock[e.to] > t) { Sound.play('wrong'); toast(`🔒 마음 문이 잠겨 있어요! ${Math.ceil(gateLock[e.to] - t)}초 뒤에 다시 와요`, '#ffb3c8'); return; }
       gating = true; clearPresses();
-      gateQuiz({ title: '마음 문 문제!', sub: `맞히면 ${dest.name}(으)로 가는 문이 열려요`, why: `${dest.name} 가는 마음 문! 문제를 풀면 열려요`, icon: '🚪', big: '🚪 문이 열려요 + 💖 사랑 게이지 +40 · 체력 가득', lose: `🔒 마음 문이 1분 동안 잠겨요` }).then((r) => {
+      gateQuiz({ title: '마음 문 문제!', sub: `맞히면 ${dest.name}${U.ro(dest.name)} 가는 문이 열려요`, why: `${dest.name} 가는 마음 문! 문제를 풀면 열려요`, icon: '🚪', big: '🚪 문이 열려요 + 💖 사랑 게이지 +40 · 체력 가득', lose: `🔒 마음 문이 1분 동안 잠겨요` }).then((r) => {
         gating = false;
         if (!r.skipped && !r.first) gateLock[e.to] = t + GATE_LOCK;   // 못 맞히면 화면 상태와 상관없이 꼭 1분 잠김
         if (state !== 'play' || !player) return;
         if (!r.skipped && !r.first) { Sound.play('wrong'); toast(`🔒 마음 문이 1분 동안 잠겼어요. 조금 뒤에 다시 와서 새 문제를 맞혀요!`, '#ffb3c8'); return; }
         Q.flags['gate_' + e.to] = true;
-        if (!r.skipped) { player.hp = player.max; Sound.play('heal'); gainLove(40); toast('정답! 마음 문이 활짝 — 사랑 게이지 +40, 체력 가득!', '#ffe680'); }
+        if (!r.skipped) { player.hp = player.max; Sound.play('heal'); gainLove(40); toast('정답! 마음 문이 열렸어요. 사랑 게이지 +40, 체력 가득!', '#ffe680'); }
         save(); usePortal(e);
       });
       return;
@@ -1004,6 +1006,8 @@
   }
 
   // ---------------- 대화·질문 ----------------
+  // 방금 살펴본 곳은 할 일이 없어졌는데(actOf = null) 그 장면에는 아직 focus로 남아, 이름표를 그리다 오류가 나 그 장면이 덜 그려졌음(깜빡, 2026-12-22)
+  function promptOf(e, x, y) { const a = actOf(e); if (a) drawPrompt(x, y, a.label); }
   function actOf(e) {
     if (e.hidden && e.hidden()) return null;
     if (e.kind === 'npc') return e.talk ? { label: val(e.label) || '대화', fn: e.talk } : null;
@@ -1193,7 +1197,7 @@
       case 'npc': drawNpc(o, sx, y - (o.z || 0) * s, s); break;
       case 'prop': {
         o.draw(ctx, sx, y, s, o);
-        if (o === focus) drawPrompt(sx, y - (o.promptH || 150) * s, actOf(o).label);
+        if (o === focus) promptOf(o, sx, y - (o.promptH || 150) * s);
         break;
       }
       case 'star': Art2.starItem(ctx, sx, y - o.z * s, 1, t, o.ph); break;
@@ -1205,7 +1209,7 @@
         ctx.font = F(15); const tw = ctx.measureText(nm).width + 20;
         Art.roundRect(ctx, sx - tw / 2, y - 168, tw, 26, 13); ctx.fillStyle = lk ? 'rgba(80,40,70,0.75)' : 'rgba(30,60,110,0.75)'; ctx.fill();
         ctx.fillStyle = lk ? '#ffd1e0' : '#e8f6ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(nm, sx, y - 154);
-        if (o === focus) drawPrompt(sx, y - 178, actOf(o).label);
+        if (o === focus) promptOf(o, sx, y - 178);
         break;
       }
       case 'mon': drawMon(o, sx, y, s); break;
@@ -1288,12 +1292,13 @@
     ctx.restore();
     const top = y - ((MONH[m.type] || 90) + m.rz) * s;
     if (d.ai === 'boss') {
+      const BAR_Y = mode === 'multi' ? 212 : 180;   // 보스 체력 칸 아래 끝 — 키 큰 보스의 말·「빈틈!」 글이 그 칸 뒤에 숨지 않게(2026-12-22)
       if (m.st === 'wait') drawMark(sx, top - 10, '!');
       if (m.st === 'hurt') {
         for (let i = 0; i < 4; i++) { const a = t * 4 + i * 1.57; ctx.fillStyle = '#ffe14a'; Art.starPath(ctx, sx + Math.cos(a) * 56 * s, top + 16 + Math.sin(a) * 14, 10, 4); ctx.fill(); }
-        ctx.save(); ctx.font = F(22); ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3a1a4a'; const yy = top - 22 + Math.sin(t * 8) * 4; ctx.strokeText('빈틈! 지금이야!', sx, yy); ctx.fillStyle = '#fff36a'; ctx.fillText('빈틈! 지금이야!', sx, yy); ctx.restore();
+        ctx.save(); ctx.font = F(22); ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#3a1a4a'; const yy = (toasts.length && top < BAR_Y + 130 ? BAR_Y + 26 : Math.max(BAR_Y + 26, top - 22)) + Math.sin(t * 8) * 4;   /* 알림 띠가 떠 있으면 체력 칸과 띠 사이로 */ ctx.strokeText('빈틈! 지금이야!', sx, yy); ctx.fillStyle = '#fff36a'; ctx.fillText('빈틈! 지금이야!', sx, yy); ctx.restore();
       }
-      if (bossSay && m.st !== 'hurt') Art2.speech(ctx, sx, top - 24, bossSay.text, Math.min(1, (bossSay.life - bossSay.t) * 2, bossSay.t * 4));
+      if (bossSay && m.st !== 'hurt') Art2.speech(ctx, sx, Math.max(BAR_Y + 46, top - 24), bossSay.text, Math.min(1, (bossSay.life - bossSay.t) * 2, bossSay.t * 4), W);
       return;
     }
     if (m.st === 'aim' || m.st === 'curl' || m.st === 'fade') { ctx.save(); ctx.font = F(24); ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; const yy = top - 14 + Math.sin(t * 20) * 2; ctx.strokeText('!', sx, yy); ctx.fillStyle = '#ff3d6f'; ctx.fillText('!', sx, yy); ctx.restore(); }
@@ -1326,8 +1331,8 @@
     if (nm) nameTag(sx, sy + 22, nm, grumpy ? '#e0b8ff' : '#fff', true);
     const m = e.mark && e.mark();
     if (m) drawMark(sx, r.top - 28, m);
-    if (e === focus) drawPrompt(sx, r.top - (m ? 58 : 14), actOf(e).label);
-    if (e.say) Art2.speech(ctx, sx, r.top - (m ? 54 : 12), e.say.text, Math.min(1, e.say.t * 4, (e.say.life - e.say.t) * 3));
+    if (e === focus) promptOf(e, sx, r.top - (m ? 58 : 14));
+    if (e.say) Art2.speech(ctx, sx, r.top - (m ? 54 : 12), e.say.text, Math.min(1, e.say.t * 4, (e.say.life - e.say.t) * 3), W);
   }
   function drawTransform(fx, sx, y, s) {
     const k = fx.t;
@@ -1398,8 +1403,8 @@
     const mw = 262;
     panel(10, 10, mw, 106);
     ctx.font = F(15); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffe680'; const rn = REGION_NAME[map.region] + ' ·'; ctx.fillText(rn, 22, 27);
-    ctx.fillStyle = '#fff'; ctx.font = F(17); ctx.fillText(map.name, 22 + ctx.measureText(rn).width + 8, 27);
+    ctx.fillStyle = '#ffe680'; const rn = REGION_NAME[map.region] + ' ·'; const rw = ctx.measureText(rn).width; ctx.fillText(rn, 22, 27);
+    ctx.fillStyle = '#fff'; ctx.font = F(17); ctx.fillText(map.name, 22 + rw + 6, 27);
     for (let i = 0; i < 3; i++) { const on = i < Q.shards; Art.heartPath(ctx, mw - 46 + i * 17, 27, 7); ctx.fillStyle = on ? '#ff5f9e' : 'rgba(255,255,255,0.18)'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = on ? '#fff' : 'rgba(255,255,255,0.5)'; ctx.stroke(); }
     // 미니맵
     const bx = 22, by = 39, bw = mw - 24, bh = 16;
@@ -1771,7 +1776,7 @@
     if (!Q.followers) Q.followers = []; if (!Q.hats) Q.hats = [];
     for (const k of ['deaths', 'purified', 'play']) Q.stats[k] = Q.stats[k] || 0;
     for (const id of ['title', 'join', 'teacher', 'ending']) $(id).classList.add('hidden');
-    document.body.classList.remove('menu', 'mini'); document.body.classList.toggle('multi', mode === 'multi');
+    document.body.classList.remove('menu', 'mini', 'mgame'); document.body.classList.toggle('multi', mode === 'multi');
     padEl.classList.remove('talking');
     dialog = null; askBox = null; banner = null; locked = false; timers = []; kongShown = null; player = null; followers = [];
     love = 0; loveFull = false; combo = 0; courage = 0;
@@ -1779,6 +1784,7 @@
     tutTried = false; if (tut) { tut = null; tutHide(); }
     let m = sv ? sv.map : 'heart', x = sv ? sv.x : null, y = sv ? sv.y : null;
     if (sv && SIM.MAPS[m].boss) { x = 170; y = 440; }
+    if (sv && Q.step === 'done' && !Q.flags.festival) { m = 'heart'; x = 760; y = 470; }   // 마지막 이야기 뒤 하트 마을로 가기 전에 꺼졌으면 왕좌의 방이 아니라 바로 축제로
     loadMap(m, x, y);
     if (!sv) C.intro();
     else toast('이어서 모험을 떠나요!', '#fff36a');
@@ -1874,6 +1880,9 @@
   function teachPrep(st) {   // 이 단계에 오기 전에 끝냈어야 할 것을 채움
     const at = (s) => C.idx(st) >= C.idx(s), q = Q;
     q.step = st;
+    // 앞서 다른 곳을 보고 온 기록(다 풀린 투덜이·모은 눈금·붙은 다리…)이 남으면 그 단계에서 할 일이 없어 막히므로 새로(2026-12-22)
+    const seen = {}; for (const k in q.flags) if (k.startsWith('seen_')) seen[k] = q.flags[k];
+    Object.assign(q, { flags: seen, inv: {}, kills: {}, found: {}, shards: 0, followers: [] });
     for (const id in SIM.MAPS) if (!SIM.MAPS[id].safe) q.flags['gate_' + id] = true;   // 마음 문(꼭 푸는 문제)은 지난 것으로
     if (at('practice2')) q.kills.dummy = 5;
     if (at('toOwl')) q.kills.cloud = 8;
@@ -1889,9 +1898,9 @@
   }
   function teachReset() {   // 하던 대화·미니게임·엔딩 창을 닫음
     if (Mini.active) Mini.cancel();
-    dialog = null; askBox = null; banner = null; locked = false; timers = []; transformFx = null; outro = null; intro = null;
+    dialog = null; askBox = null; banner = null; locked = false; timers = []; transformFx = null; outro = null; intro = null; kongShown = null;
     for (const id of ['title', 'join', 'teacher', 'ending']) $(id).classList.add('hidden');
-    document.body.classList.remove('menu', 'mini'); padEl.classList.remove('talking');
+    document.body.classList.remove('menu', 'mini', 'mgame'); padEl.classList.remove('talking');
   }
   function teachStart() {   // 처음 화면이면 혼자 하기를 새로 시작(이어하기 저장은 안 건드림)
     if (state === 'play' && mode !== 'multi') return;
@@ -1903,6 +1912,7 @@
     teachPrep(st);
     if (pre) pre();
     fade.dir = 0; fade.a = 0;
+    Net.forget(id);   // 아까 이긴 보스가 쓰러진 채로 남지 않게 새로
     loadMap(id);
     if (id === 'heart' && st === 'intro') C.intro();
   }
