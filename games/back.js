@@ -443,6 +443,12 @@
     "#plazaTeach.ptab.edgeT{width:46px;height:30px;border-radius:0 0 14px 14px;border-top:0}" +
     "#plazaTeach.ptab.edgeB{width:46px;height:30px;border-radius:14px 14px 0 0;border-bottom:0}" +
     "#plazaTeach.ptab.on{opacity:1}" +
+    // 선생님 🏠 탭(2026-12-22 선생님: "광장으로 어떻게 나오지? 패드에서는 터치로 나가는 기능이 꼭"): 👩‍🏫 탭 바로 옆에 같은 모양, 누르면 「한 번 더 누르면 광장으로」
+    "#plazaTHome{position:fixed;z-index:2147483000;padding:0;display:flex;align-items:center;justify-content:center;font:800 17px/1 system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;opacity:.85;" +
+    "border:2px solid rgba(255,255,255,.9);background:rgba(47,140,255,.94);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;white-space:nowrap}" +
+    "#plazaTHome.sideL,#plazaTHome.sideR{min-width:30px;height:44px}#plazaTHome.sideL{border-radius:0 14px 14px 0;border-left:0}#plazaTHome.sideR{border-radius:14px 0 0 14px;border-right:0}" +
+    "#plazaTHome.edgeT,#plazaTHome.edgeB{width:46px;height:30px}#plazaTHome.edgeT{border-radius:0 0 14px 14px;border-top:0}#plazaTHome.edgeB{border-radius:14px 14px 0 0;border-bottom:0}" +
+    "#plazaTHome.ask{opacity:1;padding:0 12px;background:rgba(214,51,108,.96);font-size:15px}" +
     "#plazaFS{position:fixed;z-index:2147483000;width:38px;height:38px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;" +
     "border:2px solid rgba(255,255,255,.9);background:rgba(47,140,255,.92);color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}";
   document.head.appendChild(css);
@@ -456,6 +462,27 @@
     b.textContent = "👩‍🏫";
     b.setAttribute("aria-label", "선생님 점검");
     window.__plazaTab = { el: b, back: hasBack ? function () { location.href = back; } : null };
+    if (hasBack) {
+      var th = document.createElement("button");
+      th.type = "button"; th.id = "plazaTHome"; th.className = TAB; th.textContent = "🏠"; th.setAttribute("aria-label", "광장으로");
+      var thArm = 0, thT = null;
+      var thPlace = function () {   // 👩‍🏫 탭 바로 아래(가로 가장자리 탭이면 바로 옆)
+        var r = b.getBoundingClientRect(); if (!r.width) return;
+        th.style.top = th.style.left = th.style.right = th.style.bottom = "";
+        if (TAB === "sideL") { th.style.left = "0px"; th.style.top = Math.round(r.bottom + 8) + "px"; }
+        else if (TAB === "sideR") { th.style.right = "0px"; th.style.top = Math.round(r.bottom + 8) + "px"; }
+        else { th.style.left = Math.round(r.right + 8) + "px"; if (TAB === "edgeT") th.style.top = "0px"; else th.style.bottom = "0px"; }
+      };
+      var thOff = function () { thArm = 0; th.classList.remove("ask"); th.textContent = "🏠"; };
+      th.addEventListener("click", function (e) {
+        e.preventDefault(); e.stopPropagation();
+        if (!thArm) { thArm = 1; th.classList.add("ask"); th.textContent = "한 번 더 누르면 광장으로"; clearTimeout(thT); thT = setTimeout(thOff, 3000); return; }
+        location.href = back;
+      });
+      ["pointerdown", "touchstart", "mousedown"].forEach(function (t) { th.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
+      onBody(function () { document.body.appendChild(th); setTimeout(thPlace, 0); });
+      setInterval(thPlace, 1000); window.addEventListener("resize", function () { setTimeout(thPlace, 120); });
+    }
   } else {
     b.id = "plazaBack";
     b.textContent = "🏠 광장으로";
