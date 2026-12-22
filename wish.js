@@ -33,16 +33,18 @@
 
   // ---------- 상태 ----------
   var srv = null; // 서버 반: 서버가 알려 준 기록(hi.wish). null = 이 기기에 저장(서버 없음·옛 서버)
-  var tmem = null; // 선생님 기기: 이 화면에서만
+  var tmem = null; // 선생님 기기: 이 탭에서만(sessionStorage — 게임에 다녀와도 받은 톱·자른 사과가 그대로. 탭을 새로 열면 처음부터 다시 해 볼 수 있음, 2026-12-22)
+  function tget() { try { return JSON.parse(sessionStorage.getItem("plaza.twish") || "null"); } catch (e) { return null; } }
+  function tput(s) { tmem = s; try { if (s) sessionStorage.setItem("plaza.twish", JSON.stringify(s)); else sessionStorage.removeItem("plaza.twish"); } catch (e) {} }
   function cur() {
-    if (isT()) return tmem || (tmem = clean(null));
+    if (isT()) return tmem || (tmem = clean(tget()));
     if (srv) return srv;
     var a = jget("plaza.wish", {}) || {};
     return clean(a[who()]);
   }
   function put(s) {
     s = clean(s);
-    if (isT()) { tmem = s; return s; }
+    if (isT()) { tput(s); return s; }
     if (srv) { srv = s; return s; }
     var a = jget("plaza.wish", {}) || {};
     a[who()] = s; jput("plaza.wish", a);
@@ -79,13 +81,13 @@
     "#wishBub:after{content:'';position:absolute;left:50%;bottom:-13px;margin-left:-11px;border:11px solid transparent;border-top-color:#ffd76a;border-bottom:0}" +
     "#wishBub[hidden]{display:none}#wishBub.sp{background:#f2f9ff;border-color:#8ec5ff;color:#1d3f63;font-size:21px}#wishBub.sp:after{border-top-color:#8ec5ff}" +
     "#wishOv{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-start;justify-content:center;overflow:auto;background:radial-gradient(ellipse at center,rgba(255,236,170,.35),rgba(40,30,70,.62));font-family:inherit;-webkit-tap-highlight-color:transparent}" +
-    "#wishCard{margin:auto 0;background:linear-gradient(#fffdf6,#fff3da);border:5px solid #fff;border-radius:28px;padding:16px 20px 18px;width:min(560px,94vw);box-sizing:border-box;box-shadow:0 8px 0 rgba(200,150,60,.35),0 16px 30px rgba(40,20,0,.3);color:#4a2f18;text-align:center;animation:wsIn .35s cubic-bezier(.2,1.5,.4,1)}" +
+    "#wishCard{position:relative;isolation:isolate;margin:auto 0;background:linear-gradient(#fffdf6,#fff3da);border:5px solid #fff;border-radius:28px;padding:16px 20px 18px;width:min(560px,94vw);box-sizing:border-box;box-shadow:0 8px 0 rgba(200,150,60,.35),0 16px 30px rgba(40,20,0,.3);color:#4a2f18;text-align:center;animation:wsIn .35s cubic-bezier(.2,1.5,.4,1)}" +
     "#wishCard h2{margin:2px 0 6px;font-size:26px;font-weight:900;color:#b0560f}#wishCard p{margin:6px 0;font-size:19px;font-weight:800;line-height:1.45;word-break:keep-all}#wishCard p.s{font-size:16px;color:#8a6a4a}" +
     "#wishCard .stage{position:relative;height:200px;margin:4px auto 6px;display:flex;align-items:center;justify-content:center;gap:18px}" +
     "#wishCard .box{position:relative;width:150px;height:150px;cursor:pointer;animation:wsWig 1.2s ease-in-out infinite;touch-action:manipulation}" +
     "#wishCard .box canvas{width:150px;height:150px}#wishCard .box.open{animation:none;cursor:default}" +
     "#wishCard .lid{position:absolute;left:0;top:0;width:150px;height:150px;transition:transform .5s cubic-bezier(.3,1.4,.5,1),opacity .5s}#wishCard .box.open .lid{transform:translate(40px,-120px) rotate(28deg);opacity:0}" +
-    "#wishCard .rays{position:absolute;left:50%;top:50%;width:320px;height:320px;margin:-160px 0 0 -160px;border-radius:50%;background:repeating-conic-gradient(rgba(255,220,110,.55) 0 10deg,rgba(255,220,110,0) 10deg 22deg);opacity:0;transform:scale(.4);transition:opacity .4s,transform .6s;pointer-events:none;animation:wsSpin 9s linear infinite}" +
+    "#wishCard .rays{z-index:-1;position:absolute;left:50%;top:50%;width:320px;height:320px;margin:-160px 0 0 -160px;border-radius:50%;background:repeating-conic-gradient(rgba(255,220,110,.55) 0 10deg,rgba(255,220,110,0) 10deg 22deg);opacity:0;transform:scale(.4);transition:opacity .4s,transform .6s;pointer-events:none;animation:wsSpin 9s linear infinite}" +
     "#wishCard .stage.open .rays{opacity:1;transform:scale(1)}" +
     "#wishCard .item{position:absolute;left:50%;top:50%;opacity:0;transform:translate(-50%,-40%) scale(.3);transition:opacity .35s .2s,transform .55s .2s cubic-bezier(.2,1.6,.4,1)}#wishCard .stage.open .item{opacity:1;transform:translate(-50%,-50%) scale(1)}" +
     "#wishCard .seed{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:17px;font-weight:900;color:#5a3a20;animation:wsPop .5s cubic-bezier(.2,1.6,.4,1) both}#wishCard .seed:nth-child(2){animation-delay:.18s}#wishCard .seed canvas{width:120px;height:120px}" +
@@ -366,8 +368,10 @@
   var fitT = 0, fitL = 0, fitTp = 0, fitDy = 0;
   // 화면 칸(x, y, w, h) 안에 누를 수 있는 화면 단추·칸이 있는지(말풍선은 누르기를 안 받아 빠짐, 게임 그림판 canvas는 뺌)
   function hitUi(x, y, w, h) {
-    for (var i = 0; i <= 3; i++) for (var j = 0; j <= 2; j++) {
-      var px = x + w * i / 3, py = y + h * j / 2;
+    // 줄 사이가 넓으면(예전 3줄 = 31px마다) 높이 27px인 선생님 단추 줄이 그 틈에 들어가 말풍선이 단추 뒤에 가려졌음(2026-12-22) → 세로 12px·가로 60px마다
+    var nx = Math.max(3, Math.ceil(w / 60)), ny = Math.max(2, Math.ceil(h / 12));
+    for (var j = 0; j <= ny; j++) for (var i = 0; i <= nx; i++) {
+      var px = x + w * i / nx, py = y + h * j / ny;
       if (px < 0 || py < 0 || px > innerWidth || py > innerHeight) return true;
       var el = document.elementFromPoint(Math.min(innerWidth - 1, px), Math.min(innerHeight - 1, py));
       if (el && el.tagName !== "CANVAS" && el !== document.body && el !== document.documentElement) return true;
@@ -395,7 +399,7 @@
     open: function (k) { if (k === "gift") giftCard(null); else if (k === "seeds") seedsCard(null); },
     close: closeOv,
     // 시험용·선생님 기기: 처음부터(서버 기록은 안 바꿈)
-    reset: function () { if (isT()) tmem = null; else if (!srv) put(null); appleCut = null; apple(true); },
+    reset: function () { if (isT()) tput(null); else if (!srv) put(null); appleCut = null; apple(true); },
     wishP: wishP,
   };
 })();

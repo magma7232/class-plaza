@@ -683,6 +683,18 @@
   } catch (e) {}
 })();
 
+/* 6-1) 공통 효과음(sfx.js, 2026-12-22): 쿵·지지직·쨍그랑… 게임이 다 뜬 뒤 천천히 받아요(약 0.6MB, 한 번 받으면 모든 게임이 같이 씀).
+ * 게임은 'psfx-ready' 신호를 받으면 PSFX.use로 쓸 소리만 풀고, 못 받으면 원래 소리를 써요. 비밀 텃밭은 자기 소리가 파일 안에 있어서 안 받아요 */
+(function () {
+  try {
+    var me = document.currentScript;
+    if (window.PSFX || !me || !me.src || /\/farm[^\/]*\.html$/i.test(location.pathname)) return;
+    var src = new URL("sfx.js", me.src).href;
+    var go = function () { setTimeout(function () { if (window.PSFX) return; var s = document.createElement("script"); s.async = true; s.src = src; document.head.appendChild(s); }, 1200); };
+    if (document.readyState === "complete") go(); else window.addEventListener("load", go);
+  } catch (e) {}
+})();
+
 /* 7) 이야기 영상(story/story.js, 원본 이야기장면/src): 광장에서 게임에 들어오면 먼저 '하트 왕국 이야기' 3D 영상(이 게임을 왜 하는지),
  * 게임을 깨면 마무리 영상. 처음 하는 학생은 건너뛰기 없이, 한 번 깬 학생은 건너뛰기(2026-11-24 선생님).
  * 여기서는 깬 게임을 이 기기에 적어 두고(plaza.cleared), 광장에서 왔을 때만 story.js를 불러와요 */

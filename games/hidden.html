@@ -742,7 +742,7 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
 
   // ---------- 소리(파일 없이 만들어 냄) ----------
   var AC = null, MUTE = !!lsGet("hid.mute", false), drone = null;
-  function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } } if (AC && AC.state === "suspended") AC.resume(); return AC; }
+  function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); setTimeout(psUse, 0); } catch (e) { AC = null; } } if (AC && AC.state === "suspended") AC.resume(); return AC; }
   function tone(f, t0, dur, type, vol, f2) {
     var a = ac(); if (!a || MUTE) return;
     var o = a.createOscillator(), g = a.createGain(), t = a.currentTime + (t0 || 0);
@@ -750,8 +750,13 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.05);
   }
+  /* 공통 효과음(games/sfx.js): 이름 → [공통 소리, 크기, 원래 소리도 같이] */
+  var PS = { tap: ["click", 0.35], sel: ["card", 0.4], x: ["hit", 0.35], dial: ["tickTock", 0.5, 1], no: ["thud", 0.6, 1], yes: ["lock", 0.6, 1], boom: ["stoneDoor", 0.6, 1], tick: ["tickTock", 0.35] };
+  function psUse() { if (window.PSFX && AC) { var L = []; for (var k in PS) L.push(PS[k][0]); window.PSFX.use(AC, AC.destination, L); } }
+  addEventListener("psfx-ready", psUse);
   function snd(k) {
     if (MUTE) return;
+    { var m = PS[k]; if (m && AC && window.PSFX && window.PSFX.play(m[0], { v: m[1] }) && !m[2]) return; }
     if (k === "tap") tone(660, 0, 0.07, "triangle", 0.08);
     else if (k === "sel") { tone(520, 0, 0.08, "triangle", 0.1); tone(780, 0.05, 0.1, "triangle", 0.08); }
     else if (k === "x") tone(240, 0, 0.12, "square", 0.05);

@@ -150,7 +150,7 @@
     "#mailAct b{position:absolute;top:-4px;right:-4px;min-width:28px;height:28px;padding:0 7px;border-radius:14px;background:#ffd23f;color:#b72f3c;font-size:16px;line-height:28px;border:2px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,.2)}" +
     "#tchMail{background:linear-gradient(#ff6b7a,#e8434f)!important;color:#fff}#tchMail b{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:9px;background:#fff;color:#e8434f;font-size:12px}" +
     "#mlOv{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-start;justify-content:center;overflow:auto;background:rgba(30,20,40,.45);font-family:inherit}" +
-    "#mlCard{margin:auto 0;background:#fffaf2;border-radius:24px;padding:16px 18px 18px;width:min(620px,95vw);box-shadow:0 10px 30px rgba(0,0,0,.3);color:#4a2f18}" +
+    "#mlCard{word-break:keep-all;overflow-wrap:anywhere;margin:auto 0;background:#fffaf2;border-radius:24px;padding:16px 18px 18px;width:min(620px,95vw);box-shadow:0 10px 30px rgba(0,0,0,.3);color:#4a2f18}" +
     "#mlCard .h{display:flex;align-items:center;justify-content:space-between;font-size:24px;font-weight:900;gap:8px}#mlCard .x,#mlCard .bk{flex:none;border:0;background:#f1e6d8;border-radius:999px;min-width:44px;height:44px;font-size:20px;font-weight:900;cursor:pointer;color:#7a5a3a;font-family:inherit}" +
     "#mlCard .bk{padding:0 14px;font-size:17px}" +
     "#mlCard .sub{font-size:17px;font-weight:800;color:#8a6a4a;margin:6px 2px 12px}#mlCard .sub b{color:#e8434f}" +

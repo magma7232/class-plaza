@@ -33,16 +33,19 @@
 
   var css = document.createElement("style");
   css.textContent =
-    "#tchBar{position:fixed;z-index:6;display:flex;gap:6px;padding:0;background:none;box-shadow:none}" +
+    "#tchBar{position:fixed;z-index:6;display:flex;flex-wrap:wrap;max-width:calc(100vw - 20px);gap:6px;padding:0;background:none;box-shadow:none}" +
     "#tchBar #tchRain{background:linear-gradient(#ffd43b,#f59f00);color:#5c3b00}" +
-    "#tchBar button{border:0;border-radius:999px;padding:6px 11px;font:900 14px/1 inherit;font-family:inherit;color:#fff;background:rgba(112,72,232,.92);box-shadow:0 2px 8px rgba(0,0,0,.2);cursor:pointer;touch-action:manipulation;white-space:nowrap}" +
+    "#tchBar button{border:0;border-radius:999px;padding:6px 11px;font:900 15px/1 sans-serif;font-family:inherit;color:#fff;background:rgba(112,72,232,.92);box-shadow:0 2px 8px rgba(0,0,0,.2);cursor:pointer;touch-action:manipulation;white-space:nowrap}" +
     "#tchMenu{position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:520px;max-width:calc(100vw - 20px);max-height:calc(100vh - 20px);overflow:auto;box-sizing:border-box;padding:12px 12px 10px;border-radius:18px}" +
     "#tchMenu .tH{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:900;color:#3b2a7a}#tchMenu .tH b{flex:1}" +
     "#tchMenu .tX{border:0;width:36px;height:36px;border-radius:50%;background:#eef1f5;font-size:17px;font-weight:900;font-family:inherit;cursor:pointer}" +
     "#tchMenu .tS{font-size:12px;color:#6a7a90;font-weight:700;margin:2px 0 6px}" +
     "#tchMenu .tG{font-size:13px;font-weight:900;color:#7048e8;margin:8px 2px 4px}" +
     "#tchMenu .tL{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}" +
-    "#tchMenu .tB{border:2px solid #d0bfff;background:#f3f0ff;color:#3b2a7a;border-radius:12px;padding:9px 8px;font:800 14px/1.25 inherit;font-family:inherit;text-align:left;cursor:pointer;touch-action:manipulation}" +
+    "#tchMenu .tB{border:2px solid #d0bfff;background:#f3f0ff;color:#3b2a7a;border-radius:12px;padding:9px 8px;font:800 14px/1.25 sans-serif;font-family:inherit;text-align:left;cursor:pointer;touch-action:manipulation}" +
+    "#tchSpd{order:1}#tchTp{order:2}#tchRain{order:3}#tchMail{order:4}#tchPh{order:5}#tchWx{order:6}" + // 단추는 늘 같은 차례(파일이 읽힌 순서대로 붙어서 들어올 때마다 바뀌었음)
+    "#netGate .pb.sel{outline:3px solid #2f8cff;background:#e7f1ff}#netGate .pb.sel small{color:#1c6ed6}" + // 「보이기/숨기기」·「3D/기본」·왕관: 지금 고른 쪽이 표시가 없어 알 수 없었음(2026-12-22)
+    "#panel>*+*>h3:first-child{margin-top:14px}" + // 선생님 판: 묶음 제목이 앞 묶음 단추에 붙어 보이던 것(2026-12-22)
     "#tchMenu .tB:active{background:#e5dbff}#tchMenu .tB small{display:block;font-size:11px;color:#7a6aa8;font-weight:700}";
   document.head.appendChild(css);
 
@@ -60,7 +63,7 @@
   }
   function draw(force) {
     apply();
-    var g = G(), on = isT() && !!g && !(g.Y && g.Y.hidden) && g.S && g.S.loc !== "arena";
+    var g = G(), on = isT() && !!g && !(g.Y && g.Y.hidden) && g.S && g.S.loc !== "arena" && !g.S.deco; // 꾸미는 동안은 숨김(코인 줄처럼 — 마당·방 위쪽 칸을 가렸음, 2026-12-22)
     var key = on + "|" + spd + "|" + canMove();
     if (bar) place();
     if (!force && key === lastKey) return;
@@ -140,7 +143,12 @@
       if (b) go(list[+b.getAttribute("data-i")].go);
     });
     document.body.appendChild(menu);
+    menuOpened("tp");
   }
+  // 선생님 줄의 창(순간이동·날씨·사진)은 하나만 열려요: 하나를 열면 다른 창은 닫힘(2026-12-22: 가운데에 겹쳐 쌓였음). 선생님 판(👩‍🏫)을 열어도 닫힘
+  function menuOpened(k) { try { window.dispatchEvent(new CustomEvent("plz-tmenu", { detail: k })); } catch (e) {} }
+  window.addEventListener("plz-tmenu", function (e) { if (e.detail !== "tp") close(); });
+  document.addEventListener("click", function (e) { if (e.target && e.target.closest && e.target.closest("#bTeacher")) menuOpened("panel"); }, true);
   function close() { if (menu) { menu.remove(); menu = null; } }
   window.PLAZA_TEACHER_TOOLS = { open: open, close: close, speed: setSpd, go: go, targets: targets, get spd() { return spd; } };
   function start() {

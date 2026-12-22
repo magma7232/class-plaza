@@ -26,6 +26,9 @@
     NEED: 20, // 이만큼 맞히면 🪙 1 (서버 index.js COIN_NEED와 같게)
     HSE: 20, // 집 모양 뽑기 값(sign.js HCOST·서버 HSE_COST와 같게)
     APPLE_Q: 5, // 사과 1개로 푸는 문제 수(2026-11-30 선생님: 1 → 5). 남은 문제 수는 이 기기에(plaza.qLeft) — 서버는 맞힌 수·코인만 셈
+    GUESS_ROW: 4, // 찍기 막기(2026-12-22 선생님): 이만큼 연속으로 틀리면 쉬기
+    GUESS_N: 8, GUESS_BAD: 6, // 또는 최근 8문제 가운데 6개가 틀리면(3개 틀리고 1개 맞히기를 되풀이) 쉬기
+    GUESS_SEC: 120, // 쉬는 시간(초). 시간이 다 된 문제는 찍은 것이 아니라서 안 셈
     GOLD_STEP: 5, // 황금 사과 문제를 맞히면 이만큼으로 셈
     PLQ_COST: 12, // 집 간판 뽑기 값(2026-12-03 선생님: 1 → 12, 서버 index.js PLQ_COST와 같게)
     GOLD_P: 0.06, // 나무를 흔들어 떨어지는 사과 하나가 황금 사과일 확률(6%)
@@ -71,10 +74,24 @@
   function clean(s) { return { c: Math.max(0, s.c | 0), p: Math.max(0, s.p | 0), g: Math.max(0, s.g | 0) }; }
   local = clean(local);
   st = clean(local);
+  // 선생님 기기(서버 반): 서버는 학생 코인만 셈(선생님이 보낸 cop은 답이 없음) → 예전엔 답을 기다리는 편지가 쌓이기만 하다가 60개가 넘으면
+  // 앞의 것부터 사라져 모은 황금 사과·맞힌 수·코인이 줄었음(2026-12-22 점검). 선생님 것은 이 기기에만 따로 저장(plaza.tcoin)
+  var tch = false, LK = "plaza.coin";
   function who() { return online() || (srv && N()) ? String(NET.room || "") + "|" + String(NET.name || "") : ""; } // 첫 hi는 NET.online이 켜지기 전에 와요(2026-12-06: 그때 ""로 보면 기다리던 편지·금고 코인을 놓쳤음)
   // 사과 하나로 받은 문제 중 아직 안 푼 수(이름·반이 바뀌면 0)
   function qLeft() { var o = jget("plaza.qLeft", null); return o && o.who === who() ? Math.max(0, Math.min(CFG.APPLE_Q, o.n | 0)) : 0; }
   function setLeft(n) { jput("plaza.qLeft", { who: who(), n: Math.max(0, n | 0) }); }
+  // 찍기 막기: 이 기기·이 이름의 최근 답(1 맞힘·0 틀림)과 쉬는 끝 시각. 새로고침해도 남아요
+  function qLock() { var o = jget("plaza.qLock", null); return o && o.who === who() ? o : { who: who(), h: [], until: 0 }; }
+  function lockLeft() { var u = qLock().until - Date.now(); return u > 0 ? Math.ceil(Math.min(u, CFG.GUESS_SEC * 1000) / 1000) : 0; }
+  function lockTxt() { var s = lockLeft(); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
+  function noteAns(ok) {
+    var o = qLock(), h = o.h.concat(ok ? 1 : 0).slice(-CFG.GUESS_N), row = h.slice(-CFG.GUESS_ROW);
+    var bad = function (a) { return a.filter(function (x) { return !x; }).length; };
+    var hit = !ok && row.length === CFG.GUESS_ROW && bad(row) === CFG.GUESS_ROW || bad(h) >= CFG.GUESS_BAD;
+    jput("plaza.qLock", hit ? { who: who(), h: [], until: Date.now() + CFG.GUESS_SEC * 1000 } : { who: who(), h: h, until: 0 });
+    return hit;
+  }
   function canQ() { return apples() >= 1 || qLeft() >= 1; } // 사과 문제를 풀 수 있나(남은 문제 또는 사과)
   var box = jget("plaza.coinQ", null); // 아직 서버 답을 못 받은 편지 {who, ops:[]}
   if (!box || !Array.isArray(box.ops)) box = { who: "", ops: [] };
@@ -96,7 +113,7 @@
     return s;
   }
   function recompute() {
-    if (!srv) { st = clean(local); return; }
+    if (!srv || tch) { st = clean(local); return; }
     var s = clean(base);
     box.ops.forEach(function (o) { if (o.who === who()) s = apply(s, o); });
     st = s;
@@ -106,16 +123,16 @@
   var waiters = {};
   // 숫자를 바꾸는 일 하나. 서버 반이면 편지로, 아니면 이 기기에서 바로
   function op(o, cb) {
-    if (!srv) {
+    if (!srv || tch) {
       var before = local.c;
       if (o.k === "pay") {
         var ok = OFF || local.c >= 1;
         if (!OFF) local = apply(local, o);
-        jput("plaza.coin", local); recompute(); draw(true);
+        jput(LK, local); recompute(); draw(true);
         return cb && cb({ ok: ok, free: OFF });
       }
       local = apply(local, o);
-      jput("plaza.coin", local); recompute(); draw(true);
+      jput(LK, local); recompute(); draw(true);
       return cb && cb({ ok: true, got: local.c - before });
     }
     o.id = opId();
@@ -144,6 +161,13 @@
       if (!srv) { recompute(); hidClaim(); draw(true); return; } // 옛 서버: 이 기기 저장으로
       base = clean(m.coin);
       srvOn = m.coinOn !== false;
+      tch = m.role === "teacher"; LK = tch ? "plaza.tcoin" : "plaza.coin";
+      if (tch) { // 선생님: 이 기기 저장으로(쌓여 있던 옛 편지는 지움)
+        local = clean(jget(LK, null) || { c: 0, p: 0, g: 0 });
+        if (box.ops.length && box.who === who()) { box = { who: "", ops: [] }; saveBox(); }
+        recompute(); draw(true); if (tPanel) tDraw();
+        return;
+      }
       if (m.fresh) { box.ops = box.ops.filter(function (o) { return o.who !== who(); }); saveBox(); if (qLeft()) setLeft(0); var hp0 = jget("plaza.hidPend", []); if (Array.isArray(hp0)) jput("plaza.hidPend", hp0.filter(function (x) { return x && x.who !== who(); })); } // 명단에 처음 오른 이름(2026-12-06): 지운 학생과 같은 이름의 옛 편지·남은 문제는 버림
       if (box.who !== who()) box = { who: who(), ops: box.ops.filter(function (o) { return o.who === who(); }) };
       recompute();
@@ -154,7 +178,7 @@
       if (tPanel) tDraw();
       return;
     }
-    if (m.t === "coin" && srv) {
+    if (m.t === "coin" && srv && !tch) {
       if (m.s) base = clean(m.s);
       if (m.ack) {
         var cb = waiters[m.ack];
@@ -196,7 +220,7 @@
     var g = G();
     if (!g) return;
     g.setYf(Math.max(0, n | 0));
-    if (online() && NET.role === "student" && NET.saveHome) { try { NET.saveHome(true); } catch (e) {} } // 쓴 사과는 바로 저장(게임에 바로 들어가도 되돌아오지 않게)
+    if (online() && (NET.role === "student" || NET.myPlot != null) && NET.saveHome) { try { NET.saveHome(true); } catch (e) {} } // 쓴 사과는 바로 저장(게임에 바로 들어가도 되돌아오지 않게)
     saveLocalApples();
   }
   // 서버가 없을 때는 사과 수를 이 기기에 기억(예전엔 새로고침하면 0이 됐음 — 이제 사과가 문제를 푸는 값이라서)
@@ -271,6 +295,7 @@
     ".cq-pick{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}" +
     ".cq-pk{border:3px solid #ffd0e3;border-radius:18px;background:#fff;box-shadow:0 5px 0 #ffc0da;padding:12px 8px;font:inherit;font-size:18px;font-weight:900;color:#3b1d42;cursor:pointer;touch-action:manipulation;line-height:1.3}" +
     ".cq-pk small{display:block;font-size:13px;color:#7a6a94;font-weight:700;margin-top:3px}.cq-pk.g{border-color:#ffd43b;background:#fff8dc;box-shadow:0 5px 0 #f0c43a}.cq-pk[disabled]{opacity:.45}" +
+    ".cq-rest{margin-top:8px;text-align:center;font-size:44px;font-weight:900;color:#ff5f8d;font-variant-numeric:tabular-nums}.cq-lk{margin:8px auto 0;padding:9px 14px;border-radius:14px;background:#ffe9ee;color:#b0305a;font-size:18px;font-weight:900;text-align:center;word-break:keep-all}#cbQuiz.rest{background:linear-gradient(135deg,#9aa7b8,#7f8ea3);box-shadow:0 3px 0 #66758a}" +
     ".cq-tip{margin-top:10px;font-size:16px;line-height:1.55;color:#6a4a74;font-weight:700;word-break:keep-all}" +
     ".cq-fx{position:absolute;left:0;top:0;right:0;bottom:0;overflow:hidden;pointer-events:none;border-radius:inherit}" +
     ".cq-sp{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;pointer-events:none;animation:cqSp .9s ease-out forwards}" +
@@ -292,18 +317,18 @@
     "#coinSec .cEnt .pb:not(.on){opacity:.82}" +
     "#cgOv{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;background:rgba(24,30,58,.45);padding:8px;box-sizing:border-box}" +
     "#cgOv *{box-sizing:border-box}" +
-    "#cgCard{width:560px;max-width:100%;max-height:100%;display:flex;flex-direction:column;background:#fff;border-radius:20px;padding:12px;box-shadow:0 14px 40px rgba(0,0,0,.3);font-family:inherit}" +
+    "#cgCard{word-break:keep-all;width:560px;max-width:100%;max-height:100%;display:flex;flex-direction:column;background:#fff;border-radius:20px;padding:12px;box-shadow:0 14px 40px rgba(0,0,0,.3);font-family:inherit}" +
     "#cgCard .cgH{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:900;color:#5b3000}#cgCard .cgH b{flex:1}" +
     "#cgCard .cgX{border:0;width:38px;height:38px;border-radius:50%;background:#eef1f5;font-size:17px;font-weight:900;font-family:inherit;cursor:pointer}" +
     "#cgCard .cgN{font-size:12px;color:#6a7a90;font-weight:700;margin:2px 2px 6px}" +
     "#cgCard .cgL{flex:1;min-height:80px;overflow:auto;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;align-content:start;padding:2px}" +
-    "#cgCard .cgS{border:2px solid #e3e8f0;background:#f8fafc;border-radius:12px;padding:7px 8px;text-align:left;font:800 14px/1.3 inherit;font-family:inherit;color:#2b3a4f;cursor:pointer;touch-action:manipulation}" +
+    "#cgCard .cgS{border:2px solid #e3e8f0;background:#f8fafc;border-radius:12px;padding:7px 8px;text-align:left;font:800 14px/1.3 sans-serif;font-family:inherit;color:#2b3a4f;cursor:pointer;touch-action:manipulation}" +
     "#cgCard .cgS small{display:block;font-size:12px;color:#7a6a40;font-weight:700}#cgCard .cgS.on{border-color:#ff9f1c;background:#fff4e0}" +
     "#cgCard .cgS .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ced4da;margin-right:4px;vertical-align:1px}#cgCard .cgS .dot.y{background:#40c057}" +
     "#cgCard .cgF{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}" +
-    "#cgCard .cgF button{border:0;border-radius:12px;padding:10px 12px;font:900 15px/1 inherit;font-family:inherit;cursor:pointer;touch-action:manipulation;background:#eef1f6;color:#34465e}" +
+    "#cgCard .cgF button{border:0;border-radius:12px;padding:10px 12px;font:900 15px/1 sans-serif;font-family:inherit;cursor:pointer;touch-action:manipulation;background:#eef1f6;color:#34465e}" +
     "#cgCard .cgF button.m{background:#ff9f1c;color:#fff}#cgCard .cgF button.a{background:#7048e8;color:#fff}#cgCard .cgF button[disabled]{opacity:.45}" +
-    "#cgCard .cgF input{width:64px;height:40px;border:2px solid #dbe3f0;border-radius:10px;text-align:center;font:900 18px/1 inherit;font-family:inherit}" +
+    "#cgCard .cgF input{width:64px;height:40px;border:2px solid #dbe3f0;border-radius:10px;text-align:center;font:900 18px/1 sans-serif;font-family:inherit}" +
     "#cgCard .cgMsg{font-size:13px;font-weight:800;color:#2f9e44;min-height:18px;margin-top:6px}";
   document.head.appendChild(css);
 
@@ -331,7 +356,7 @@
   function entryOn() { return !OFF && (!srv || srvOn); }
   function draw(force) {
     if (!bar) { if (!document.body) return; mountBar(); }
-    var lf = qLeft(), vis = show(), key = vis + "|" + st.c + "|" + st.p + "|" + st.g + "|" + apples() + "|" + lf + "|" + entryOn() + "|" + isT();
+    var lf = qLeft(), vis = show(), key = vis + "|" + st.c + "|" + st.p + "|" + st.g + "|" + apples() + "|" + lf + "|" + lockLeft() + "|" + entryOn() + "|" + isT();
     place();
     if (!force && key === lastKey) return;
     lastKey = key;
@@ -348,7 +373,9 @@
     gg.querySelector("b").textContent = st.g;
     var qb = bar.querySelector("#cbQuiz");
     qb.classList.toggle("empty", !canQ() && st.g < 1);
-    qb.textContent = lf ? "📝 문제 풀기 · " + lf : "📝 문제 풀기"; // 사과 하나로 받은 문제가 남아 있으면 그 수
+    qb.classList.toggle("rest", lockLeft() > 0);
+    if (lockLeft()) qb.textContent = "🔒 " + lockTxt() + " 뒤에 풀기";
+    else qb.textContent = lf ? "📝 문제 풀기 · " + lf : "📝 문제 풀기"; // 사과 하나로 받은 문제가 남아 있으면 그 수
     var off = bar.querySelector(".cbOff");
     off.hidden = entryOn() && !isT();
     off.textContent = isT() ? "선생님은 무료" : "오늘은 코인 없이 입장";
@@ -452,10 +479,32 @@
     if (busy) return;
     if (ov && cur && !cur.done) return; // 문제를 푸는 중이면 그대로
     sound("click");
+    if (lockLeft()) return rest();
     var gd = st.g;
     if (!want && !canQ() && gd < 1) return noApple();
     if (!want && gd >= 1) return choose();
     start(want === "gold" || (!canQ() && gd >= 1));
+  }
+  // 찍기 막기: 쉬는 동안의 카드(남은 시간이 줄어들고, 끝나면 바로 풀 수 있음). 선생님 기기는 바로 풀기
+  function rest() {
+    var c = frame(false), me = { done: true };
+    if (cur && cur.tmT) clearInterval(cur.tmT);
+    cur = me;
+    c.innerHTML = topHtml() +
+      '<div class="cq-big no" style="margin-top:14px">🔒 잠깐 쉬어요</div><div class="cq-rest"></div>' +
+      '<div class="cq-tip" style="text-align:center">틀린 문제가 많아서 2분 동안 쉬어요.<br>다음에는 문제를 끝까지 읽고 천천히 골라요.</div>' +
+      '<div class="cq-btns">' + (isT() ? '<button type="button" class="cq-go" data-a="un">👩‍🏫 바로 풀기</button>' : "") + '<button type="button" class="cq-go n" data-a="x">닫기</button></div>';
+    var f = function () {
+      if (cur !== me || !card) return clearInterval(me.tmT);
+      var e = card.querySelector(".cq-rest");
+      if (lockLeft()) { if (e && e.textContent !== lockTxt()) e.textContent = lockTxt(); return; }
+      clearInterval(me.tmT);
+      if (e) e.textContent = "이제 풀 수 있어요!";
+      card.querySelector(".cq-btns").innerHTML = '<button type="button" class="cq-go" data-a="re">📝 문제 풀기</button><button type="button" class="cq-go n" data-a="x">닫기</button>';
+    };
+    f();
+    me.tmT = setInterval(f, 250);
+    wire();
   }
   function noApple() {
     var c = frame(false);
@@ -470,12 +519,13 @@
     var c = frame(false), a = apples(), lf = qLeft();
     cur = { done: true };
     c.innerHTML = topHtml() +
-      '<div class="cq-q" style="text-align:center">어떤 사과로 풀까요?</div>' +
+      '<div class="cq-q" style="text-align:center;margin-top:9px">어떤 사과로 풀까요?</div>' +
       '<div class="cq-pick"><button type="button" class="cq-pk" data-a="n"' + (!canQ() ? " disabled" : "") + '>🍎 사과 문제<small>맞히면 +1 · ' + (lf ? "남은 문제 " + lf + "개" : "사과 1개 = " + CFG.APPLE_Q + "문제 · 사과 " + a + "개") + '</small></button>' +
       '<button type="button" class="cq-pk g" data-a="g">✨ 황금 사과 문제<small>맞히면 +' + CFG.GOLD_STEP + " · 황금 사과 " + st.g + "개</small></button></div>" + barHtml(st.p);
     wire();
   }
   function start(gold) {
+    if (lockLeft()) return rest();
     busy = true;
     loadBank(function (ok) {
       busy = false;
@@ -527,7 +577,7 @@
     var q = cur.q, o = i >= 0 ? q.ch[i] : null;
     if (i >= 0 && !o) return;
     cur.done = true; clearInterval(cur.tmT);
-    var ok = !!(o && o.ok), gold = cur.gold, okIdx = 0;
+    var ok = !!(o && o.ok), gold = cur.gold, okIdx = 0, lk = i >= 0 && noteAns(ok);
     q.ch.forEach(function (x, j) { if (x.ok) okIdx = j; });
     card.querySelectorAll(".cq-c").forEach(function (b, j) {
       b.disabled = true;
@@ -555,9 +605,12 @@
     }
     h += barHtml(got ? st.p : Math.max(p0, st.p));
     var a = apples(), lf = qLeft();
+    if (lk) h += '<div class="cq-lk">🔒 틀린 문제가 많아서 2분 동안 쉬어요. 다음에는 문제를 끝까지 읽고 천천히 골라요.</div>';
     h += '<div class="cq-btns">';
-    if (st.g >= 1) h += '<button type="button" class="cq-go g" data-a="g">✨ 황금 사과 문제</button>';
-    if (lf >= 1) h += '<button type="button" class="cq-go" data-a="n">➡️ 다음 문제 (남은 ' + lf + ")</button>";
+    if (lk) { if (isT()) h += '<button type="button" class="cq-go" data-a="un">👩‍🏫 바로 풀기</button>'; }
+    else if (st.g >= 1) h += '<button type="button" class="cq-go g" data-a="g">✨ 황금 사과 문제</button>';
+    if (lk) { /* 쉬는 동안은 다음 문제 단추 없음 */ }
+    else if (lf >= 1) h += '<button type="button" class="cq-go" data-a="n">➡️ 다음 문제 (남은 ' + lf + ")</button>";
     else h += '<button type="button" class="cq-go" data-a="n"' + (a < 1 ? " disabled" : "") + ">🍎 사과 1개로 " + CFG.APPLE_Q + "문제 더 (🍎" + a + ")</button>";
     h += '<button type="button" class="cq-go n" data-a="x">닫기</button></div>';
     msg.innerHTML = h;
@@ -596,6 +649,8 @@
         sound("click");
         return close();
       }
+      if (a === "un") jput("plaza.qLock", { who: who(), h: [], until: 0 }); // 선생님 기기만 단추가 있음
+      if (a === "un" || a === "re") { if (cur && cur.tmT) clearInterval(cur.tmT); cur = null; return open(); }
       if (a === "n") { cur = null; return start(false); }
       if (a === "g") { cur = null; return start(true); }
     };
@@ -811,13 +866,13 @@
     close: close,
     // 시험용
     isOpen: function () { return !!ov; }, // 문제 카드를 보는 중(net.js가 위치 편지·ping을 아낌)
-    state: function () { return { c: st.c, p: st.p, g: st.g, apples: apples(), left: qLeft(), srv: srv, on: entryOn(), pending: box.ops.length, open: !!ov, q: cur && cur.q ? { s: cur.q.s, g: cur.q.g, gold: cur.gold } : null, done: !!(cur && cur.done) }; },
+    state: function () { return { c: st.c, p: st.p, g: st.g, apples: apples(), left: qLeft(), lock: lockLeft(), srv: srv, on: entryOn(), pending: box.ops.length, open: !!ov, q: cur && cur.q ? { s: cur.q.s, g: cur.q.g, gold: cur.gold } : null, done: !!(cur && cur.done) }; },
     answer: answer,
     correctIndex: function () { if (!cur || !cur.q) return -1; for (var i = 0; i < cur.q.ch.length; i++) if (cur.q.ch[i].ok) return i; return -1; },
     op: op, // 숫자를 바꾸는 일(sign.js 간판 뽑기가 씀)
     coins: function () { return st.c; },
-    server: function () { return srv; },
-    setLocal: function (s) { local = clean(s); jput("plaza.coin", local); recompute(); draw(true); }, // 서버 없는 시험판에서만 씀
+    server: function () { return srv && !tch; }, // 코인을 서버가 세는 기기인가(선생님 기기는 이 기기에 저장)
+    setLocal: function (s) { local = clean(s); jput(LK, local); recompute(); draw(true); }, // 서버 없는 시험판에서만 씀
     giveOpen: giveOpen,
     list: function () { return tList; },
   };

@@ -2164,6 +2164,8 @@
     NET.updatePanel();
   };
 
+  // 비밀번호에 한글이 있으면 fetch가 머리글(header)에 못 넣어 백업·되돌리기가 늘 실패했음(2026-12-22 점검) → UTF-8 바이트로 풀어서 보냄(서버는 다시 한글로 읽음, 서버는 그대로)
+  function pwHead(v) { try { return unescape(encodeURIComponent(String(v || ""))); } catch (e) { return String(v || ""); } }
   // 선생님 패널에 접속 정보와 백업 버튼을 붙여요
   NET.buildPanel = function () {
     if (NET.role !== "teacher") return;
@@ -2257,7 +2259,7 @@
       NET.cloud.send({ t: "usage" });
     };
     $("npBackup").onclick = function () {
-      fetch((CONFIG.server || "") + "/api/backup?room=" + encodeURIComponent(NET.room), { headers: { "x-teacher-pw": NET.pw } })
+      fetch((CONFIG.server || "") + "/api/backup?room=" + encodeURIComponent(NET.room), { headers: { "x-teacher-pw": pwHead(NET.pw) } })
         .then(function (r) {
           return r.json();
         })
@@ -2287,7 +2289,7 @@
       if (!f) return;
       f.text().then(function (txt) {
         if (!confirm("이 백업 파일로 학생 기록을 되돌릴까요?")) return;
-        fetch((CONFIG.server || "") + "/api/restore?room=" + encodeURIComponent(NET.room), { method: "POST", headers: { "x-teacher-pw": NET.pw, "content-type": "application/json" }, body: txt })
+        fetch((CONFIG.server || "") + "/api/restore?room=" + encodeURIComponent(NET.room), { method: "POST", headers: { "x-teacher-pw": pwHead(NET.pw), "content-type": "application/json" }, body: txt })
           .then(function (r) {
             return r.json();
           })
@@ -2733,7 +2735,7 @@
       var rb0 = document.createElement("div");
       rb0.id = "recallBox";
       rb0.hidden = true;
-      rb0.style.cssText = "position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:58;text-align:center;pointer-events:none";
+      rb0.style.cssText = "position:fixed;left:50%;top:max(26%,264px);transform:translate(-50%,-50%);z-index:58;text-align:center;pointer-events:none";
       rb0.innerHTML = '<div class="rcT" style="display:inline-block;background:rgba(255,255,255,.95);border-radius:999px;padding:8px 20px;font-size:20px;font-weight:900;color:#d6336c;box-shadow:0 6px 18px rgba(30,60,100,.25)"></div><div id="rcNum" style="font-size:96px;font-weight:900;color:#fff;text-shadow:0 4px 0 #d6336c,0 8px 26px rgba(120,20,60,.45)">5</div>';
       document.body.appendChild(rb0);
     }
@@ -2854,9 +2856,16 @@
     if (pick) { out.x = pick[0]; out.z = pick[1]; out.late = 1; }
     return out;
   };
+  // 모이거나 돌아올 때 옆에 열어 둔 창(간판·옷장·선생님 줄 창)을 닫음(2026-12-22: 간판 창을 연 채 모이면 창이 광장을 가린 채 남았음). 쓰던 편지·풀던 문제는 그대로 둠
+  NET.closeSide = function () {
+    try { var sg = window.PLAZA_SIGN && PLAZA_SIGN.state(); if (sg && sg.open && !sg.busy) PLAZA_SIGN.close(); } catch (e) {}
+    try { var wd = $("wardrobe"), x = wd && !wd.hidden && wd.querySelector(".wd-x"); if (x) x.click(); } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent("plz-tmenu", { detail: "gather" })); } catch (e) {}
+  };
   NET.gatherNow = function (quiet, late) {
     var G = NET.G;
     if (!G) return;
+    NET.closeSide();
     if (NET.role === "teacher") {
       NET.allow.ua = 0;
       G.fns.uc(function () {
@@ -2964,7 +2973,7 @@
         "#recallBox{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:58;text-align:center;pointer-events:none}" +
         "#recallBox .rcT{display:inline-block;background:rgba(255,255,255,.95);border-radius:999px;padding:8px 20px;font-size:20px;font-weight:900;color:#d6336c;box-shadow:0 6px 18px rgba(30,60,100,.25)}" +
         "#rcNum{font-size:120px;font-weight:900;color:#fff;text-shadow:0 5px 0 #d6336c,0 10px 30px rgba(120,20,60,.4);line-height:1.1}#rcNum.pop{animation:rcPop .4s ease-out}@keyframes rcPop{0%{transform:scale(1.5)}100%{transform:scale(1)}}" +
-        "#netExtra textarea{width:100%;box-sizing:border-box;min-height:64px;border:2px solid #d0dbe8;border-radius:12px;padding:8px 10px;font:700 15px/1.4 inherit;font-family:inherit;resize:vertical;-webkit-user-select:text;user-select:text}" +
+        "#netExtra textarea{width:100%;box-sizing:border-box;min-height:64px;border:2px solid #d0dbe8;border-radius:12px;padding:8px 10px;font:700 15px/1.4 sans-serif;font-family:inherit;resize:vertical;-webkit-user-select:text;user-select:text}" +
         "#netExtra .pb.sel{outline:3px solid #2f8cff}#npStars{font-size:14px;font-weight:800;margin:2px 2px 8px;color:#3d4d61}#npStars small{color:#7a8a9c}" +
         "body.moodNight #vig{opacity:1}";
       document.head.appendChild(css);

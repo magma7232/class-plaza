@@ -18,6 +18,7 @@ const Sound = (() => {
     musG = ac.createGain(); musG.gain.value = 0.2; musG.connect(master);
     noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.2), ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    psUse();
   }
   function resume() { if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); }
 
@@ -211,9 +212,15 @@ const Sound = (() => {
     if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ac.currentTime, 0.05);
   }
 
+  /* 공통 효과음(games/sfx.js, 소리/README.md, 2026-12-22): 이름 → [공통 소리, 크기, {add: 원래 소리도 같이, gap: 이 초 안에 또 부르면 쉼}]. 못 받았으면 원래 소리 */
+  const PS = {jump: ['jump', 0.45], shoot: ['heart', 0.3, {gap: 0.08}], big: ['swing', 0.5, {add: 1}], hit: ['hit', 0.34, {gap: 0.06}], pickup: ['sparkle', 0.35, {add: 1}], drop: ['land', 0.3], hurt: ['thud', 0.55], ouch: ['hit', 0.6, {rate: 0.8}], faint: ['slip', 0.5, {add: 1}], portal: ['whoosh', 0.55, {add: 1}], pop: ['jelly', 0.5], click: ['click', 0.4], boing: ['boing', 0.5], unlock: ['lock', 0.6, {add: 1}],
+    slam: ['boom', 0.75], zap: ['zap', 0.45], whoosh: ['whoosh', 0.5], crack: ['glassBreak', 0.5], break: ['rockBreak', 0.75], bounce: ['boing', 0.55, {rate: 1.2}], stamp: ['giantStep', 0.7, {add: 1}], yay: ['cheer', 0.45, {add: 1}], clear: ['cheer', 0.4, {add: 1}], gold: ['coin', 0.45, {add: 1}], tick: ['tickTock', 0.35]};
+  const psUse = () => { if (window.PSFX && ac) window.PSFX.use(ac, sfxG, Object.values(PS).map((m) => m[0])); };
+  addEventListener('psfx-ready', psUse);
+  function ps(k, v = 1, out){ const m = PS[k], P = window.PSFX; if (!m || !P) return false; const r = P.play(m[0], {v: m[1] * v, out, ...m[2]}); return r && !(m[2] && m[2].add); }
   return {
     init, resume, playMusic, stopMusic,
-    play(name, arg) { if (ac && !muted && sfx[name]) sfx[name](arg); },
+    play(name, arg) { if (ac && !muted && sfx[name] && !ps(name)) sfx[name](arg); },
     // 미니게임용: 음 하나 연주 (나팔·거울 소리)
     note(n, dur = 0.25, type = 'triangle', vol = 0.16) { if (!ac || muted) return; note(n, ac.currentTime + 0.005, dur, type, vol, sfxG); },
     // 기상 나팔(2026-11-30): 따뜻한 나팔 소리 — 톱니파 둘(살짝 어긋나게) → 낮은 통과 필터가 '빠앙' 하고 열렸다 가라앉음, 긴 음은 살짝 떨림

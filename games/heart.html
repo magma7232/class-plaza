@@ -3860,5 +3860,16 @@ window.addEventListener('load', () => Main.boot());
 })();
 </script>
 <script src="back.js" data-pos="left-middle"></script>
-</body>
+<script>/* 공통 효과음(소리/README.md): 이름 → [공통 소리, 크기, {add: 원래 소리도 같이}]. 못 받았으면 원래 소리 */
+(function () {
+  if (typeof Snd === 'undefined' || Snd.__ps) return; Snd.__ps = 1;
+  var PS = { click: ['click', 0.35], arrow: ['arrow', 0.16, { gap: 0.18 }], pop: ['jelly', 0.2, { gap: 0.09 }], hit: ['hit', 0.16, { gap: 0.09 }], boom: ['boom', 0.5, { gap: 0.2 }], whoosh: ['whoosh', 0.34, { gap: 0.2 }], plane: ['wings', 0.24, { gap: 0.25 }], hurt: ['thud', 0.5], down: ['slip', 0.45, { add: 1 }], stomp: ['giantStep', 0.8], boss: ['boom', 0.6, { add: 1 }], clear: ['cheer', 0.4, { add: 1 }],
+    chest: ['chest', 0.5, { add: 1 }], spring: ['boing', 0.45], zap: ['zap', 0.26, { gap: 0.3 }], heal: ['sparkle', 0.3], gem: ['heart', 0.16, { gap: 0.1, add: 1 }], ult: ['whoosh', 0.5, { add: 1 }] };
+  var use = function () { if (window.PSFX && Snd.ctx) { var L = []; for (var k in PS) L.push(PS[k][0]); window.PSFX.use(Snd.ctx, Snd.fxg, L); } };
+  addEventListener('psfx-ready', use);
+  var init = Snd.init, sfx = Snd.sfx;
+  Snd.init = function () { var had = !!this.ctx, r = init.apply(this, arguments); if (!had) use(); return r; };
+  Snd.sfx = function (name, vol) { var m = PS[name]; if (m && this.ctx && !this.muted && window.PSFX) { var o = { v: m[1] * (vol == null ? 1 : vol) }, x = m[2] || {}; for (var k in x) o[k] = x[k]; if (window.PSFX.play(m[0], o) && !x.add) return; } return sfx.apply(this, arguments); };
+})();
+</script></body>
 </html>

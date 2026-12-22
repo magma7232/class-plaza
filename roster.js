@@ -21,7 +21,7 @@
   css.textContent =
     "#rsOv{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;background:rgba(24,30,58,.5);padding:10px;box-sizing:border-box;font-family:inherit}" +
     "#rsOv *{box-sizing:border-box}" +
-    "#rsCard{position:relative;width:920px;max-width:100%;height:100%;max-height:760px;display:flex;flex-direction:column;background:#fff;border-radius:22px;padding:14px 16px 12px;box-shadow:0 14px 40px rgba(0,0,0,.3);color:#2b3a4f;overflow:hidden}" +
+    "#rsCard{word-break:keep-all;position:relative;width:920px;max-width:100%;height:100%;max-height:760px;display:flex;flex-direction:column;background:#fff;border-radius:22px;padding:14px 16px 12px;box-shadow:0 14px 40px rgba(0,0,0,.3);color:#2b3a4f;overflow:hidden}" +
     "#rsCard button{font-family:inherit;cursor:pointer;touch-action:manipulation;border:0;height:auto;min-width:0;flex:none;-webkit-appearance:none}" +
     "#rsCard .rH{display:flex;align-items:center;gap:10px}#rsCard .rH b{font-size:24px;font-weight:900;color:#3b2a00;white-space:nowrap}" +
     "#rsCard .rSum{flex:1;font-size:16px;font-weight:800;color:#5a6b80;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +

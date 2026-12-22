@@ -33,7 +33,9 @@
   // 서버 없는 시험판: 이 기기 기억을 한 번 읽어 두고 그 뒤로는 이것을 씀(2026-12-06 선생님: "이미 뽑은 간판·집이 또 나와요"
   //  — 저장소가 막힌 기기·창(앱 안 미리 보기 등)에서는 읽을 때마다 빈 기록이 와서, 코인은 줄었는데 뽑은 것은 잊어 같은 것이 다시 나왔음)
   var MEM = null;
-  function local() { if (!MEM) MEM = clean(jget("plaza.plq", null)); return clean(MEM); }
+  // 시험판 선생님(?teacher)이 고른 간판·집은 따로(plaza.plq.t): 예전엔 '모두 열림'이 학생 기록(plaza.plq)에 적혀, 같은 패드의 학생 시험판에서도 다 뽑은 것으로 보였음(2026-12-22)
+  function LK() { return simT() ? "plaza.plq.t" : "plaza.plq"; }
+  function local() { if (!MEM) MEM = clean(jget(LK(), null) || (simT() ? jget("plaza.plq", null) : null)); return clean(MEM); }
   var ALL7 = [1, 2, 3, 4, 5, 6, 7];
   // 선생님(서버 반, 선생님 집이 있을 때)은 간판·집 모양이 모두 열려 있어요(2026-12-17 선생님: "선생님은 관리자 모드라서 모든 게 다 열려 있게")
   // 서버 없는 시험판의 선생님(주소 ?teacher)도 똑같이 모두 열림(2026-12-17 시험판·진짜 서버 비교에서 찾음)
@@ -49,7 +51,7 @@
       try { NET.relabel(); } catch (e) {}
     } else {
       MEM = clean(p);
-      jput("plaza.plq", MEM);
+      jput(LK(), MEM);
       applyLocal();
     }
   }
@@ -80,7 +82,7 @@
   var btn = null, ov = null, busy = false, msg = "";
   var css = document.createElement("style");
   css.textContent =
-    "#signBtn{position:fixed;z-index:5;border:0;border-radius:999px;padding:7px 12px;font:900 14px/1 inherit;font-family:inherit;color:#a0410c;background:rgba(255,255,255,.93);box-shadow:0 2px 8px rgba(30,60,100,.18);cursor:pointer}" +
+    "#signBtn{position:fixed;z-index:5;border:0;border-radius:999px;padding:7px 12px;font:900 15px/1 sans-serif;font-family:inherit;color:#a0410c;background:rgba(255,255,255,.93);box-shadow:0 2px 8px rgba(30,60,100,.18);cursor:pointer}" +
     "#signBtn[hidden]{display:none}#signBtn:active{transform:scale(.94)}" +
     "#sgOv{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-start;justify-content:center;overflow:auto;background:rgba(30,20,40,.45);font-family:inherit}" +
     "#sgCard{margin:auto 0;background:#fffaf2;border-radius:22px;padding:14px 16px 16px;width:min(560px,94vw);box-shadow:0 10px 30px rgba(0,0,0,.3);color:#4a2f18}" +
@@ -93,9 +95,9 @@
     "#sgCard .it canvas{display:block;width:100%;aspect-ratio:3/1}#sgCard .it small{display:block;font-size:11px;font-weight:800;color:#6a5340;margin-top:1px}" +
     "#sgCard .it.on{border-color:#ff8a3d;background:#fff0e0}#sgCard .it.lock{cursor:default}#sgCard .it.lock canvas{filter:grayscale(1) brightness(.55);opacity:.55}" +
     "#sgCard .it.lock b{position:absolute;left:0;right:0;top:22%;text-align:center;font-size:24px;color:#fff;text-shadow:0 2px 4px rgba(0,0,0,.5)}" +
-    "#sgCard .cl{display:flex;flex-wrap:wrap;gap:6px}#sgCard .cb{min-width:44px;height:38px;border-radius:12px;border:3px solid #fff;box-shadow:0 0 0 1px #d8c8b4;cursor:pointer;font:900 12px inherit;font-family:inherit}" +
+    "#sgCard .cl{display:flex;flex-wrap:wrap;gap:6px}#sgCard .cb{min-width:44px;height:38px;border-radius:12px;border:3px solid #fff;box-shadow:0 0 0 1px #d8c8b4;cursor:pointer;font:900 12px sans-serif;font-family:inherit}" +
     "#sgCard .cb.on{box-shadow:0 0 0 3px #ff8a3d}#sgCard .cb.df{background:#fff;color:#6a5340;padding:0 8px}" +
-    "#sgCard .gacha{display:block;width:100%;margin-top:12px;border:0;border-radius:999px;padding:13px;font:900 18px inherit;font-family:inherit;color:#fff;background:linear-gradient(#ff9f43,#f76707);box-shadow:0 4px 0 #c24f00;cursor:pointer}" +
+    "#sgCard .gacha{display:block;width:100%;margin-top:12px;border:0;border-radius:999px;padding:13px;font:900 18px sans-serif;font-family:inherit;color:#fff;background:linear-gradient(#ff9f43,#f76707);box-shadow:0 4px 0 #c24f00;cursor:pointer}" +
     "#sgCard .gacha[disabled]{background:#cfc4b8;box-shadow:0 4px 0 #a99b8b;cursor:default}#sgCard .gacha:active:not([disabled]){transform:translateY(3px);box-shadow:0 1px 0 #c24f00}" +
     "#sgCard .hs .it{padding:4px 2px 3px}#sgCard .hs .it .th{display:block;width:100%;aspect-ratio:1/1;background:url(models/house_thumbs.webp) 0 0/700% 100% no-repeat}#sgCard .hs .it canvas{aspect-ratio:1/1}" +
     "#sgCard .hs .it.lock .th{filter:grayscale(1) brightness(.55);opacity:.55}#sgCard .hs .it.lock b{top:30%}" +

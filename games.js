@@ -899,6 +899,37 @@
   };
 })();
 
+// ---------------------------------------------------------------- 안내 띠(#banner)가 단추 줄에 가리지 않게(2026-12-22)
+// 선생님 화면은 오른쪽 위 단추(⭐·옷장·선생님)와 왼쪽 위 줄이 길어서 1024 폭 패드에서 띠의 글 절반이 단추 뒤로 들어갔음
+// → 띠가 뜬 동안 단추·칸과 겹치면 겹치지 않는 첫 자리까지 아래로(글 상자만 옮김, 누르기는 원래대로 안 막음)
+(function () {
+  "use strict";
+  var IDS = ["chip", "count", "coinBar", "tchBar", "goCenter", "signBtn", "topR", "score", "netChip"], last = "", base = null;
+  function rects() {
+    var out = [];
+    IDS.forEach(function (id) { var e = document.getElementById(id); if (!e || e.hidden || !e.getClientRects().length) return; var list = id === "topR" || id === "tchBar" ? [].slice.call(e.children) : [e]; list.forEach(function (c) { var r = c.getBoundingClientRect(); if (r.width > 4 && r.height > 4) out.push(r); }); });
+    return out;
+  }
+  function fit() {
+    var b = document.getElementById("banner");
+    if (!b) return;
+    if (b.hidden || !b.getClientRects().length) { if (last) { last = ""; b.style.top = ""; } return; }
+    var key = innerWidth + "|" + innerHeight + "|" + b.textContent + "|" + b.className;
+    if (key !== last) { b.style.top = ""; base = b.getBoundingClientRect(); last = key; } // 원래 자리
+    var r = base, R = rects(), y = r.top, n = 0, hit = true; // 단추 줄이 나타나거나 사라지면(꾸미기 등) 띠도 다시 맞춤
+    while (hit && n++ < 12) {
+      hit = false;
+      for (var i = 0; i < R.length; i++) { var q = R[i]; if (q.left < r.right - 2 && q.right > r.left + 2 && q.top < y + r.height + 2 && q.bottom > y - 2) { y = q.bottom + 6; hit = true; } }
+    }
+    if (y > innerHeight * 0.5) y = r.top; // 자리가 없으면 원래 자리
+    var t = Math.abs(y - r.top) > 1 ? Math.round(y) + "px" : "";
+    if (b.style.top !== t) b.style.top = t;
+  }
+  window.PLZ_BANNER_FIT = fit;
+  setInterval(fit, 200);
+  try { document.addEventListener("DOMContentLoaded", function () { var b = document.getElementById("banner"); b && new MutationObserver(fit).observe(b, { attributes: true, attributeFilter: ["hidden", "class"], childList: true, subtree: true, characterData: true }); }); } catch (e) {}
+})();
+
 // ---------------------------------------------------------------- 학생 「🏠 광장으로」 (2026-11-30 선생님: "선생님이 부르면 성 앞 같은 먼 곳에서도 바로 모이게")
 // 누르면 광장 가운데(무대·칠판 앞 둥근 바닥)로 바로 순간이동. 나의 집 안이면 집을 나와서. 3초에 한 번까지.
 // 학생 화면에만(선생님은 🧭 순간이동이 따로 있음). 월드(아레나)·꾸미기·시작 화면에서는 숨김.
@@ -925,6 +956,11 @@
     var tb = document.getElementById("tchBar"), r2 = tb && !tb.hidden && tb.getClientRects().length ? tb.getBoundingClientRect() : null;
     var x = Math.round(r ? r.left : 10), y = Math.round((r ? r.bottom : 96) + 6);
     if (r2) y = Math.max(y, Math.round(r2.bottom + 6));
+    // 선생님 화면은 왼쪽 위가 다섯 줄이라(🍎·코인·선생님 줄…) 🍎 사과 수 오른쪽 같은 줄에 놓아 한 줄 줄임(2026-12-22)
+    if (r2) {
+      var ct = document.getElementById("count"), r3 = ct && ct.getClientRects().length ? ct.getBoundingClientRect() : null, gc = document.getElementById("gradeChip");
+      if (r3 && !(gc && gc.getClientRects().length)) { x = Math.round(r3.right + 6); y = Math.round(r3.top + (r3.height - btn.offsetHeight) / 2); }
+    }
     if (btn.style.left !== x + "px") btn.style.left = x + "px";
     if (btn.style.top !== y + "px") btn.style.top = y + "px";
   }
@@ -954,7 +990,7 @@
   }
   function mount() {
     var css = document.createElement("style");
-    css.textContent = "#goCenter{position:fixed;z-index:5;border:0;border-radius:999px;padding:7px 12px;font:900 14px/1 inherit;font-family:inherit;color:#1c6fd1;background:rgba(255,255,255,.93);box-shadow:0 3px 12px rgba(40,70,110,.18);cursor:pointer;touch-action:manipulation;white-space:nowrap;-webkit-user-select:none;user-select:none}" +
+    css.textContent = "#goCenter{position:fixed;z-index:5;border:0;border-radius:999px;padding:7px 12px;font:900 15px/1 sans-serif;font-family:inherit;color:#1c6fd1;background:rgba(255,255,255,.93);box-shadow:0 3px 12px rgba(40,70,110,.18);cursor:pointer;touch-action:manipulation;white-space:nowrap;-webkit-user-select:none;user-select:none}" +
       "#goCenter[hidden]{display:none}#goCenter:active{transform:scale(.94)}#goCenter[disabled]{opacity:.55}";
     document.head.appendChild(css);
     btn = document.createElement("button");

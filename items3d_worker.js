@@ -73,6 +73,10 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       var d = (uy * wz - uz * wy) * (Nn[a3] + Nn[b3] + Nn[c3]) + (uz * wx - ux * wz) * (Nn[a3 + 1] + Nn[b3 + 1] + Nn[c3 + 1]) + (ux * wy - uy * wx) * (Nn[a3 + 2] + Nn[b3 + 2] + Nn[c3 + 2]);
       if (d < 0) Ii.push(a, c, b); else Ii.push(a, b, c);
     }
+    // 한 바퀴 돌아 만나는 이음매(u 1 = 0, v 1 = 0)는 sin 오차로 아주 조금 어긋나 그 틈으로 뒤쪽 어두운 점이 '지지직' 비쳤다 → 똑같은 자리로
+    var snap = function (d, s) { d = (base + d) * 3; s = (base + s) * 3; if (Math.abs(Pp[d] - Pp[s]) + Math.abs(Pp[d + 1] - Pp[s + 1]) + Math.abs(Pp[d + 2] - Pp[s + 2]) < 1e-5) { Pp[d] = Pp[s]; Pp[d + 1] = Pp[s + 1]; Pp[d + 2] = Pp[s + 2]; } };
+    for (j = 0; j <= nv; j++) snap(j * (nu + 1) + nu, j * (nu + 1));
+    for (i = 0; i <= nu; i++) snap(nv * (nu + 1) + i, i);
     for (j = 0; j < nv; j++) for (i = 0; i < nu; i++) {
       var k = base + j * (nu + 1) + i;
       tri(k, k + 1, k + nu + 1); tri(k + 1, k + nu + 2, k + nu + 1);
@@ -373,6 +377,9 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       }
       return best;
     };
+    // 그림 이음매에서 갈라진 같은 자리 꼭짓점 → 대표 하나(옷이 이음매에서 실금처럼 벌어지지 않게)
+    var RP = {}; S.rep = new Int32Array(nv);
+    for (v = 0; v < nv; v++) { var kk = P[v * 3].toFixed(5) + ',' + P[v * 3 + 1].toFixed(5) + ',' + P[v * 3 + 2].toFixed(5); S.rep[v] = RP[kk] === undefined ? (RP[kk] = v) : RP[kk]; }
     try { Object.defineProperty(B, '_prep', { value: S, enumerable: false, configurable: true }); } catch (e) { B._prep = S; }
     return S;
   }
@@ -396,20 +403,31 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
   function colKey(c) { return Math.round(c[0] * 255) + ',' + Math.round(c[1] * 255) + ',' + Math.round(c[2] * 255); }
   // 껍데기 만들기. g = {cover(I): 0 이상이면 옷, off: 띄우는 거리(수 또는 I → 수), paint(I): 색, cuts: [I → 수](색 경계를 또렷하게 자를 함수들),
   //                    rim: 끝단 테두리 색(없으면 옷 색을 조금 어둡게), layer2(I): 2D 그림에서 윗옷 위에 그릴 곳}
+  // 윗옷 덮을 곳에서 볼·어깨에 홀로 떨어진 작은 조각은 버림
+  function dropBits(S, IX, nt, fv) {
+    var nv = S.nv, R = S.rep, t, k, v;
+    var par = new Int32Array(nv), sz = new Int32Array(nv); for (v = 0; v < nv; v++) par[v] = v;
+    var find = function (x) { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+    for (t = 0; t < nt; t++) for (k = 0; k < 3; k++) { var p = R[IX[t * 3 + k]], q = R[IX[t * 3 + (k + 1) % 3]]; if (fv[p] >= 0 && fv[q] >= 0) { p = find(p); q = find(q); if (p !== q) par[p] = q; } }
+    var big = 0; for (v = 0; v < nv; v++) if (fv[v] >= 0 && R[v] === v) { var g = find(v); if (++sz[g] > big) big = sz[g]; }
+    for (v = 0; v < nv; v++) if (fv[v] >= 0 && R[v] === v && sz[find(v)] < big * 0.08) fv[v] = -0.02;
+  }
   M.prototype.shell = function (g) {
     var S = this.S; if (!S) return this;
     var B = S.B, P = B.pos, N = B.nrm, J = B.j, W = B.w, IX = B.idx, C = S.ch, nt = IX.length / 3, self = this;
     var keys = {}, rimAcc = [], cuts = g.cuts || [], clips = g.clip || [], off = typeof g.off === 'function' ? g.off : function () { return g.off || 0.008; };
+    if (g.cover.thin) { var offT = off, thin = g.cover.thin; off = function (I) { return offT(I) * thin(I); }; }
     // 소매 끝 평면(coverTop의 clips)·접은 단(cuffD < 0.016: 색을 조금 어둡게, 2.5mm 더 띄움)
     if (g.cover.clips) {
       clips = clips.concat(g.cover.clips);
       var cuffD = g.cover.cuffD, off0 = off, paint0 = g.paint, CU = 0.016;
       cuts = cuts.concat([function (I) { return cuffD(I) - CU; }]);
-      off = function (I) { return off0(I) + (cuffD(I) < CU ? 0.0025 : 0); };
+      off = function (I) { return off0(I) + 0.0025 * (1 - sstep(CU - 0.004, CU, cuffD(I))); };
       g = Object.assign({}, g, { paint: function (I) { var c = paint0 ? paint0(I) : [0.8, 0.8, 0.8]; return cuffD(I) < CU ? dk(c, 0.88) : c; } });
     }
-    var fv = new Float32Array(S.nv), I0 = function (v) { return C.subarray(v * NCH, v * NCH + NCH); }, WJ = new Int32Array(12), WW = new Float64Array(12);
+    var fv = new Float32Array(S.nv), I0 = function (v) { return C.subarray(v * NCH, v * NCH + NCH); }, WJ = new Int32Array(12), WW = new Float64Array(12), QI = new Float32Array(NCH);
     for (var v = 0; v < S.nv; v++) fv[v] = g.cover(I0(v));
+    if (g.cover.one) dropBits(S, IX, nt, fv);
     function emitVert(tri, a, b, c, p, col, rim, I) {
       var u = p.u, vv = p.v, w = p.w, e = 1e-4, key;
       // 같은 자리·같은 색이면 같은 꼭짓점(몸 꼭짓점·몸 변 위·세모 안)
@@ -420,15 +438,17 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
         var i0, i1, t;
         if (u < e) { i0 = b; i1 = c; t = w; } else if (vv < e) { i0 = a; i1 = c; t = w; } else { i0 = a; i1 = b; t = vv; }
         if (i0 > i1) { var tmp = i0; i0 = i1; i1 = tmp; t = 1 - t; }
-        a = i0; b = c = i1; u = 1 - t; vv = t; w = 0;
+        t = Math.round(t * 8192) / 8192; a = i0; b = c = i1; u = 1 - t; vv = t; w = 0;
         key = 'e' + i0 + '_' + i1 + '_' + Math.round(t * 8192);
-      } else key = 't' + tri + '_' + Math.round(u * 8192) + '_' + Math.round(vv * 8192);
+      } else { u = Math.round(u * 8192) / 8192; vv = Math.round(vv * 8192) / 8192; w = 1 - u - vv; key = 't' + tri + '_' + Math.round(u * 8192) + '_' + Math.round(vv * 8192); }
       key += (rim ? 'r' + rim : '') + '|' + colKey(col);
       if (keys[key] !== undefined) return keys[key];
       var px = u * P[a * 3] + vv * P[b * 3] + w * P[c * 3], py = u * P[a * 3 + 1] + vv * P[b * 3 + 1] + w * P[c * 3 + 1], pz = u * P[a * 3 + 2] + vv * P[b * 3 + 2] + w * P[c * 3 + 2];
       var nx = u * N[a * 3] + vv * N[b * 3] + w * N[c * 3], ny = u * N[a * 3 + 1] + vv * N[b * 3 + 1] + w * N[c * 3 + 1], nz = u * N[a * 3 + 2] + vv * N[b * 3 + 2] + w * N[c * 3 + 2], L = Math.hypot(nx, ny, nz) || 1;
       nx /= L; ny /= L; nz /= L;
-      var o = rim === 'i' ? -0.003 : off(I || p.I);
+      // 띄우는 거리도 같은 자리면 같게(색이 달라 따로 만든 두 꼭짓점이 벌어지면 그 틈으로 속이 점점이 보였다)
+      var J0 = QI; for (var q0 = 0; q0 < NCH; q0++) J0[q0] = u * C[a * NCH + q0] + vv * C[b * NCH + q0] + w * C[c * NCH + q0];
+      var o = rim === 'i' ? -0.003 : off(J0);
       var id = self.p.length / 3;
       self.p.push(px + nx * o, py + ny * o, pz + nz * o); self.n.push(nx, ny, nz);
       var cc = self.raw ? col : shade(col, ny); self.c.push(cc[0], cc[1], cc[2]);
@@ -461,7 +481,7 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     }
     function centroid(poly) { var I = new Float32Array(NCH); poly.forEach(function (p) { for (var k = 0; k < NCH; k++) I[k] += p.I[k] / poly.length; }); return I; }
     for (var t = 0; t < nt; t++) {
-      var a = IX[t * 3], b = IX[t * 3 + 1], c = IX[t * 3 + 2], fa = fv[a], fb = fv[b], fc = fv[c];
+      var a = S.rep[IX[t * 3]], b = S.rep[IX[t * 3 + 1]], c = S.rep[IX[t * 3 + 2]], fa = fv[a], fb = fv[b], fc = fv[c];
       if (fa < 0 && fb < 0 && fc < 0) continue;
       var poly = [pv(1, 0, 0, I0(a)), pv(0, 1, 0, I0(b)), pv(0, 0, 1, I0(c))], rimCuts = [];
       if (fa < 0 || fb < 0 || fc < 0) { var sp = splitPoly(poly, null, [fa, fb, fc]); poly = sp[0]; if (!poly) continue; if (sp[2].length === 2) rimCuts.push(sp[2]); }
@@ -566,7 +586,14 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     return {
       hy: A.head_y || top - r, ht: A.height || 1,
       r: r, top: top, cz: cz, eye: A.eye_y || top - r * 0.8,
-      eyeZ: function (x) { return cz + Math.sqrt(Math.max(0, r * r - x * x)) + 0.012; },
+      // 눈 자리(2026-12-22): 진짜 눈 가운데 x(eye_x)와 눈 높이의 얼굴 겉면(eyz: x 2cm마다 z) — 예전엔 머리 비율로 어림해서 안경이 눈썹에 걸리거나 얼굴에서 떠 있었다
+      ex: A.eye_x || r * 0.36, noseT: A.nose_t || 0, lip: A.lip || null, nosP: A.nose || null,   // lip [입꼬리 위 높이, 가운데 앞 z, 옆(x 6cm) 앞 z] · nose [코 가운데 높이, 앞 z]
+      eyeZ: function (x) {
+        var T = A.eyz, f = Math.abs(x) / 0.02, i = Math.floor(f);
+        if (T && i < T.length - 1) return T[i] + (T[i + 1] - T[i]) * (f - i) + 0.012;
+        return (T ? Math.min(T[T.length - 1], cz + Math.sqrt(Math.max(0, r * r - x * x))) : cz + Math.sqrt(Math.max(0, r * r - x * x))) + 0.012;
+      },
+      NK: neckModel(A),
       ny: A.neck_y || 0.45, nr: A.neck_r || 0.17, nzf: A.neck_zf || 0.11, nzb: A.neck_zb || -0.12,
       ch: A.chest_y || 0.36, bz: A.back_z || -0.15, fz: A.belly_z || 0.15,
       // 높이 y에서 몸 앞면(가운데)의 z: 목 앞(neck_zf) → 가슴 앞(belly_z)을 잇고, 그 아래는 배가 조금 더 나온다.
@@ -582,6 +609,94 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       H: headModel(A, r, top, cz),
       muz: A.muz || null   // 주둥이·코 공 [[x, y, z, rx, ry, rz], …](원래 모습만 — 잰 머리 모양 hprof에 주둥이가 안 들어 있어서, 마스크가 주둥이를 덮게)
     };
+  }
+  // ---- 목·어깨·가슴 겉면(2026-12-22): 목걸이·메달 끈·넥타이가 몸에 묻히거나 떠 있던 것 → 잰 겉면(nprof)을 따라 걸침 ----
+  // nprof = {y: 맨 위 높이, d: 간격, m: 층 수, n: 둘레 칸, z: 가운데 앞뒤, r: [...]}: 높이마다 (0, y, z)에서 둘레 각 a(0 = +x, π/2 = 앞)로 겉면까지 거리
+  function neckModel(A) {
+    var N = A.nprof, ny = A.neck_y || 0.45, nr = A.neck_r || 0.17, zf = A.neck_zf || 0.11, zb = A.neck_zb || -0.12, zc = N ? N.z : (zf + zb) / 2;
+    // 빈 칸(그 높이에 몸이 없음 = 0)은 바로 아래 높이 값으로
+    var F = N ? N.r.slice() : null; if (N) for (var l = N.m - 2; l >= 0; l--) for (var c0 = 0; c0 < N.n; c0++) if (!(F[l * N.n + c0] > 0)) F[l * N.n + c0] = F[(l + 1) * N.n + c0];
+    function R(a, y) {
+      if (!N) {   // 잰 값이 없으면 목 타원 + 아래로 갈수록 가슴·등까지 넓게
+        var k = Math.max(0, Math.min(1, (ny - y) / Math.max(0.04, ny - (A.chest_y || 0.36)))), s = Math.sin(a), c = Math.cos(a);
+        var rz = s > 0 ? (zf - zc) * (1 - k) + ((A.belly_z || 0.15) - zc) * k : (zc - zb) * (1 - k) + (zc - (A.back_z || -0.15)) * k, rx = nr * (0.92 + 0.12 * k);
+        return 1 / Math.hypot(c / rx, s / rz);
+      }
+      var f = Math.max(0, Math.min(N.m - 1.0001, (N.y - y) / N.d)), i = Math.floor(f), t = f - i, g = a / TAU * N.n; g = ((g % N.n) + N.n) % N.n;
+      var j = Math.floor(g) % N.n, j1 = (j + 1) % N.n, u = g - Math.floor(g), q = function (l) { return F[l * N.n + j] * (1 - u) + F[l * N.n + j1] * u; };
+      return q(i) * (1 - t) + q(i + 1) * t;
+    }
+    var K = { zc: zc, R: R };
+    // 점이 몸속인지(어깨 위 겉면 찾기)
+    K.inside = function (x, y, z) {
+      var r = Math.hypot(x, z - zc), a = Math.atan2(z - zc, x);
+      if (!N) return y < ny - 0.005 && r < R(a, y);
+      if (y > N.y) return false;
+      var i = Math.min(N.m - 1, Math.round((N.y - y) / N.d)), g = Math.round(a / TAU * N.n); g = ((g % N.n) + N.n) % N.n;
+      return N.r[i * N.n + g] > 0 && r < R(a, y);
+    };
+    K.at = function (a, y, off) { var q = R(a, y) + (off || 0); return [Math.cos(a) * q, y, zc + Math.sin(a) * q]; };
+    // 겉면 바깥 방향
+    K.nrm = function (a, y) { var p = K.at(a - 0.12, y), q = K.at(a + 0.12, y), u = K.at(a, y - 0.012), v = K.at(a, y + 0.012), n = nrm3(crs3(sub3(q, p), sub3(v, u))), d = [Math.cos(a), 0, Math.sin(a)]; return dot3(n, d) < 0 ? [-n[0], -n[1], -n[2]] : n; };
+    // 목에 걸친 줄의 한 점: 둘레 t(0~1, 앞 가운데에서 시작), drop 앞이 내려간 만큼, k 클수록 V자, off 겉면에서 띄움
+    K.hang = function (t, drop, k, off) {
+      var a = Math.PI / 2 + t * TAU, s = (Math.sin(a) + 1) / 2, y = ny - 0.012 - drop * Math.pow(s, k || 3), n = K.nrm(a, y), p = K.at(a, y, 0);
+      return { p: [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off], n: n, a: a };
+    };
+    K.front = function (y, off) { return K.at(Math.PI / 2, y, off); };
+    return K;
+  }
+  // 몸 모양에서 목 둘레 겉면 재기(원래 모습 orig_rig.js가 씀. 동물은 pack_fix.py가 같은 방법으로 재어 anchors.nprof에 넣음)
+  function neckProf(pos, idx, skip, ny, zc) {
+    var n = 24, mm = 13, d = 0.015, y0 = ny + 0.03, r = [], nt = idx.length / 3;
+    for (var l = 0; l < mm; l++) {
+      var y = y0 - l * d + 1e-5, row = []; for (var j = 0; j < n; j++) row.push(0);
+      for (var t = 0; t < nt; t++) {
+        var v = [idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]]; if (skip(v[0])) continue;
+        var S = []; for (var e = 0; e < 3; e++) { var a = v[e] * 3, b = v[(e + 1) % 3] * 3, ya = pos[a + 1] - y, yb = pos[b + 1] - y; if ((ya < 0) !== (yb < 0)) { var k = ya / (ya - yb); S.push([pos[a] + (pos[b] - pos[a]) * k, pos[a + 2] + (pos[b + 2] - pos[a + 2]) * k - zc]); } }
+        if (S.length < 2) continue;
+        for (j = 0; j < n; j++) { var c = Math.cos(j / n * TAU), s = Math.sin(j / n * TAU), h0 = S[0][0] * s - S[0][1] * c, h1 = S[1][0] * s - S[1][1] * c; if ((h0 < 0) === (h1 < 0)) continue; var q = h0 / (h0 - h1), R = (S[0][0] + (S[1][0] - S[0][0]) * q) * c + (S[0][1] + (S[1][1] - S[0][1]) * q) * s; if (R > row[j]) row[j] = R; }
+      }
+      r = r.concat(row.map(function (x) { return +x.toFixed(4); }));
+    }
+    return { y: +y0.toFixed(4), d: d, m: mm, n: n, z: zc, r: r };
+  }
+  var OVER = 0.009;   // 목에 거는 것은 윗옷(두께 약 1cm) 위로 보이게 이만큼 띄움(예전엔 메달 끈이 티셔츠 속에 묻혔음)
+  // 목에 건 줄: 겉면을 따라 도는 납작한 끈(w 반너비, h 반두께)
+  function hangRope(m, D, drop, k, w, h, col, nu) {
+    var N = 72, pts = []; for (var i = 0; i < N; i++) pts.push(D.NK.hang(i / N, drop, k, h * 0.7 + OVER));
+    function fr(u) {
+      var f = (u % 1) * N, i = Math.floor(f) % N, j = (i + 1) % N, t = f - Math.floor(f), A = pts[i], B = pts[j], p = [0, 1, 2].map(function (q) { return A.p[q] * (1 - t) + B.p[q] * t; }), n = nrm3([0, 1, 2].map(function (q) { return A.n[q] * (1 - t) + B.n[q] * t; }));
+      var g = nrm3(sub3(pts[(i + 2) % N].p, pts[(i + N - 1) % N].p)), s = nrm3(crs3(n, g)); return { p: p, n: n, s: s };
+    }
+    m.surf(function (u, v) { var F = fr(u), a = v * TAU, x = Math.cos(a) * w, y = Math.sin(a) * h; return [F.p[0] + F.s[0] * x + F.n[0] * y, F.p[1] + F.s[1] * x + F.n[1] * y, F.p[2] + F.s[2] * x + F.n[2] * y]; },
+      nu || 72, 8, col, function (P, u) { return fr(u).p; });
+  }
+  // 줄을 따라 같은 간격으로 놓을 자리들
+  function hangSpots(D, drop, k, off, n) {
+    var N = 240, L = [0], P = []; for (var i = 0; i <= N; i++) { P.push(D.NK.hang(i / N, drop, k, off + OVER)); if (i) L.push(L[i - 1] + Math.hypot.apply(null, sub3(P[i].p, P[i - 1].p))); }
+    var out = [], j = 0; if (n < 0) n = Math.max(6, Math.round(L[N] / -n));
+    for (var q = 0; q < n; q++) { var w = L[N] * q / n; while (j < N - 1 && L[j + 1] < w) j++; out.push(P[j + 1 - (w - L[j] < L[j + 1] - w ? 1 : 0)]); }
+    return out;
+  }
+  // 겉면에 붙은 작은 판: 점 p·방향 n에 맞춘 자리(x 오른쪽, y 위, z 바깥)
+  function onSkin(H, dz) { var n = H.n, x = nrm3(crs3([0, 1, 0], n)), y = crs3(n, x), p = H.p; return function (v) { var z = v[2] + (dz || 0); return [p[0] + x[0] * v[0] + y[0] * v[1] + n[0] * z, p[1] + x[1] * v[0] + y[1] * v[1] + n[1] * z, p[2] + x[2] * v[0] + y[2] * v[1] + n[2] * z]; }; }
+  // 가방 끈: x = s·x0 옆 자리에서 몸 겉면을 따라 가슴 앞 → 어깨 위 → 등으로 한 바퀴(예전엔 어깨에서 몸속에 묻히거나 떠 있었음)
+  function overStrap(m, D, s, x0, w, col) {
+    var NK = D.NK, cy = D.ny - 0.1, cz = NK.zc, N = 26, P = [], q;
+    for (q = 0; q <= N; q++) {
+      var ph = -0.45 + (Math.PI + 0.9) * q / N, c = Math.cos(ph), sn = Math.sin(ph), r = 0.03;
+      while (r < 0.3 && NK.inside(x0, cy + sn * r, cz + c * r)) r += 0.003;
+      P.push(r);
+    }
+    for (var it = 0; it < 2; it++) P = P.map(function (r, k) { return Math.max(r, (P[Math.max(0, k - 1)] + 2 * r + P[Math.min(N, k + 1)]) / 4); });
+    var pts = P.map(function (r, k) { var ph = -0.45 + (Math.PI + 0.9) * k / N; return [0, cy + Math.sin(ph) * (r + 0.011), cz + Math.cos(ph) * (r + 0.011)]; });
+    function at(u) { var f = u * N, i = Math.min(N - 1, Math.floor(f)), t = f - i, A = pts[i], B = pts[i + 1]; return [s * x0, A[1] * (1 - t) + B[1] * t, A[2] * (1 - t) + B[2] * t]; }
+    m.surf(function (u, v) {
+      var p = at(u), a = at(Math.max(0, u - 0.03)), b = at(Math.min(1, u + 0.03)), n = nrm3([0, -(b[2] - a[2]), b[1] - a[1]]), an = v * TAU, x = Math.cos(an) * w, y = Math.sin(an) * 0.007;
+      if (n[1] * (p[1] - cy) + n[2] * (p[2] - cz) < 0) n = [0, -n[1], -n[2]];
+      return [p[0] + x, p[1] + n[1] * y, p[2] + n[2] * y];
+    }, 36, 8, col, function (P, u) { return at(u); });
   }
   // ---- 머리 모양(2026-11-25): head_measure.mjs가 잰 머리 타원체(hfit)·방향마다 겉면 거리(hprof)·귀(ears) ----
   // 선생님: "헤드폰·털 귀마개가 귀를 뚫고 지나가, 땀 머리띠는 앞에서 끊어져 있어" — 머리를 공 하나로만 보던 것을 실제 머리 겉면과 귀로.
@@ -678,9 +793,11 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       var fT = Math.min(y - hem, neckY - y), fA = sl > 0 ? (sl + 0.3 - I[AT]) * seg : -0.03, wa = sstep(0.3, 0.7, I[MA]);
       // 머리: 머리 뼈 가중치는 목 둘레에서 들쭉날쭉해서(목둘레가 톱니처럼 보임) 머리를 공으로 보고 그 밖만
       var hd = Math.hypot(I[CX] - S.H.c[0], I[CY] - S.H.c[1], I[CZ] - S.H.c[2]) - S.H.r * (o.hr || 0.92);
+      if (y > nk - 0.02) hd = Math.min(hd, (I[CNY] + 0.12) * 0.12 + Math.max(0, nk - y) * 6 + Math.max(0, 0.15 - ax) * 2);   // 목선 위에서 아래를 보는 면 = 볼 밑(머리)이지 어깨가 아님 — 볼에 옷 조각이 붙던 것
       // 다리 가중치로 빼면 허벅지 앞이 빠져 밑단이 V자로 가랑이까지 내려갔다 → 밑단 높이로만 자른다(발만 뺌)
       return Math.min(fT * (1 - wa) + fA * wa, hd, (0.85 - I[MH]) * 0.15, (0.5 - I[MF]) * 0.15, I[TL]);
     };
+    cf.one = 1;
     if (sl > 0) {
       cf.clips = [0, 1].map(function (s) { return function (I) { return ((s ? I[CX] < 0 : I[CX] >= 0) ? sideD(I, s) : 0.3) + armK(I); }; });
       cf.cuffD = function (I) { var s = I[CX] >= 0 ? 0 : 1; return sideD(I, s) + armK(I); };
@@ -691,23 +808,49 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
   function coverPants(S, o) {
     o = o || {};
     var wy = S.waistY + (o.waist || 0), le = o.leg || 1.9, seg = S.legSeg;
-    return function (I) {
+    var cf = function (I) {
       var y = I[CY], wl = sstep(0.3, 0.7, I[ML] + I[MF]), fT = wy - y, fL = (le - I[LT]) * seg;
       return Math.min(fT, fT * (1 - wl) + fL * wl, (0.5 - I[MA]) * 0.15, (0.45 - I[MF] * (o.foot ? 0 : 1)) * 0.15, I[TL], (0.4 - I[MH]) * 0.15);
     };
+    cf.thin = function (I) { return 1 - 0.6 * sstep(S.hipY + 0.008, S.hipY + 0.03, I[CY]); };   // 허리 쪽은 얇게 — 윗옷 밑에서 바지 허리가 점점이 비치지 않게
+    return cf;
   }
   // 신발: top 발목 관절 높이 + 값까지(장화는 크게), front 앞쪽만(슬리퍼: 발 가운데 z + 값보다 앞)
   function coverShoes(S, o) {
     o = o || {};
-    var top = (S.foot[0].a[1] + S.foot[1].a[1]) / 2 + (o.top === undefined ? 0.012 : o.top);
+    var top = (S.foot[0].a[1] + S.foot[1].a[1]) / 2 + (o.top === undefined ? 0.012 : o.top), tilt = o.tilt === undefined ? ((o.top || 0) < 0.05 && o.front === undefined ? TILT : 0) : o.tilt;
     return function (I) {
-      var f = Math.min(top - I[CY], (I[ML] + I[MF] - 0.55) * 0.15, (0.5 - I[MA]) * 0.2, I[TL]);
+      // 입구는 발등 쪽으로 갈수록 높게(예전엔 똑바로 잘려서 발등 살이 다 나오고 신발 끈이 맨살 위에 떠 있었다)
+      var tp = top; if (tilt) tp += tilt * Math.max(0, I[CZ] - S.foot[I[CX] >= 0 ? 0 : 1].a[2]);
+      var f = Math.min(tp - I[CY], (I[ML] + I[MF] - 0.55) * 0.15, (0.5 - I[MA]) * 0.2, I[TL]);
       if (o.front !== undefined) { var F = S.foot[I[CX] >= 0 ? 0 : 1]; f = Math.min(f, I[CZ] - (F.cz + o.front)); }
       return f;
     };
   }
   // 몸 앞(dir 1)·뒤(-1) 표면의 z: 그 높이·x에서 몸통 꼭짓점 중 가장 앞(뒤)
+  // 몸통 세모(팔·머리·꼬리 빼고)만 모아 둔 것: 겉면 z를 세모에서 정확히 잼(예전엔 가까운 꼭짓점만 봐서, 꼭짓점이 드문 가슴에서는 엉뚱한 깊이 → 단추·끈·무늬가 옷 속에 묻혔음)
+  function torsoTris(S) {
+    if (S.tt) return S.tt;
+    var C2 = S.ch, I = S.B.idx, L = [];
+    for (var t = 0; t < I.length; t += 3) { var ok = true; for (var k = 0; k < 3; k++) { var o = I[t + k] * NCH; if (C2[o + MA] > 0.75 || C2[o + MH] > 0.75 || (S.B.tailBox && C2[o + TL] < 0)) ok = false; } if (ok) L.push(I[t] * NCH, I[t + 1] * NCH, I[t + 2] * NCH); }
+    return S.tt = L;
+  }
   function surfZ(S, x, y, dir, tol) {
+    var T = torsoTris(S), c = S.ch, hit = null;
+    for (var t = 0; t < T.length; t += 3) {
+      var a = T[t], b = T[t + 1], d = T[t + 2], ay = c[a + 1], by = c[b + 1], dy = c[d + 1];
+      if ((ay < y && by < y && dy < y) || (ay > y && by > y && dy > y)) continue;
+      var ax = c[a], bx = c[b], dx = c[d]; if ((ax < x && bx < x && dx < x) || (ax > x && bx > x && dx > x)) continue;
+      var den = (by - dy) * (ax - dx) + (dx - bx) * (ay - dy); if (Math.abs(den) < 1e-12) continue;
+      var u = ((by - dy) * (x - dx) + (dx - bx) * (y - dy)) / den, v = ((dy - ay) * (x - dx) + (ax - dx) * (y - dy)) / den, w = 1 - u - v;
+      if (u < -1e-4 || v < -1e-4 || w < -1e-4) continue;
+      var z = u * c[a + 2] + v * c[b + 2] + w * c[d + 2]; if (hit === null || (dir > 0 ? z > hit : z < hit)) hit = z;
+    }
+    return hit === null ? surfNear(S, x, y, dir, tol) : hit;
+  }
+  // 겉면이 기운 만큼(옷은 겉면 방향으로 뜨니 z로는 더 나옴): 앞으로 띄울 거리에 곱함
+  function slopeK(S, x, y) { var e = 0.012, a = (frontZ(S, x + e, y) - frontZ(S, x - e, y)) / (2 * e), b = (frontZ(S, x, y + e) - frontZ(S, x, y - e)) / (2 * e); return Math.min(1.8, Math.hypot(1, a, b)); }
+  function surfNear(S, x, y, dir, tol) {
     var C2 = S.ch, best = dir > 0 ? -1 : 1, t = tol || 0.012;
     for (var v = 0; v < S.nv; v++) {
       var o = v * NCH; if (Math.abs(C2[o] - x) > t || Math.abs(C2[o + 1] - y) > t || C2[o + MA] > 0.5 || C2[o + MH] > 0.5) continue;
@@ -716,14 +859,21 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     }
     return Math.abs(best) === 1 ? (dir > 0 ? 0.15 : -0.15) : best;
   }
-  // 발 윗면 높이(그 발에서 x·z 근처 꼭짓점 중 가장 높은 곳) — 신발 끈·장식을 발 위에
-  function footTop(S, s, x, z) {
-    var C2 = S.ch, best = -1;
-    for (var t = 0.012; best < 0 && t < 0.05; t *= 1.6) for (var v = 0; v < S.nv; v++) {
-      var o = v * NCH; if (C2[o + MF] < 0.4 || (s ? C2[o] > 0 : C2[o] < 0) || Math.abs(C2[o] - x) > t || Math.abs(C2[o + 2] - z) > t) continue;
-      if (C2[o + 1] > best) best = C2[o + 1];
+  var TILT = 0.42;
+  // 발등 앞선: 발 가운데 세로 단면에서 높이마다 가장 앞 z → 신발 입구(top 높이, 앞으로 기운 평면)에서 d만큼 앞코 쪽으로 내려온 겉면의 자리·방향(신발 끈·리본을 발등에 꼭 붙게)
+  function instep(S, s, top, d) {
+    var F = S.foot[s], C2 = S.ch, L = [], n = 24, y0 = 0.015, dy = 0.006;
+    for (var k = 0; k < n; k++) L.push(-9);
+    for (var v = 0; v < S.nv; v++) {
+      var o = v * NCH; if (C2[o + ML] + C2[o + MF] < 0.5 || (s ? C2[o] > 0 : C2[o] < 0) || Math.abs(C2[o] - F.cx) > 0.02 || C2[o + 2] < F.a[2]) continue;
+      var q = Math.round((C2[o + 1] - y0) / dy); for (var e = -1; e <= 1; e++) if (q + e >= 0 && q + e < n && C2[o + 2] > L[q + e]) L[q + e] = C2[o + 2];
     }
-    return best < 0 ? S.foot[s].top * 0.7 : best;
+    var P = []; for (k = 0; k < n; k++) if (L[k] > -9) P.push([y0 + k * dy, L[k]]);
+    P = P.map(function (p, i) { var a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)]; return [p[0], (a[1] + 2 * p[1] + b[1]) / 4]; });
+    var i = P.length - 1; while (i > 1 && P[i][0] > F.a[1] + top + (top < 0.05 ? TILT : 0) * (P[i][1] - F.a[2])) i--;
+    var p = P[i] || [0.06, F.z1]; while (i > 0) { var h = Math.hypot(P[i - 1][0] - p[0], P[i - 1][1] - p[1]); if (h >= d) { p = [p[0] + (P[i - 1][0] - p[0]) * d / h, p[1] + (P[i - 1][1] - p[1]) * d / h]; break; } d -= h; i--; p = P[i]; }
+    var A = P[Math.min(P.length - 1, i + 2)] || p, B = P[Math.max(0, i - 2)] || p, ty = B[0] - A[0], tz = B[1] - A[1], l = Math.hypot(ty, tz) || 1;
+    return { x: F.cx, y: p[0], z: p[1], ny: tz / l, nz: -ty / l, rx: Math.atan2(ty, tz) };   // 앞코로 내려가는 방향 (ty, tz), 겉면 방향 (ny, nz)
   }
   // 다리(발목 위) 바깥 반지름: 그 높이에서 다리 축(엉덩이 관절 x·z)까지 가장 먼 꼭짓점
   function legR(S, s, y) {
@@ -824,31 +974,31 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       }
     } },
     glasses_round: { slot: 'face', name: '동그란 안경', emoji: '👓', rarity: 1, bone: 'head', make: function (m, D) {
-      var dx = D.r * 0.36, R = D.r * 0.2, y = D.eye;
+      var dx = D.ex, R = D.r * 0.2, y = D.eye;
       for (var s = -1; s <= 1; s += 2) {
         var z = D.eyeZ(dx);
         m.loop(function (t) { return [Math.cos(t * TAU) * R, Math.sin(t * TAU) * R]; }, 0.011, C.frame, X([s * dx, y, z], [0, s * 0.25, 0]));
-        m.seg([s * (dx + R * 0.95), y + 0.01, z - 0.01], [s * D.r * 0.96, y + 0.02, D.cz], 0.009, C.frame);   // 다리
       }
+      eyeLegs(m, D, dx + R * 0.95, 0.01, 0.009, C.frame);
       m.seg([-dx + R * 0.95, y + 0.012, D.eyeZ(0) - 0.004], [dx - R * 0.95, y + 0.012, D.eyeZ(0) - 0.004], 0.009, C.frame);
     } },
     sunglasses: { slot: 'face', name: '선글라스', emoji: '🕶️', rarity: 2, bone: 'head', make: function (m, D) {
-      var dx = D.r * 0.36, y = D.eye, lensCol = function (u, v) { return v < 0.32 ? [0.36, 0.4, 0.5] : C.lens; };
+      var dx = D.ex, y = D.eye, lensCol = function (u, v) { return v < 0.32 ? [0.36, 0.4, 0.5] : C.lens; };
       for (var s = -1; s <= 1; s += 2) {
         var z = D.eyeZ(dx);
         m.box(D.r * 0.22, D.r * 0.16, 0.012, 0.55, lensCol, X([s * dx, y, z + 0.004], [0, s * 0.25, 0]));
-        m.seg([s * (dx + D.r * 0.2), y + 0.02, z - 0.01], [s * D.r * 0.96, y + 0.02, D.cz], 0.009, C.lens);
       }
+      eyeLegs(m, D, dx + D.r * 0.2, 0.02, 0.009, C.lens);
       m.seg([-dx + D.r * 0.18, y + 0.03, D.eyeZ(0)], [dx - D.r * 0.18, y + 0.03, D.eyeZ(0)], 0.01, C.lens);
     } },
     heart_glasses: { slot: 'face', name: '하트 안경', emoji: '💗', rarity: 2, bone: 'head', make: function (m, D) {
-      var dx = D.r * 0.37, y = D.eye, k = D.r * 0.0135;
+      var dx = D.ex, y = D.eye, k = D.r * 0.0135;
       function heart(t) { var a = t * TAU, x = 16 * Math.pow(Math.sin(a), 3), yy = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a); return [x * k, yy * k + 0.004]; }
       for (var s = -1; s <= 1; s += 2) {
         var z = D.eyeZ(dx);
         m.loop(heart, 0.012, C.pink2, X([s * dx, y, z + 0.002], [0, s * 0.25, 0]), { nu: 56 });
-        m.seg([s * (dx + D.r * 0.21), y + 0.01, z - 0.01], [s * D.r * 0.96, y + 0.02, D.cz], 0.009, C.pink2);
       }
+      eyeLegs(m, D, dx + D.r * 0.21, 0.01, 0.009, C.pink2);
       m.seg([-dx + D.r * 0.2, y + 0.02, D.eyeZ(0)], [dx - D.r * 0.2, y + 0.02, D.eyeZ(0)], 0.009, C.pink2);
     } },
     scarf_pink: { slot: 'neck', name: '분홍 스카프', emoji: '🧣', rarity: 1, bone: 'neck', make: function (m, D) {
@@ -863,17 +1013,20 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       })(X([s * 0.012, -0.05, 0.024], [0, 0, -s * 0.6]));
     } },
     bowtie: { slot: 'neck', name: '빨간 나비넥타이', emoji: '🎀', rarity: 1, bone: 'neck', make: function (m, D) {
-      var p = [0, D.ny - 0.035, D.nzf + 0.022];
+      hangRope(m, D, 0.018, 2, 0.013, 0.007, C.red2);   // 목 띠
+      var p = D.NK.front(D.ny - 0.032, 0.02);
       m.frus(0.012, 0.055, 0.075, C.red, X([p[0] + 0.01, p[1], p[2]], [0, 0, -Math.PI / 2], [1, 1, 0.45]));
       m.frus(0.012, 0.055, 0.075, C.red, X([p[0] - 0.01, p[1], p[2]], [0, 0, Math.PI / 2], [1, 1, 0.45]));
-      m.ell(0.02, 0.024, 0.016, C.red2, X(p));
+      m.ell(0.02, 0.024, 0.016, C.red2, X([p[0], p[1], p[2] + 0.004]));
     } },
     medal: { slot: 'neck', name: '금메달', emoji: '🥇', rarity: 3, bone: 'chest', make: function (m, D) {
-      var dz = D.fz + 0.022, py = D.ch - 0.005;
-      for (var s = -1; s <= 1; s += 2) m.seg([s * D.nr * 0.62, D.ny - 0.01, D.nzf * 0.75], [s * 0.012, py + 0.045, dz - 0.006], 0.013, s < 0 ? C.blue : C.red, { flat: 2.2 });
-      m.frus(0.05, 0.05, 0.014, C.gold, X([0, py, dz], [Math.PI / 2, 0, 0]), { nu: 22 });
-      m.loop(function (t) { return [Math.cos(t * TAU) * 0.05, Math.sin(t * TAU) * 0.05]; }, 0.007, C.gold2, X([0, py, dz + 0.012]));
-      m.ell(0.018, 0.018, 0.006, C.gold2, X([0, py, dz + 0.015]), { nu: 10, nv: 5 });
+      var py = D.ny - 0.125, dr = 0.075;   // 끈: 목 뒤에서 가슴 앞까지 몸을 따라 V자, 왼쪽 파랑·오른쪽 빨강
+      hangRope(m, D, dr, 5, 0.013, 0.005, function (u) { return u < 0.5 ? C.blue : C.red; });
+      var H = { p: D.NK.front(py, 0.02), n: D.NK.nrm(Math.PI / 2, py) }, T = onSkin(H), J = D.NK.front(D.ny - 0.012 - dr, 0.018);
+      m.ring(0.012, 0.012, 0.005, C.gold2, X([0, J[1] - 0.004, J[2]], [Math.PI / 2, 0, 0]), { nu: 14, nv: 6 });
+      m.frus(0.05, 0.05, 0.014, C.gold, function (v) { return T([v[0], -v[2], v[1] - 0.007]); }, { nu: 26 });
+      m.loop(function (t) { return [Math.cos(t * TAU) * 0.05, Math.sin(t * TAU) * 0.05]; }, 0.007, C.gold2, function (v) { return T([v[0], v[1], v[2] + 0.006]); });
+      m.flat(starS(0.026, 0.45), C.gold2, function (v) { return T([v[0], v[1], v[2] + 0.009]); }, { nu: 20 });
     } },
     backpack_mint: { slot: 'back', name: '민트 배낭', emoji: '🎒', rarity: 1, bone: 'chest', make: function (m, D) {
       var k = D.nr / 0.19, y = D.ch - 0.01, z = D.bz - 0.045 * k;
@@ -882,8 +1035,7 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       m.ell(0.016, 0.016, 0.01, C.mint3, X([0, y + 0.03 * k, z - 0.067 * k]), { nu: 8, nv: 6 });
       // 끈: 등에서 어깨 위로 넘어와 가슴 위쪽에서 끝난다(배까지 내려오면 배 위에 초록 얼룩처럼 보임)
       for (var s = -1; s <= 1; s += 2) {
-        var top = [s * 0.085 * k, D.ny - 0.035, (D.nzb + D.nzf) / 2], back = [s * 0.075 * k, y + 0.07 * k, z + 0.02], front = [s * 0.09 * k, D.ny - 0.075, D.nzf + 0.012];
-        m.seg(back, top, 0.012, C.strap, { flat: 1.6 }); m.seg(top, front, 0.012, C.strap, { flat: 1.6 });
+        overStrap(m, D, s, 0.095 * k, 0.014, C.strap);
       }
     } },
     cape_red: { slot: 'back', name: '빨간 망토', emoji: '🦸', rarity: 2, bone: 'chest', make: function (m, D) {
@@ -891,7 +1043,7 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       var rt = D.nr * 0.98, rb = D.nr * 1.4, zt = -D.nzb + 0.012 - zc * 0, zb2 = -D.bz + 0.06;
       m.surf(function (u, v) {
         var ph = Math.PI + 0.25 + u * (Math.PI - 0.5), y = yt + (yb - yt) * v + (v > 0.97 ? 0.012 * Math.sin(u * 30) : 0);
-        var rx = rt + (rb - rt) * v, rz = zt + (zb2 - zt) * v;
+        var rx = rt + (rb - rt) * v, rz = capeZ(D, zc, y, zt + (zb2 - zt) * v);
         return [rx * Math.cos(ph), y, zc + rz * Math.sin(ph)];
       }, 20, 8, C.cape, function (P) { return [0, P[1], zc]; });
       m.ring(D.nr * 0.92, (D.nzf - D.nzb) / 2 + 0.01, 0.018, C.red2, X([0, yt + 0.008, zc]));
@@ -963,31 +1115,33 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     } },
     // ---- 얼굴 ----
     star_glasses: { slot: 'face', name: '별 안경', emoji: '🤩', rarity: 2, bone: 'head', make: function (m, D) {
-      var dx = D.r * 0.37, y = D.eye, R = D.r * 0.24, Y = hex(0xffcf2e);
-      function star(t) { var a = t * TAU + Math.PI / 2, k = 0.62 + 0.38 * Math.cos(5 * (a - Math.PI / 2)); return [Math.cos(a) * R * k, Math.sin(a) * R * k]; }
+      var dx = D.ex, y = D.eye, R = D.r * 0.24, Y = hex(0xffcf2e);
+      var star = starS(R * 1.12, 0.6);
       for (var s = -1; s <= 1; s += 2) {
         var z = D.eyeZ(dx);
         m.loop(star, 0.012, Y, X([s * dx, y, z + 0.002], [0, s * 0.25, 0]), { nu: 60 });
-        m.seg([s * (dx + R * 0.9), y + 0.01, z - 0.01], [s * D.r * 0.96, y + 0.02, D.cz], 0.009, Y);
       }
+      eyeLegs(m, D, dx + R * 0.9, 0.01, 0.009, Y);
       m.seg([-dx + R * 0.7, y + 0.015, D.eyeZ(0)], [dx - R * 0.7, y + 0.015, D.eyeZ(0)], 0.009, Y);
     } },
     monocle: { slot: 'face', name: '외알 안경', emoji: '🧐', rarity: 2, bone: 'head', make: function (m, D) {
-      var dx = -D.r * 0.36, y = D.eye, R = D.r * 0.21, z = D.eyeZ(dx);
+      var dx = -D.ex, y = D.eye, R = D.r * 0.21, z = D.eyeZ(dx);
       m.loop(function (t) { return [Math.cos(t * TAU) * R, Math.sin(t * TAU) * R]; }, 0.012, C.gold, X([dx, y, z + 0.004], [0, -0.25, 0]));
-      m.seg([dx - R * 0.6, y - R * 0.8, z], [dx - R * 0.9, y - D.r * 0.9, z - 0.04], 0.005, C.gold2);
+      // 줄: 알 바깥에서 볼 겉면을 따라 살짝 처져 귀 쪽으로
+      var H = D.H, a0 = Math.atan2(D.ex + R * 0.9, z - H.c[2]);
+      m.tube(function (t) { var a = a0 + (1.75 - a0) * t, az = Math.PI / 2 + a, yy = y - 0.01 - D.r * 0.26 * Math.sin(Math.PI * t) + 0.03 * t, e = 0; for (var k = 0; k < 4; k++) e = Math.asin(Math.max(-0.8, Math.min(0.8, (yy - H.c[1]) / H.R(H.dir(e, az))))); return H.at(e, az, 0.006); }, 0.005, C.gold2, { nu: 6, nv: 24 });
     } },
     mustache: { slot: 'face', name: '콧수염', emoji: '🧔', rarity: 1, bone: 'head', make: function (m, D) {
-      var y = D.eye - D.r * 0.42, z = D.eyeZ(0) + 0.004, B = hex(0x4a2e1e);
+      var L = D.lip, y = L ? L[0] : D.eye - D.r * 0.42, z = L ? L[1] + 0.006 : D.eyeZ(0) + 0.004, dz = L ? Math.min(0.05, Math.max(0.012, L[1] - L[2])) : 0.03, B = hex(0x4a2e1e);   // 코와 입 사이, 주둥이 겉면에
       for (var s = -1; s <= 1; s += 2) {
         m.ell(D.r * 0.2, D.r * 0.07, 0.03, B, X([s * D.r * 0.15, y, z - 0.008], [0, s * 0.35, s * -0.2]), { nu: 14, nv: 7 });
-        m.ell(D.r * 0.07, D.r * 0.06, 0.025, B, X([s * D.r * 0.33, y + D.r * 0.05, z - 0.03], [0, s * 0.6, 0]), { nu: 10, nv: 6 });
+        m.ell(D.r * 0.07, D.r * 0.06, 0.025, B, X([s * D.r * 0.33, y + D.r * 0.05, z - dz], [0, s * 0.6, 0]), { nu: 10, nv: 6 });
       }
     } },
     ski_goggles: { slot: 'face', name: '스키 고글', emoji: '🥽', rarity: 2, bone: 'head', make: function (m, D) {
       var y = D.eye + D.r * 0.02, z = D.eyeZ(0) + 0.006, lens = function (u, v) { return v < 0.45 ? hex(0xff9a3c) : hex(0x8a5cff); };
       m.box(D.r * 0.74, D.r * 0.24, 0.03, 0.5, lens, X([0, y, z - 0.01]));
-      m.ring(D.r * 1.0, D.r * 1.0, 0.016, hex(0x34384a), X([0, y, D.cz], [0, 0, 0]), { nu: 32, nv: 6 });
+      eyeLegs(m, D, D.r * 0.6, D.r * 0.02, 0.014, hex(0x34384a), { back: 1 });
     } },
     // ---- 목 ----
     bell_collar: { slot: 'neck', name: '방울 목걸이', emoji: '🔔', rarity: 1, bone: 'neck', make: function (m, D) {
@@ -997,28 +1151,27 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       m.ell(0.034, 0.034, 0.034, C.gold, X([0, y - 0.035, bzz]), { nu: 12, nv: 8 });
       m.ring(0.034, 0.034, 0.005, C.gold2, X([0, y - 0.035, bzz]));
     } },
-    pearl_necklace: { slot: 'neck', name: '진주 목걸이', emoji: '📿', rarity: 2, bone: 'neck', make: function (m, D) {
-      var zc = (D.nzf + D.nzb) / 2, Rz = (D.nzf - D.nzb) / 2 + 0.01, Rx = D.nr * 0.92 + 0.01, y = D.ny - 0.04;
-      for (var k = 0; k < 15; k++) {
-        var a = Math.PI * (0.08 + 0.84 * k / 14), dip = Math.sin(a) * 0.03, Rzb = Math.max(Rz, D.fzAt(y - dip) + 0.02 - zc);
-        m.ell(0.016, 0.016, 0.016, hex(0xfdf8f0), X([Math.cos(a) * Rx, y - dip, zc + Math.sin(a) * Rzb]), { nu: 8, nv: 6 });
-      }
+    pearl_necklace: { slot: 'neck', name: '진주 목걸이', emoji: '📿', rarity: 2, bone: 'chest', make: function (m, D) {
+      hangSpots(D, 0.055, 2.4, 0.011, -0.0255).forEach(function (H) { m.ell(0.0135, 0.0135, 0.0135, hex(0xfdf8f0), X(H.p), { nu: 10, nv: 7 }); });
     } },
-    lei: { slot: 'neck', name: '꽃목걸이', emoji: '🌺', rarity: 2, bone: 'neck', make: function (m, D) {
-      var zc = (D.nzf + D.nzb) / 2, Rz = (D.nzf - D.nzb) / 2 + 0.02, Rx = D.nr * 0.95 + 0.02, y = D.ny - 0.04, cols = [hex(0xff6fa8), hex(0xffd84f), hex(0xff9a3c), hex(0xffffff)];
-      for (var k = 0; k < 12; k++) {
-        var a = k / 12 * TAU, cy = y - Math.max(0, Math.sin(a)) * 0.035, Rzf = Math.sin(a) > 0 ? Math.max(Rz, D.fzAt(cy) + 0.028 - zc) : Rz;
-        var c = [Math.cos(a) * Rx, cy, zc + Math.sin(a) * Rzf];
-        for (var q = 0; q < 5; q++) { var b = q / 5 * TAU; m.ell(0.017, 0.012, 0.017, cols[k % 4], X([c[0] + Math.cos(b) * 0.016, c[1], c[2] + Math.sin(b) * 0.016]), { nu: 7, nv: 4 }); }
-      }
+    lei: { slot: 'neck', name: '꽃목걸이', emoji: '🌺', rarity: 2, bone: 'chest', make: function (m, D) {
+      var cols = [hex(0xff6fa8), hex(0xffd84f), hex(0xff9a3c), hex(0xffffff)], ctr = [hex(0xffe27a), hex(0xff8a3c), hex(0xffe27a), hex(0xffc93a)];
+      hangRope(m, D, 0.07, 2.4, 0.012, 0.01, hex(0x5bb45a));
+      hangSpots(D, 0.07, 2.4, 0.016, -0.043).forEach(function (H, k) {   // 꽃은 몸 바깥을 보고 촘촘히
+        var T = onSkin(H);
+        for (var q = 0; q < 5; q++) { var b = q / 5 * TAU + k; m.ell(0.0145, 0.0145, 0.007, cols[k % 4], function (v) { return T([v[0] + Math.cos(b) * 0.0165, v[1] + Math.sin(b) * 0.0165, v[2]]); }, { nu: 8, nv: 5 }); }
+        m.ell(0.009, 0.009, 0.007, ctr[k % 4], function (v) { return T([v[0], v[1], v[2] + 0.005]); }, { nu: 7, nv: 5 });
+      });
     } },
     necktie: { slot: 'neck', name: '파란 넥타이', emoji: '👔', rarity: 1, bone: 'chest', make: function (m, D) {
-      var z = D.nzf + 0.02, B = hex(0x3a6fd8), st = function (u, v, P) { return Math.floor((P[1] * 40 + P[0] * 25) % 2) ? B : hex(0x5a8ff0); };
-      m.box(0.022, 0.02, 0.014, 0.5, B, X([0, D.ny - 0.03, z]));
-      // 넥타이 자락: 목 앞에서 배 앞까지 비스듬히(배가 앞으로 나와 있어서 곧게 내리면 배 속에 묻혀 매듭만 보였다 — 점검에서 찾음)
-      var y0 = D.ny - 0.04, y1 = D.ch - 0.04, z0 = Math.max(z, D.fzAt(y0) + 0.012), z1 = D.fzAt(y1) + 0.02;
-      var a = Math.atan2(z1 - z0, y0 - y1);
-      m.frus(0.012, 0.03, Math.hypot(y0 - y1, z1 - z0), st, X([0, y0, z0], [Math.PI - a, 0, 0], [1, 1, 0.35]), { nu: 4 });
+      var B = hex(0x3a6fd8), B2 = hex(0x5a8ff0), y0 = D.ny - 0.03, y1 = D.ch - 0.055, k0 = 0.62;
+      hangRope(m, D, 0.018, 2, 0.013, 0.007, B);   // 목 띠
+      var kn = D.NK.front(y0, 0.021); m.box(0.024, 0.021, 0.014, 0.5, B, X(kn));
+      // 자락: 가슴·배 겉면을 따라 내려가며 넓어지고 끝은 뾰족하게(빗줄무늬)
+      m.surf(function (u, v) {
+        var y = y0 - 0.012 + (y1 - y0) * v, w = v < 0.86 ? 0.014 + 0.02 * v / 0.86 : 0.034 * (1 - v) / 0.14, x = (u - 0.5) * 2 * w, zf = D.NK.front(y, 0)[2];
+        return [x, y, zf + 0.024 - Math.abs(x) * 0.12];
+      }, 8, 26, function (u, v, P) { return Math.floor(P[1] * 46 + P[0] * 34 + 90) % 2 ? B : B2; }, function (P) { return [P[0], P[1], P[2] - 0.05]; });
     } },
     // ---- 등 ----
     turtle_shell: { slot: 'back', name: '거북 등껍질', emoji: '🐢', rarity: 2, bone: 'chest', make: function (m, D) {
@@ -1205,6 +1358,14 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
   // 컵: 머리 옆(높이각·앞뒤를 조금씩 바꿔 가며) 귀에 닿지 않는 첫 자리. 머리띠: 두 컵을 잇고 머리 위로 넘어가는 활 —
   // 뒤로(또는 앞으로) 눕히는 각 β를 바꿔 가며 귀와 띠 사이가 비는 첫 각(곰 둥근 귀·고양이 세모 귀·토끼 긴 귀는 귀 뒤로, 귀 없는 펭귄은 똑바로)
   // o: {r 컵 반지름, h 컵 두께, w 띠 너비, th 띠 두께}
+  function legAt(S, s, y, a) {   // 다리 둘레 각 a에서 겉면까지
+    var C2 = S.ch, ax = S.leg[s][2], c = Math.cos(a), n = Math.sin(a), r = 0;
+    for (var v = 0; v < S.nv; v++) {
+      var o = v * NCH; if (C2[o + ML] + C2[o + MF] < 0.5 || (s ? C2[o] > 0 : C2[o] < 0) || Math.abs(C2[o + 1] - y) > 0.014) continue;
+      var dx = C2[o] - ax[0], dz = C2[o + 2] - ax[2], q = Math.hypot(dx, dz); if (q > 1e-4 && (dx * c + dz * n) / q > 0.95) r = Math.max(r, q);
+    }
+    return r;
+  }
   function headset(D, o) {
     var H = D.H, r = o.r, h = o.h, cl = 0.006;
     function cupAt(el, az) {
@@ -1278,17 +1439,24 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     if (faceCol) m.frus(r0 * 0.62, r0 * 0.5, h + 0.006, faceCol, T, { nu: 16 });
   }
   // ---- 안경 도우미: 두 눈 자리마다 f(s, T, z). 다리·코받침도 ----
-  function eyes(m, D, f) { var dx = D.r * 0.36; for (var s = -1; s <= 1; s += 2) { var z = D.eyeZ(dx); f(s, X([s * dx, D.eye, z + 0.003], [0, s * 0.25, 0]), z, s * dx); } }
-  function temples(m, D, w, col, rad) {
-    var dx = D.r * 0.36;
-    for (var s = -1; s <= 1; s += 2) { var z = D.eyeZ(dx); m.seg([s * (dx + w), D.eye + 0.012, z - 0.01], [s * D.r * 0.97, D.eye + 0.02, D.cz], rad || 0.009, col); }
+  function eyes(m, D, f) { var dx = D.ex; for (var s = -1; s <= 1; s += 2) { var z = D.eyeZ(dx); f(s, X([s * dx, D.eye, z + 0.003], [0, s * 0.25, 0]), z, s * dx); } }
+  function temples(m, D, w, col, rad) { eyeLegs(m, D, D.ex + w, 0.012, rad || 0.009, col); }
+  // 안경다리·고글 끈(2026-12-22): 렌즈 바깥 끝(x)에서 머리 겉면을 따라 옆으로 — 예전엔 곧은 막대라 볼·관자놀이 속으로 들어갔다가 점처럼 다시 나왔음
+  // back = 1이면 머리 뒤로 한 바퀴 도는 끈, 아니면 귀 밑쯤에서 끝나는 다리
+  function eyeLegs(m, D, x, dy, rad, col, o) {
+    o = o || {}; var H = D.H, y = D.eye + (dy || 0), z = D.eyeZ(Math.min(x, D.r * 0.95)) - H.c[2], a0 = Math.atan2(x, z) - 0.1;
+    function el(az, yy) { var e = 0, R; for (var k = 0; k < 4; k++) { R = H.R(H.dir(e, az)); e = Math.asin(Math.max(-0.8, Math.min(0.8, (yy - H.c[1]) / R))); } return e; }
+    if (o.back) { strap(m, H, function (u) { var a = a0 + (TAU - 2 * a0) * u, az = Math.PI / 2 - a; return [el(az, y + (o.up || 0) * Math.sin(Math.PI * u)), az]; }, rad * 2.6, rad * 1.2, 0.001, col, { nu: 44, nv: 10 }); return; }
+    for (var s = -1; s <= 1; s += 2) (function (s) {
+      var a1 = Math.max(a0 + 0.5, 1.72); strap(m, H, function (u) { var a = a0 + (a1 - a0) * u, az = Math.PI / 2 - s * a; return [el(az, y + 0.012 * u - 0.03 * Math.pow(Math.max(0, u - 0.8) / 0.2, 2)), az]; }, rad * 2.1, rad * 1.5, 0.001, col, { nu: 18, nv: 9 });
+    })(s);
   }
-  function bridge(m, D, w, col, rad, dy) { m.seg([-D.r * 0.36 + w, D.eye + (dy || 0.014), D.eyeZ(0) - 0.002], [D.r * 0.36 - w, D.eye + (dy || 0.014), D.eyeZ(0) - 0.002], rad || 0.009, col); }
+  function bridge(m, D, w, col, rad, dy) { var x = Math.max(0.012, D.ex - w), y = D.eye + (dy || 0.014), z = D.eyeZ(0) + 0.002, z1 = D.eyeZ(x) + 0.001; m.tube(function (t) { var q = t * 2 - 1; return [q * x, y + 0.006 * (1 - q * q), z1 + (Math.max(z, z1) - z1) * (1 - q * q)]; }, rad || 0.009, col, { nu: 10, nv: 8 }); }
   function superE(Rx, Ry, p) { return function (t) { var a = t * TAU, c = Math.cos(a), s = Math.sin(a); return [(c < 0 ? -1 : 1) * Math.pow(Math.abs(c), p) * Rx, (s < 0 ? -1 : 1) * Math.pow(Math.abs(s), p) * Ry]; }; }
   // 얼굴을 따라 휘는 띠(고글·바이저): 얼굴 앞에서 x를 따라 eyeZ로 휜다
   function visor(m, D, w, h, y0, col, o) {
     o = o || {};
-    m.surf(function (u, v) { var x = (u - 0.5) * 2 * w, z = D.eyeZ(Math.min(Math.abs(x), D.r * 0.98)) + (o.dz || 0.02) - Math.pow(Math.abs(x) / D.r, 2) * 0.02; return [x, y0 + (v - 0.5) * h, z]; },
+    m.surf(function (u, v) { var x = (u - 0.5) * 2 * w, z = D.eyeZ(Math.min(Math.abs(x), D.r * 0.98)) + (o.dz || 0.02) - Math.pow(Math.abs(x) / D.r, 2) * 0.02; var nb = D.noseT ? Math.max(0, D.noseT + 0.006 - (y0 - 0.5 * h)) * Math.exp(-Math.pow(x / 0.05, 2)) : 0; return [x, y0 + (v - 0.5) * h + nb * (1 - v), z]; },   /* 가운데 아래는 코 위로 파임 */
       o.nu || 20, o.nv || 6, col, function (P) { return [0, P[1], D.cz]; });
   }
   // ---- 목도리 도우미: 목 둘레 고리(색 띠를 또렷하게 나눠서) + 늘어진 끝 ----
@@ -1301,8 +1469,9 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
   // 늘어진 끝: 가슴 앞(fzAt)을 따라 기울여 x 자리에. cols: 위에서부터 띠 색(또렷하게 나눈 상자들)
   function scarfTail(m, D, x, len, wid, cols, o) {
     o = o || {};
-    var y = D.ny - 0.005, tilt = Math.atan2(D.fzAt(y - 0.15) - D.fzAt(y - 0.05), 0.1), n = cols.length, hh = len / n;
-    var TB = X([x, y - 0.035 - len / 2, Math.max(D.nzf + 0.03, D.fzAt(y - 0.03 - len / 2) + 0.024)], [-tilt, 0, o.rz || -0.1]);
+    var y = D.ny - 0.005, n = cols.length, hh = len / n, zAt = function (yy) { var a = Math.PI / 2; for (var q = 0; q < 8; q++) a = Math.acos(Math.max(-0.9, Math.min(0.9, x / Math.max(0.08, D.NK.R(a, yy))))); return D.NK.at(a, yy, 0)[2]; };
+    var ya = y - 0.03, yb2 = y - 0.018 - len, za = zAt(ya), zb3 = zAt(Math.max(yb2, D.ny - 0.13)), tilt = Math.atan2(zb3 - za, Math.max(0.03, ya - Math.max(yb2, D.ny - 0.13)));   // 고리 바로 밑에서 시작해 가슴 겉면을 따라(예전엔 고리와 떨어져 보였음)
+    var TB = X([x, y - 0.014 - len / 2, (za + zb3) / 2 + 0.024], [-tilt, 0, o.rz || -0.1]);
     for (var k = 0; k < n; k++) (function (k) { m.box(wid, hh * 0.56, 0.02, 0.55, cols[k], function (p) { return TB([p[0], p[1] + len / 2 - hh * (k + 0.5), p[2]]); }, { nu: 12, nv: 8 }); })(k);
     if (o.fringe) for (var q = 0; q < 5; q++) { var fx = (q - 2) * wid * 0.4; m.seg(TB([fx, -len / 2 + 0.004, 0]), TB([fx, -len / 2 - 0.022, 0]), 0.004, o.fringe, { nu: 5 }); }
     return TB;
@@ -1409,7 +1578,7 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     // only: 'pyramid' → 광장 선물 상자·게임 선물에는 안 나오고, 피라미드 상자에서 얻으면 옷장에 들어온다(games/uriban_bridge.js의 짝표)
     cat_ears: { slot: 'head', name: '고양이 귀', emoji: '🐱', rarity: 1, only: 'pyramid', bone: 'head', make: function (m, D) {
       // 머리띠는 헤드폰처럼 귀를 피해 가는 길(headset), 세모 귀는 띠 위 머리 꼭대기 양옆
-      var B = hex(0x4a4150), P = hex(0xffb0cc), hs = headset(D, { r: 0.012, h: 0.01, w: 0.022, th: 0.012, betas: [0, -0.12, -0.25, -0.38, -0.5, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9] });   // 머리띠 장식은 귀 앞(머리 위)으로 먼저
+      var B = hex(0x4a4150), P = hex(0xffb0cc), hs = headset(D, { r: 0.012, h: 0.01, w: 0.022, th: 0.012, betas: [0, -0.12, -0.25, -0.38, -0.5, -0.62, -0.75, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9] });   // 머리띠 장식은 귀 앞(머리 위)으로 먼저
       strap(m, D.H, hs.path, 0.022, 0.012, hs.gap, B);
       for (var s = -1; s <= 1; s += 2) {
         var T = onBand(D, hs, 0.5 - s * 0.13, 0.004, -s * 0.3);
@@ -1434,7 +1603,7 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       m.frus(0.02, 0.007, 0.055, C.gold, X([end[0], end[1] - 0.055, end[2]]), { nu: 10 });                           // 술
     } },
     star_antenna: { slot: 'head', name: '별 더듬이', emoji: '⭐', rarity: 2, only: 'pyramid', bone: 'head', make: function (m, D) {
-      var B = hex(0x6c4fd6), hs = headset(D, { r: 0.012, h: 0.01, w: 0.02, th: 0.011, betas: [0, -0.12, -0.25, -0.38, -0.5, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9] });
+      var B = hex(0x6c4fd6), hs = headset(D, { r: 0.012, h: 0.01, w: 0.02, th: 0.011, betas: [0, -0.12, -0.25, -0.38, -0.5, -0.62, -0.75, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9] });
       strap(m, D.H, hs.path, 0.02, 0.011, hs.gap, B);
       for (var s = -1; s <= 1; s += 2) {
         var T = onBand(D, hs, 0.5 - s * 0.14, 0.004, -s * 0.45), p0 = T([0, 0, 0]), p1 = T([0, D.r * 0.72, 0.02]);
@@ -1448,7 +1617,7 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       var W = hex(0xfffdf6), T = X([0, D.top + D.r * 0.01, D.cz - D.r * 0.08], [0.3, 0, 0]);
       m.surf(function (u, v) {   // 흰자: 울퉁불퉁 동그란 판, 가장자리는 살짝 처짐
         var a = u * TAU, rr = D.r * (0.92 + 0.12 * Math.sin(a * 3 + 0.6) + 0.06 * Math.sin(a * 5)) * v;
-        return T([Math.cos(a) * rr, 0.012 - Math.pow(v, 2.2) * D.r * 0.08, Math.sin(a) * rr]);
+        var p = T([Math.cos(a) * rr, 0.012 - Math.pow(v, 2.2) * D.r * 0.08, Math.sin(a) * rr]), H = D.H, d = nrm3(sub3(p, H.c)), g = Math.max(H.R(d) + 0.012 - Math.hypot(p[0] - H.c[0], p[1] - H.c[1], p[2] - H.c[2]), 0); return [p[0] + d[0] * g, p[1] + d[1] * g, p[2] + d[2] * g];   /* 머리가 흰자를 뚫고 나오지 않게 겉면 위로 */
       }, 36, 6, W, function (P) { return [P[0], P[1] - 0.06, P[2]]; });
       m.ell(D.r * 0.36, D.r * 0.24, D.r * 0.36, hex(0xffb81f), function (p) { return T([p[0] + D.r * 0.06, p[1] + 0.012, p[2] + D.r * 0.08]); }, { v1: Math.PI / 2, nu: 20 });   // 노른자
       m.ell(0.022, 0.01, 0.016, hex(0xfff3c4), function (p) { return T([p[0] - D.r * 0.04, p[1] + D.r * 0.22, p[2] + D.r * 0.02]); }, { nu: 8, nv: 5 });                // 반짝
@@ -1495,7 +1664,7 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
         m.ell(R * 0.3, R * 0.2, 0.006, hex(0xe8f8ff), function (p) { return T([p[0] - R * 0.35, p[1] + R * 0.3, p[2] + 0.016]); }, { nu: 8, nv: 5 });
       });
       bridge(m, D, R, B, 0.007, 0.0);
-      m.ring(D.r * 1.0, D.r * 1.02, 0.009, B, X([0, D.eye, D.cz]), { a0: Math.PI * 0.86, a1: Math.PI * 2.14, nu: 30 });   // 뒤로 도는 끈
+      eyeLegs(m, D, D.ex + R * 0.95, 0, 0.009, B, { back: 1 });   // 뒤로 도는 끈
     } },
     round_shades: { slot: 'face', name: '동그란 선글라스', emoji: '😎', rarity: 1, bone: 'head', make: function (m, D) {
       var G = hex(0xe0a414), R = D.r * 0.2;
@@ -1514,12 +1683,12 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
         m.box(R * 0.25, R * 0.12, 0.004, 0.5, C.white, function (p) { return T([p[0] - R * 0.4, p[1] + R * 0.4, p[2] + 0.018]); });
       });
       bridge(m, D, R, F, 0.012, 0.01);
-      m.ring(D.r * 1.0, D.r * 1.02, 0.01, hex(0x2a2f3d), X([0, D.eye + 0.01, D.cz]), { a0: Math.PI * 0.86, a1: Math.PI * 2.14, nu: 30 });
+      eyeLegs(m, D, D.ex + R * 0.98, 0.006, 0.01, hex(0x2a2f3d), { back: 1 });
     } },
     rainbow_visor: { slot: 'face', name: '무지개 고글', emoji: '🌈', rarity: 2, bone: 'head', make: function (m, D) {
       var RB = [0xff5a5a, 0xff9a3c, 0xffd84f, 0x6bd16b, 0x4fa8ff, 0x9a6bff].map(hex);
       visor(m, D, D.r * 0.82, D.r * 0.36, D.eye + 0.004, function (u, v) { return RB[Math.min(5, Math.floor((1 - v) * 6))]; }, { nv: 12, dz: 0.024 });
-      temples(m, D, D.r * 0.46, C.white, 0.009);
+      eyeLegs(m, D, D.r * 0.8, 0.004, 0.011, C.white);
     } },
     flower_glasses: { slot: 'face', name: '꽃 안경', emoji: '🌼', rarity: 2, bone: 'head', make: function (m, D) {
       var P = hex(0xff6fa8), R = D.r * 0.22;
@@ -1531,20 +1700,20 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     } },
     cyber_visor: { slot: 'face', name: '사이버 바이저', emoji: '🤖', rarity: 2, bone: 'head', make: function (m, D) {
       var Cy = hex(0x3ff0ff), K = hex(0x23283a);
-      visor(m, D, D.r * 0.86, D.r * 0.2, D.eye + 0.006, function (u, v) { return v > 0.62 && v < 0.8 ? hex(0xd8ffff) : Cy; }, { nv: 8, dz: 0.022 });
-      for (var e = -1; e <= 1; e += 2) m.loop(function (t) { return [(t - 0.5) * 2 * D.r * 0.88, 0]; }, 0.008, K, function (p) { var x = p[0]; return [x, D.eye + 0.006 + e * D.r * 0.105, D.eyeZ(Math.min(Math.abs(x), D.r * 0.98)) + 0.022 - Math.pow(Math.abs(x) / D.r, 2) * 0.02]; }, { nu: 24, open: true });
-      for (var s = -1; s <= 1; s += 2) m.box(0.016, D.r * 0.16, D.r * 0.12, 0.4, K, X([s * D.r * 0.92, D.eye + 0.006, D.cz + D.r * 0.32]));
-      temples(m, D, D.r * 0.5, K, 0.009);
+      visor(m, D, D.r * 0.86, D.r * 0.32, D.eye + 0.006, function (u, v) { return v > 0.62 && v < 0.8 ? hex(0xd8ffff) : Cy; }, { nv: 8, dz: 0.022 });
+      for (var e = -1; e <= 1; e += 2) m.loop(function (t) { return [(t - 0.5) * 2 * D.r * 0.88, 0]; }, 0.008, K, function (p) { var x = p[0]; return [x, D.eye + 0.006 + e * D.r * 0.165 + (e < 0 && D.noseT ? Math.max(0, D.noseT + 0.006 - (D.eye + 0.006 - D.r * 0.16)) * Math.exp(-Math.pow(x / 0.05, 2)) : 0), D.eyeZ(Math.min(Math.abs(x), D.r * 0.98)) + 0.022 - Math.pow(Math.abs(x) / D.r, 2) * 0.02]; }, { nu: 24, open: true });
+      eyeLegs(m, D, D.r * 0.8, 0.006, 0.014, K);
     } },
     eye_patch: { slot: 'face', name: '해적 안대', emoji: '🏴‍☠️', rarity: 2, bone: 'head', make: function (m, D) {
-      var K = hex(0x1f1c24), dx = D.r * 0.36, z = D.eyeZ(dx);
+      var K = hex(0x1f1c24), dx = D.ex, z = D.eyeZ(dx);
       m.ell(D.r * 0.21, D.r * 0.18, 0.014, K, X([dx, D.eye, z + 0.004], [0, 0.25, 0]), { nu: 18, nv: 8 });
       m.flat(function (t) { var a = t * TAU; return [Math.cos(a) * 0.012 * (0.6 + 0.4 * Math.cos(2 * a)), Math.sin(a) * 0.016]; }, C.white, X([dx, D.eye + 0.004, z + 0.02], [0, 0.25, 0]), { nu: 16 });   // 작은 해골 무늬 자리
-      // 끈: 안대에서 이마를 비스듬히 넘어 머리 뒤로(머리 공 표면을 따라)
-      var c = [0, D.hy, D.cz], Rr = D.r * 1.02;
-      function onHead(a, b) { return function (t) { var d = nrm3([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]); return [c[0] + d[0] * Rr, c[1] + d[1] * Rr, c[2] + d[2] * Rr]; }; }
-      var top = nrm3(sub3([dx - D.r * 0.12, D.eye + D.r * 0.16, z], c)), far = [-0.75, 0.62, -0.25], side = nrm3(sub3([dx + D.r * 0.2, D.eye, z - 0.03], c)), back = [0.3, 0.05, -0.95];
-      m.tube(onHead(top, far), 0.006, K, { nu: 5, nv: 14 }); m.tube(onHead(far, back), 0.006, K, { nu: 5, nv: 10 }); m.tube(onHead(side, back), 0.006, K, { nu: 5, nv: 12 });
+      // 끈 하나: 안대 위에서 이마를 비스듬히 넘어 머리 뒤로 돌아 안대 옆으로(머리 겉면을 따라)
+      var H = D.H; m.tube(function (t) {
+        var e = 0, yy, az = Math.PI / 2 - 0.30 + t * (TAU - 0.45);
+        yy = D.eye + D.r * 0.12 * (1 - t) + D.r * 0.42 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.25)), 1.2) * (1 - 0.5 * t);
+        for (var k = 0; k < 4; k++) e = Math.asin(Math.max(-0.85, Math.min(0.85, (yy - H.c[1]) / H.R(H.dir(e, az))))); return H.at(e, az, 0.005);
+      }, 0.0065, K, { nu: 6, nv: 60 });
     } },
     diamond_shades: { slot: 'face', name: '다이아 선글라스', emoji: '💎', rarity: 3, bone: 'head', make: function (m, D) {
       var G = C.gold, R = D.r * 0.25, dia = function (t) { var a = t * TAU, c = Math.cos(a), s = Math.sin(a), k = 1 / (Math.abs(c) + Math.abs(s)); return [c * k * R * 1.05, s * k * R * 0.9]; };
@@ -1642,14 +1811,34 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
   function backZ(S, x, y) { return surfZ(S, x, y, -1); }
   // 앞 가운데 단추 n개(y0 → y1), 몸 앞 표면 + d
   function buttons(m, S, n, y0, y1, d, col, r) {
-    for (var k = 0; k < n; k++) (function (y) { var z = frontZ(S, 0, y) + d; m.part([0, y, z - d], function () { m.ell(r || 0.009, r || 0.009, 0.005, col, X([0, y, z]), { nu: 10, nv: 6 }); }); })(y0 + (y1 - y0) * (n > 1 ? k / (n - 1) : 0.5));
+    for (var k = 0; k < n; k++) (function (y) { var z = frontZ(S, 0, y) + d * slopeK(S, 0, y); m.part([0, y, z - d], function () { m.ell(r || 0.009, r || 0.009, 0.005, col, X([0, y, z]), { nu: 10, nv: 6 }); }); })(y0 + (y1 - y0) * (n > 1 ? k / (n - 1) : 0.5));
   }
-  // 등에 늘어진 모자(후드): 목 뒤 아래, 등 표면 위
+  // 가슴 무늬(별·하트·방패·배지): 몸 앞 겉면을 따라 휘는 얇은 천 조각(예전엔 몸 세모를 색으로 갈라서 가장자리가 들쭉날쭉했음)
+  // sh(t) → [x, y] 둘레, lift 몸에서 띄움(윗옷 두께보다 조금 더)
+  function decal(m, S, cx, cy, sh, col, lift, n) {
+    var xs = 0, ys = 0; for (var q = 0; q < 24; q++) { var e = sh(q / 24); xs = Math.max(xs, Math.abs(e[0])); ys = Math.max(ys, Math.abs(e[1])); }
+    var P = []; for (var i = -2; i <= 2; i++) for (var j = -2; j <= 2; j++) { var a = i / 2 * xs, b = j / 2 * ys; P.push([a, b, frontZ(S, cx + a, cy + b)]); }
+    // 점 25개에 맞춘 부드러운 휜 면 z = c0 + c1x + c2y + c3x² + c4y² + c5xy
+    var A = [], N = 6; for (i = 0; i < N; i++) { A.push([]); for (j = 0; j <= N; j++) A[i].push(i === j ? 1e-9 : 0); }
+    var B = function (x, y) { return [1, x, y, x * x, y * y, x * y]; };
+    P.forEach(function (p) { var g = B(p[0] / xs, p[1] / ys); for (var i = 0; i < N; i++) { for (var j = 0; j < N; j++) A[i][j] += g[i] * g[j]; A[i][N] += g[i] * p[2]; } });
+    for (i = 0; i < N; i++) { var pv = A[i][i]; for (j = i; j <= N; j++) A[i][j] /= pv; for (var k = 0; k < N; k++) if (k !== i) { var h = A[k][i]; for (j = i; j <= N; j++) A[k][j] -= h * A[i][j]; } }
+    var Z = function (x, y) { var g = B(x / xs, y / ys), z = 0; for (var i = 0; i < N; i++) z += g[i] * A[i][N]; return z; };
+    var up = 0; P.forEach(function (p) { var o = Math.abs(p[0] / xs) + Math.abs(p[1] / ys); if (o <= 1.01) up = Math.max(up, p[2] - Z(p[0], p[1])); });   // 겉면이 더 나온 만큼 더 띄움
+    lift = lift * slopeK(S, cx, cy) + Math.min(0.006, up);
+    m.part([cx, cy, frontZ(S, cx, cy)], function () {
+      m.surf(function (u, v) { var s = Math.min(1, v * 1.25), p = sh(u), x = p[0] * s, y = p[1] * s; return [cx + x, cy + y, Z(x, y) + lift - (v > 0.9 ? 0.008 : 0)]; }, n || 40, 5, col, function (p) { return [p[0], p[1], p[2] - 0.05]; });
+    });
+  }
+  function shieldS(w, h, d) { var Q = [[0, h], [w, h], [w, -h * 0.1], [w * 0.62, -d * 0.62], [0, -d], [-w * 0.62, -d * 0.62], [-w, -h * 0.1], [-w, h]]; return function (t) { var q = ((t % 1) + 1) % 1 * 8, i = Math.floor(q) % 8, f = q - Math.floor(q), a = Q[i], b = Q[(i + 1) % 8]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; }; }
+  // 망토 등쪽 깊이: 곧은 선보다 등이 더 나온 높이에서는 등 겉면 + 옷·후드 두께만큼 뒤로(윗옷이 망토를 뚫지 않게)
+  function capeZ(D, zc, y, z) { var b = D.NK.R(-Math.PI / 2, y) - D.NK.zc + zc + 0.045, d = b - z; return z + (d <= -0.02 ? 0 : d >= 0.02 ? d : (d + 0.02) * (d + 0.02) / 0.08); }
+  // 등에 늘어진 모자(후드): 목 뒤 아래, 등 표면 위(납작하게 — 두꺼우면 등에 멘 것·날개 가운데를 덮었음)
   function hood(m, S, D, col, inner) {
     var k = (D.nr || 0.19) / 0.19, y = S.neckY - 0.035, z = backZ(S, 0, y) - 0.012;
     m.part([0, y, z + 0.012], function () {
-      m.ell(0.12 * k, 0.07 * k, 0.04 * k, col, X([0, y, z - 0.012 * k], [-0.35, 0, 0]), { nu: 18, nv: 10 });
-      m.ell(0.085 * k, 0.04 * k, 0.02 * k, inner, X([0, y + 0.03 * k, z - 0.012 * k], [-0.35, 0, 0]), { nu: 14, nv: 6 });
+      m.ell(0.12 * k, 0.07 * k, 0.022 * k, col, X([0, y, z - 0.002 * k], [-0.35, 0, 0]), { nu: 18, nv: 10 });
+      m.ell(0.085 * k, 0.034 * k, 0.012 * k, inner, X([0, y + 0.03 * k, z - 0.006 * k], [-0.35, 0, 0]), { nu: 14, nv: 6 });
     });
   }
   function isArm(I) { return I[MA] > 0.5; }
@@ -1671,8 +1860,8 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
         paint: function (I) { return band(I) >= 0 || (px(I) >= 0 && py0(I) >= 0 && py1(I) >= 0 && pz(I) >= 0 && !isArm(I)) ? Rd2 : Rd; }, rim: Rd2 });
       hood(m, S, D, Rd, Rd2);
       for (var s = -1; s <= 1; s += 2) (function (s) {   // 끈 두 개
-        var y0 = S.neckY - 0.03, z0 = frontZ(S, s * 0.03, y0) + 0.014, y1 = y0 - 0.065, z1 = frontZ(S, s * 0.03, y1) + 0.016;
-        m.part([s * 0.03, y0, z0 - 0.014], function () { m.seg([s * 0.03, y0, z0], [s * 0.032, y1, z1], 0.005, C.white, { nu: 6 }); m.ell(0.008, 0.008, 0.008, C.white, X([s * 0.032, y1, z1]), { nu: 8, nv: 5 }); });
+        var y0 = S.neckY - 0.03, z0 = frontZ(S, s * 0.03, y0) + 0.0125 * slopeK(S, s * 0.03, y0), y1 = y0 - 0.065, z1 = frontZ(S, s * 0.032, y1) + 0.0135 * slopeK(S, s * 0.032, y1);
+        m.part([s * 0.03, y0, z0 - 0.014], function () { m.seg([s * 0.03, y0, z0], [s * 0.032, y1, z1], 0.0036, C.white, { nu: 6 }); m.ell(0.007, 0.007, 0.0055, C.white, X([s * 0.032, y1, z1]), { nu: 8, nv: 5 }); });
       })(s);
     } },
     raincoat: { slot: 'top', name: '노란 우비', emoji: '☔', rarity: 1, bone: 'chest', make: function (m, D, S) {
@@ -1688,21 +1877,19 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       var back = function (I) { return -I[CNZ] - 0.35; };
       var one = [function (I) { return I[CX] - 0.035; }, function (I) { return 0.056 - I[CX]; }, function (I) { return I[CY] - (yc - 0.045); }, function (I) { return yc + 0.045 - I[CY]; }];
       var ell = function (I) { var u = (I[CX] + 0.032) / 0.034, v = (I[CY] - yc) / 0.046; return Math.sqrt(u * u + v * v); }, o0 = function (I) { return 1 - ell(I); }, o1 = function (I) { return ell(I) - 0.58; };
-      var badge = function (I) { return 0.016 - Math.hypot(I[CX] - 0.07, I[CY] - (S.chestY + 0.02)); };
-      m.shell({ cover: coverTop(S, { sleeve: 0.6 }), off: 0.009, cuts: [back].concat(one, [o0, o1, badge]), rim: W,
+      m.shell({ cover: coverTop(S, { sleeve: 0.6 }), off: 0.009, cuts: [back].concat(one, [o0, o1]), rim: W,
         paint: function (I) {
           if (isArm(I)) return B;
           if (back(I) >= 0 && ((one.every(function (f) { return f(I) >= 0; })) || (o0(I) >= 0 && o1(I) >= 0))) return W;
-          if (I[CNZ] > 0.3 && badge(I) >= 0) return hex(0xffd23a);
           return B;
         } });
+      decal(m, S, 0.07, S.chestY + 0.02, function (t) { return [Math.cos(t * TAU) * 0.018, Math.sin(t * TAU) * 0.018]; }, hex(0xffd23a), 0.013, 20);
     } },
     heart_sweater: { slot: 'top', name: '하트 스웨터', emoji: '💖', rarity: 1, bone: 'chest', make: function (m, D, S) {
       var Mt = hex(0x8fd6c0), Mt2 = hex(0x6fbea8), Rd = hex(0xff4f6e), yc = S.chestY - 0.005, hem = S.hipY + 0.012, s0 = 0.045;
-      var hrt = function (I) { var x = Math.abs(I[CX]) / s0, y = (I[CY] - yc) / s0 + 0.15, a = x * x + y * y - 1; return -(a * a * a - x * x * y * y * y); };
-      var front = function (I) { return I[CNZ] - 0.25; }, band = function (I) { return hem + 0.016 - I[CY]; };
-      m.shell({ cover: coverTop(S, { sleeve: 1.8 }), off: 0.011, cuts: [hrt, front, band], rim: Mt2,
-        paint: function (I) { if (!isArm(I) && front(I) >= 0 && hrt(I) >= 0) return Rd; return band(I) >= 0 ? Mt2 : Mt; } });
+      var band = function (I) { return hem + 0.016 - I[CY]; };
+      m.shell({ cover: coverTop(S, { sleeve: 1.8 }), off: 0.011, cuts: [band], rim: Mt2, paint: function (I) { return band(I) >= 0 ? Mt2 : Mt; } });
+      decal(m, S, 0, yc + 0.004, heartS(s0 / 15), Rd, 0.015, 48);
     } },
     hawaiian_shirt: { slot: 'top', name: '하와이안 셔츠', emoji: '🌺', rarity: 2, bone: 'chest', make: function (m, D, S) {
       var T = hex(0x1fb5c8), P = hex(0xff7aa8), Wf = hex(0xfff3f6), Y = hex(0xffe066), L = hex(0x3f9a5a);
@@ -1711,7 +1898,7 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
         paint: function (I) { if (f2(I) >= 0) return Y; if (f1(I) >= 0) return hash3(Math.floor(I[CX] * 14), Math.floor(I[CY] * 14), 2) > 0.5 ? P : Wf; if (lf(I) >= 0) return L; return T; } });
       // 깃: 목 앞 양쪽으로 접힌 깃
       for (var s = -1; s <= 1; s += 2) (function (s) {
-        var y = S.neckY - 0.045, x = s * 0.04, z = frontZ(S, x, y) + 0.012;
+        var y = S.neckY - 0.045, x = s * 0.04, z = frontZ(S, x, y) + 0.012 * slopeK(S, x, y);
         m.part([x, y, z - 0.012], function () { m.flat(function (t) { var a = t * TAU; return [Math.cos(a) * 0.026, Math.sin(a) * 0.04 * (Math.sin(a) > 0 ? 1 : 0.7)]; }, T, X([x, y, z], [0.35, s * 0.5, s * 0.55]), { nu: 18 }); });
       })(s);
       buttons(m, S, 2, S.neckY - 0.12, S.hipY + 0.06, 0.013, Wf, 0.007);
@@ -1728,7 +1915,7 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
           if (belt0(I) >= 0 && belt1(I) >= 0) return G;
           return W;
         } });
-      var z = frontZ(S, 0, yc) + 0.015, cols = [hex(0xff4f5e), hex(0xffd84f), hex(0x5fe08a)];
+      var z = frontZ(S, 0, yc) + 0.015 * slopeK(S, 0, yc), cols = [hex(0xff4f5e), hex(0xffd84f), hex(0x5fe08a)];
       for (var k = 0; k < 3; k++) (function (k) { var x = (k - 1) * 0.026; m.part([x, yc, z - 0.015], function () { m.ell(0.009, 0.009, 0.006, cols[k], X([x, yc + 0.006, frontZ(S, x, yc) + 0.016]), { nu: 10, nv: 6 }); }); })(k);
     } },
     tuxedo: { slot: 'top', name: '턱시도', emoji: '🤵', rarity: 2, bone: 'chest', make: function (m, D, S) {
@@ -1742,29 +1929,27 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     varsity_jacket: { slot: 'top', name: '야구 점퍼', emoji: '⚾', rarity: 2, bone: 'chest', make: function (m, D, S) {
       var N = hex(0x24356b), Cr = hex(0xf3ead6), Y = hex(0xffc934), hem = S.hipY + 0.008, sx = 0.062, sy = S.chestY + 0.005;
       var arm = armPlane(S, 0.45), b0 = function (I) { return hem + 0.02 - I[CY]; }, b1 = function (I) { return I[CY] - (hem + 0.008); }, b2 = function (I) { return hem + 0.013 - I[CY]; };
-      var star = function (I) { var x = I[CX] - sx, y = I[CY] - sy, r = Math.hypot(x, y), a = Math.atan2(y, x) - Math.PI / 2, k = 0.5 + 0.5 * Math.pow(Math.abs(Math.cos(a * 2.5)), 3); return 0.03 * (0.45 + 0.55 * k) - r; };
-      m.shell({ cover: coverTop(S, { sleeve: 1.84, hem: 0.008 }), off: 0.012, cuts: [arm, b0, b1, b2, star], rim: N,
+      m.shell({ cover: coverTop(S, { sleeve: 1.84, hem: 0.008 }), off: 0.012, cuts: [arm, b0, b1, b2], rim: N,
         paint: function (I) {
           if (arm(I) >= 0) return Cr;
           if (b0(I) >= 0) return b1(I) >= 0 && b2(I) >= 0 ? Cr : N;
-          if (I[CNZ] > 0.3 && star(I) >= 0) return Y;
           return N;
         } });
+      decal(m, S, sx, sy, starS(0.031, 0.5), Y, 0.016, 40);
       buttons(m, S, 3, S.neckY - 0.06, hem + 0.035, 0.015, Cr, 0.007);
     } },
     knight_armor: { slot: 'top', name: '기사 갑옷', emoji: '🛡️', rarity: 3, bone: 'chest', make: function (m, D, S) {
       var Sv = hex(0xc9d2de), Sv2 = hex(0xe8eef6), Gm = hex(0x8f98a6), G = C.gold, B = hex(0x2f55c8), hem = S.hipY + 0.006, yc = S.chestY - 0.005;
-      var shield = function (I) { var x = Math.abs(I[CX]), y = I[CY] - yc; return Math.min(0.04 - x, 0.04 - y, y + 0.05 - x * 0.9); }, sh2 = function (I) { var x = Math.abs(I[CX]), y = I[CY] - yc; return Math.min(0.03 - x, 0.03 - y, y + 0.038 - x * 0.9); };
-      var cross = function (I) { return Math.max(0.008 - Math.abs(I[CX]), Math.min(0.008 - Math.abs(I[CY] - yc - 0.006), 0.022 - Math.abs(I[CX]))); };
-      var band = function (I) { return hem + 0.016 - I[CY]; }, front = function (I) { return I[CNZ] - 0.3; }, lit = function (I) { return I[CNY] - 0.25; };
+      var band = function (I) { return hem + 0.016 - I[CY]; };
       var armB = armPlane(S, 0.5);
-      m.shell({ cover: coverTop(S, { sleeve: 1.8, hem: 0.006 }), off: 0.012, cuts: [shield, sh2, cross, band, front, armB], rim: G,
+      m.shell({ cover: coverTop(S, { sleeve: 1.8, hem: 0.006 }), off: 0.012, cuts: [band, armB], rim: G,
         paint: function (I) {
           if (armB(I) >= 0) return Gm;
           if (band(I) >= 0) return G;
-          if (front(I) >= 0 && shield(I) >= 0) return sh2(I) >= 0 ? (cross(I) >= 0 ? G : B) : G;
           return Sv;   // (위를 보는 면을 밝게 가르던 것은 세모마다 얼룩져 보여 뺌 — 빛은 게임이 칠함)
         } });
+      decal(m, S, 0, yc, shieldS(0.042, 0.042, 0.056), G, 0.016, 48); decal(m, S, 0, yc, shieldS(0.033, 0.033, 0.045), B, 0.0185, 48);
+      decal(m, S, 0, yc - 0.002, function (t) { var Q = [[8, 26], [8, 14], [22, 14], [22, 0], [8, 0], [8, -30], [-8, -30], [-8, 0], [-22, 0], [-22, 14], [-8, 14], [-8, 26]], q = ((t % 1) + 1) % 1 * 12, i = Math.floor(q) % 12, w = q - Math.floor(q), a = Q[i], b = Q[(i + 1) % 12]; return [(a[0] + (b[0] - a[0]) * w) / 1000, (a[1] + (b[1] - a[1]) * w) / 1000]; }, G, 0.021, 48);
       for (var s = 0; s < 2; s++) (function (s) {   // 어깨 보호대(위팔 뼈)
         var sh = S.arm[s][0], el = S.arm[s][1], sx = s ? -1 : 1, c = [sh[0] + (el[0] - sh[0]) * 0.3 + sx * 0.008, sh[1] + 0.03, sh[2]];
         m.part('upperarm_' + (s ? 'R' : 'L'), function () {
@@ -1778,11 +1963,9 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     // ======== 바지 10 ========
     jeans: { slot: 'pants', name: '청바지', emoji: '👖', rarity: 1, bone: 'pelvis', make: function (m, D, S) {
       var DEN = hex(0x3f6fb5), BELT = hex(0x6b4426), ST = hex(0xe8a23a), wy = S.waistY;
-      var belt = function (I) { return I[CY] - (wy - 0.014); }, seam = function (I) { return 0.0035 - Math.abs(I[CX]); }, fly = function (I) { return I[CY] - (S.hipY - 0.01); };
-      m.shell({ cover: coverPants(S, { leg: 1.88 }), off: 0.007, cuts: [belt, seam, fly], rim: hex(0x6d95d0),
-        paint: function (I) { if (belt(I) >= 0) return BELT; if (seam(I) >= 0 && fly(I) >= 0 && I[CNZ] > 0.3) return ST; return DEN; } });
-      var bz = frontZ(S, 0, wy - 0.007);
-      m.part([0, wy - 0.007, bz], function () { m.box(0.016, 0.011, 0.005, 0.4, C.gold, X([0, wy - 0.007, bz + 0.011])); });
+      var belt = function (I) { return I[CY] - (wy - 0.014); }, seam = function (I) { return 0.0035 - Math.abs(I[CX]); }, fly = function (I) { return I[CY] - (S.hipY + 0.03); }, bk = function (I) { return 0.016 - Math.abs(I[CX]); };
+      m.shell({ cover: coverPants(S, { leg: 1.88 }), off: 0.007, cuts: [belt, seam, fly, bk], rim: hex(0x6d95d0),
+        paint: function (I) { if (belt(I) >= 0) return bk(I) >= 0 && I[CNZ] > 0.3 ? C.gold : BELT; if (seam(I) >= 0 && fly(I) >= 0 && I[CNZ] > 0.3) return ST; return DEN; } });
     } },
     shorts_khaki: { slot: 'pants', name: '반바지', emoji: '🏖️', rarity: 1, bone: 'pelvis', make: function (m, D, S) {
       var K = hex(0xc9a86b), K2 = hex(0xa88a52), wb = function (I) { return I[CY] - (S.waistY - 0.012); };
@@ -1847,8 +2030,8 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
 
     // ======== 신발 10 ========
     sneakers_red: { slot: 'shoes', name: '빨간 운동화', emoji: '👟', rarity: 1, bone: 'foot_L', make: function (m, D, S) {
-      var R = hex(0xe5404a), W = hex(0xf7f5f0), sole = function (I) { return 0.016 - I[CY]; }, toe = function (I) { var F = S.foot[I[CX] >= 0 ? 0 : 1]; return Math.min(I[CZ] - (F.z1 - 0.032), 0.04 - I[CY]); };
-      m.shell({ cover: coverShoes(S, { top: 0.03 }), off: shoeOff(0.011), cuts: [sole, toe], paint: function (I) { return sole(I) >= 0 || toe(I) >= 0 ? W : R; }, rim: W });
+      var R = hex(0xe5404a), W = hex(0xf7f5f0), sole = function (I) { return 0.016 - I[CY]; }, toeA = function (I) { return I[CZ] - (S.foot[I[CX] >= 0 ? 0 : 1].z1 - 0.032); }, toeB = function (I) { return 0.04 - I[CY]; }, toe = function (I) { return Math.min(toeA(I), toeB(I)); };
+      m.shell({ cover: coverShoes(S, { top: 0.03 }), off: shoeOff(0.011), cuts: [sole, toeA, toeB], paint: function (I) { return sole(I) >= 0 || toe(I) >= 0 ? W : R; }, rim: W });
       laces(m, S, W, 3);
     } },
     rain_boots: { slot: 'shoes', name: '노란 장화', emoji: '👢', rarity: 1, bone: 'foot_L', make: function (m, D, S) {
@@ -1856,13 +2039,13 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       m.shell({ cover: coverShoes(S, { top: 0.075 }), off: shoeOff(0.012), cuts: [sole, hl], paint: function (I) { return sole(I) >= 0 ? K : hl(I) >= 0 ? hex(0xffe27a) : Y; }, rim: hex(0xe8b51a) });
     } },
     indoor_shoes: { slot: 'shoes', name: '실내화', emoji: '🥿', rarity: 1, bone: 'foot_L', make: function (m, D, S) {
-      var W = hex(0xf7f7f2), B = hex(0x3f7fe0), sole = function (I) { return 0.014 - I[CY]; }, toe = function (I) { var F = S.foot[I[CX] >= 0 ? 0 : 1]; return Math.min(I[CZ] - (F.z1 - 0.034), 0.038 - I[CY]); };
-      m.shell({ cover: coverShoes(S, { top: 0.022 }), off: shoeOff(0.01), cuts: [sole, toe], paint: function (I) { return sole(I) >= 0 || toe(I) >= 0 ? B : W; }, rim: B });
+      var W = hex(0xf7f7f2), B = hex(0x3f7fe0), sole = function (I) { return 0.014 - I[CY]; }, toeA = function (I) { return I[CZ] - (S.foot[I[CX] >= 0 ? 0 : 1].z1 - 0.034); }, toeB = function (I) { return 0.038 - I[CY]; }, toe = function (I) { return Math.min(toeA(I), toeB(I)); };
+      m.shell({ cover: coverShoes(S, { top: 0.022 }), off: shoeOff(0.01), cuts: [sole, toeA, toeB], paint: function (I) { return sole(I) >= 0 || toe(I) >= 0 ? B : W; }, rim: B });
     } },
     hiking_boots: { slot: 'shoes', name: '등산화', emoji: '🥾', rarity: 1, bone: 'foot_L', make: function (m, D, S) {
-      var Br = hex(0x8a5a32), K = hex(0x3a2a20), T = hex(0xc89a6a), sole = function (I) { return 0.016 - I[CY]; }, toe = function (I) { var F = S.foot[I[CX] >= 0 ? 0 : 1]; return Math.min(I[CZ] - (F.z1 - 0.026), 0.034 - I[CY]); };
-      m.shell({ cover: coverShoes(S, { top: 0.052 }), off: shoeOff(0.012), cuts: [sole, toe], paint: function (I) { return sole(I) >= 0 ? K : toe(I) >= 0 ? hex(0x6e4424) : Br; }, rim: T });
-      laces(m, S, hex(0xe8464e), 4);
+      var Br = hex(0x8a5a32), K = hex(0x3a2a20), T = hex(0xc89a6a), sole = function (I) { return 0.016 - I[CY]; }, toeA = function (I) { return I[CZ] - (S.foot[I[CX] >= 0 ? 0 : 1].z1 - 0.026); }, toeB = function (I) { return 0.034 - I[CY]; }, toe = function (I) { return Math.min(toeA(I), toeB(I)); };
+      m.shell({ cover: coverShoes(S, { top: 0.052 }), off: shoeOff(0.012), cuts: [sole, toeA, toeB], paint: function (I) { return sole(I) >= 0 ? K : toe(I) >= 0 ? hex(0x6e4424) : Br; }, rim: T });
+      laces(m, S, hex(0xe8464e), 4, 0.052);
     } },
     slippers: { slot: 'shoes', name: '슬리퍼', emoji: '🌊', rarity: 1, bone: 'foot_L', make: function (m, D, S) {
       var B = hex(0x4fa3ff), G = hex(0xe8ecf2);
@@ -1890,8 +2073,8 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       m.shell({ cover: function (I) { var base = coverShoes(S, { top: -0.003 })(I), F = S.foot[I[CX] >= 0 ? 0 : 1]; return Math.max(base, Math.min(strap(I), F.a[1] + 0.022 - I[CY], (I[ML] + I[MF] - 0.55) * 0.15, (0.5 - I[MA]) * 0.2)); },
         off: shoeOff(0.011), cuts: [sole, gl], paint: function (I) { return sole(I) >= 0 ? P2 : gl(I) >= 0 ? W : P; }, rim: P2 });
       for (var s = 0; s < 2; s++) (function (s) {
-        var F = S.foot[s], z = F.z1 - 0.02, x = F.cx, y = footTop(S, s, x, z) + 0.008;
-        m.part('foot_' + (s ? 'R' : 'L'), function () { for (var q = -1; q <= 1; q += 2) m.ell(0.012, 0.008, 0.005, P2, X([x + q * 0.01, y, z], [0, 0, q * 0.3]), { nu: 8, nv: 5 }); m.ell(0.005, 0.005, 0.005, P2, X([x, y, z + 0.002]), { nu: 6, nv: 4 }); });
+        var Q = instep(S, s, -0.003, 0.006), x = Q.x, y = Q.y + Q.ny * 0.013, z = Q.z + Q.nz * 0.013, tx = Math.atan2(Q.ny, Q.nz);
+        m.part('foot_' + (s ? 'R' : 'L'), function () { for (var q = -1; q <= 1; q += 2) m.ell(0.014, 0.009, 0.006, P2, X([x + q * 0.012, y, z], [-tx, 0, q * 0.3]), { nu: 10, nv: 6 }); m.ell(0.006, 0.006, 0.006, P2, X([x, y + Q.ny * 0.003, z + Q.nz * 0.003]), { nu: 8, nv: 5 }); });
       })(s);
     } },
     fur_boots: { slot: 'shoes', name: '털 부츠', emoji: '🥾', rarity: 2, bone: 'foot_L', make: function (m, D, S) {
@@ -1899,7 +2082,10 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       m.shell({ cover: coverShoes(S, { top: 0.06 }), off: shoeOff(0.012), cuts: [sole], paint: function (I) { return sole(I) >= 0 ? Br : T; }, rim: W });
       for (var s = 0; s < 2; s++) (function (s) {   // 위쪽 털(정강이 둘레 방울)
         var ax = S.leg[s][2], r = legR(S, s, topY) + 0.008;
-        m.part('shin_' + (s ? 'R' : 'L'), function () { m.ring(r, r, 0.016, W, X([ax[0], topY + 0.003, ax[2]]), { nu: 24 }); for (var q = 0; q < 14; q++) { var a = q / 14 * TAU; m.ell(0.017, 0.015, 0.017, q % 2 ? W : hex(0xf3ead8), X([ax[0] + Math.cos(a) * (r + 0.006), topY + 0.004 + (q % 2) * 0.006, ax[2] + Math.sin(a) * (r + 0.006)]), { nu: 8, nv: 6 }); } });
+        m.part('shin_' + (s ? 'R' : 'L'), function () { 
+          var nb = 16, RR = []; for (var q = 0; q < nb; q++) { var a = q / nb * TAU, g = legAt(S, s, topY, a) || r - 0.008; RR.push(Math.min(g, Math.cos(a) * (s ? -1 : 1) < -0.3 ? Math.max(0.02, (Math.abs(ax[0]) - 0.004) / Math.max(0.3, Math.abs(Math.cos(a)))) : 9)); }
+          RR = RR.map(function (x, k) { return (RR[(k + nb - 1) % nb] + 2 * x + RR[(k + 1) % nb]) / 4; });
+          for (q = 0; q < nb; q++) { a = q / nb * TAU; m.ell(0.0185, 0.016, 0.0185, q % 2 ? W : hex(0xf3ead8), X([ax[0] + Math.cos(a) * (RR[q] + 0.004), topY + 0.002 + (q % 2) * 0.004, ax[2] + Math.sin(a) * (RR[q] + 0.004)]), { nu: 8, nv: 6 }); } });
       })(s);
     } },
     roller_skates: { slot: 'shoes', name: '롤러스케이트', emoji: '🛹', rarity: 2, bone: 'foot_L', make: function (m, D, S) {
@@ -2093,11 +2279,14 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
   }
 
   // 신발 끈: 두 발 윗면 앞쪽에 가로 막대 n개
-  function laces(m, S, col, n) {
+  function laces(m, S, col, n, top) {
     for (var s = 0; s < 2; s++) (function (s) {
       var F = S.foot[s];
       m.part('foot_' + (s ? 'R' : 'L'), function () {
-        for (var k = 0; k < n; k++) { var z = F.cz + F.hl * (0.15 + 0.16 * k), y = footTop(S, s, F.cx, z) + 0.01; m.box(F.hw * 0.42, 0.0035, 0.0045, 0.5, col, X([F.cx, y, z], [-0.5, 0, 0])); }
+        for (var k = 0; k < n; k++) {
+          var q = instep(S, s, top === undefined ? 0.03 : top, 0.017 + 0.0115 * k), c = [q.x, q.y + q.ny * 0.0125, q.z + q.nz * 0.0125];
+          m.box(F.hw * 0.42, 0.0035, 0.0045, 0.5, col, function (p) { return [c[0] + p[0], c[1] + q.ny * p[1] - q.nz * p[2], c[2] + q.nz * p[1] + q.ny * p[2]]; });
+        }
       });
     })(s);
   }
@@ -2204,25 +2393,25 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
   }
   function hdAt(D, ea, off) { var H = D.H, p = H.at(ea[0], ea[1], off || 0), n = H.nrm(ea[0], ea[1]), a1 = nrm3(crs3(n, [0, 1, 0.001])), a2 = crs3(n, a1); return { p: p, n: n, T: function (v) { return [p[0] + a1[0] * v[0] + a2[0] * v[1] + n[0] * v[2], p[1] + a1[1] * v[0] + a2[1] * v[1] + n[1] * v[2], p[2] + a1[2] * v[0] + a2[2] * v[1] + n[2] * v[2]]; } }; }
   function lensPair(m, D, R, frame, lens, o) {   // 안경 두 알(동그란 안경과 같은 자리) + 다리
-    o = o || {}; var dx = D.r * 0.36, y = D.eye + (o.dy || 0);
+    o = o || {}; var dx = D.ex, y = D.eye + (o.dy || 0);
     for (var s = -1; s <= 1; s += 2) {
       var z = D.eyeZ(dx) + 0.016, Tl = X([s * dx, y, z]);
       if (o.shape) { m.flat(o.shape, lens, X([s * dx, y, z - 0.002]), { nu: 40 }); m.flat(o.shape, frame, X([s * dx, y, z - 0.004], 0, 1.18), { nu: 40 }); }
       else { m.ring(R, R, o.th || 0.008, frame, X([s * dx, y, z], [Math.PI / 2, 0, 0]), { nu: 28, nv: 6 }); m.ell(R, R, 0.004, lens, Tl, { nu: 20, nv: 4 }); }
-      m.seg([s * (dx + R), y + 0.004, z - 0.004], [s * D.r * 0.98, y + 0.012, D.cz + D.r * 0.05], 0.005, frame, { nu: 5 });
     }
+    eyeLegs(m, D, dx + R, (o.dy || 0) + 0.004, 0.006, frame);
     m.seg([-dx + R * 0.9, y + 0.008, D.eyeZ(0) + 0.018], [dx - R * 0.9, y + 0.008, D.eyeZ(0) + 0.018], 0.005, frame, { nu: 5 });
   }
   function nkRing(m, D, rr, col, dy) { var zc = (D.nzf + D.nzb) / 2, rz = (D.nzf - D.nzb) / 2 + (rr || 0.012); m.ring(D.nr + (rr || 0.012), rz, 0.009, col, X([0, D.ny - (dy || 0.02), zc]), { nu: 32, nv: 6 }); return { y: D.ny - (dy || 0.02), zf: zc + rz }; }
   function pendant(m, D, drop, fn) {   // 목걸이 끝에 달린 것: 가슴 앞(목 앞보다 조금 아래)
-    var y = D.ny - (drop || 0.07), z = (D.fzAt ? D.fzAt(y) : D.nzf) + 0.016; fn([0, y, z]);
+    var y = D.ny - (drop || 0.07); fn(D.NK.front(y, 0.022));
   }
   var MORE3 = {
     // ---------- ★ 트리포(힉스필드) 고퀄리티 전설 8 ----------
     gold_dragon_wings: MESHIT({ slot: 'back', name: '황금 용 날개', emoji: '🐲', key: 'gold_dragon_wings', bone: 'chest', shine: 0.5,
-      T: function (D) { var s = 0.76 * bk(D); return X([0, D.ch + 0.12, D.bz - 0.035], 0, s); }, fb: function (m, D) { ITEMS.dragon_wings.make(m, D); } }),
+      T: function (D) { var s = 0.76 * bk(D); return X([0, D.ch + 0.12, D.bz + 0.014], [0, Math.PI, 0], s); }, fb: function (m, D) { ITEMS.dragon_wings.make(m, D); } }),
     phoenix_wings: MESHIT({ slot: 'back', name: '불사조 날개', emoji: '🔥', key: 'phoenix_wings', bone: 'chest', shine: 0.4,
-      T: function (D) { var s = 0.74 * bk(D); return X([0, D.ch + 0.12, D.bz - 0.05], 0, s); }, fb: function (m, D) { ITEMS.angel_wings.make(m, D); } }),
+      T: function (D) { var s = 0.74 * bk(D); return X([0, D.ch + 0.12, D.bz + 0.014], [0, Math.PI, 0], s); }, fb: function (m, D) { ITEMS.angel_wings.make(m, D); } }),
     royal_crown: MESHIT({ slot: 'head', name: '보석 왕관', emoji: '💎', key: 'royal_crown', bone: 'head', shine: 0.55,
       T: function (D) { var s = D.r * 1.22; return X([0, D.top - D.r * 0.3 + 0.47 * s, D.cz], 0, s); }, fb: function (m, D) { ITEMS.crown.make(m, D); } }),
     winged_helmet: MESHIT({ slot: 'head', name: '황금 날개 투구', emoji: '⚜️', key: 'winged_helmet', bone: 'head', holes: true, shine: 0.5,
@@ -2267,17 +2456,20 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       sparkle(m, [D.r * 0.5, D.eye + D.r * 0.2, D.eyeZ(D.r * 0.36) + 0.03], 0.016);
     } },
     gold_chain: { slot: 'neck', name: '황금 별 목걸이', emoji: '⭐', rarity: 3, bone: 'chest', make: function (m, D) {
-      var zc = (D.nzf + D.nzb) / 2, rx = D.nr + 0.014, rz = (D.nzf - D.nzb) / 2 + 0.014, y = D.ny - 0.03;
-      for (var k = 0; k < 22; k++) { var a = k / 22 * TAU; m.ring(0.012, 0.012, 0.0045, k % 2 ? GOLD : GOLDD, X([Math.cos(a) * rx, y - Math.max(0, Math.sin(a)) * 0.012, zc + Math.sin(a) * rz], [k % 2 ? Math.PI / 2 : 0, -a, 0]), { nu: 8, nv: 4 }); }
-      pendant(m, D, 0.075, function (p) { m.flat(starS(0.05, 0.45), GOLD, X(p), { nu: 24 }); m.flat(starS(0.05, 0.45), GOLDD, X([p[0], p[1], p[2] - 0.006]), { nu: 24 }); m.ell(0.015, 0.015, 0.008, C.sapph, X([p[0], p[1], p[2] + 0.004]), { nu: 10, nv: 6 }); });
+      var dr = 0.075, k = 3;
+      hangSpots(D, dr, k, 0.008, -0.019).forEach(function (H, q) { var T = onSkin(H), g = D.NK.hang(H.a / TAU - 0.25 + 0.01, dr, k, 0.008 + OVER).p, d = nrm3(sub3(g, H.p)), n = q % 2 ? H.n : nrm3(crs3(d, H.n)), s = crs3(n, d);
+        m.ring(0.0135, 0.009, 0.0042, q % 2 ? GOLD : GOLDD, function (v) { return [0, 1, 2].map(function (c) { return H.p[c] + d[c] * v[0] + n[c] * v[1] + s[c] * v[2]; }); }, { nu: 10, nv: 5 }); });
+      pendant(m, D, dr + 0.05, function (p) { m.flat(starS(0.05, 0.45), GOLD, X(p), { nu: 24 }); m.flat(starS(0.05, 0.45), GOLDD, X([p[0], p[1], p[2] - 0.006]), { nu: 24 }); m.ell(0.015, 0.015, 0.008, C.sapph, X([p[0], p[1], p[2] + 0.004]), { nu: 10, nv: 6 }); });
     } },
     gold_cape: { slot: 'back', name: '황금 히어로 망토', emoji: '🦸', rarity: 3, bone: 'chest', make: function (m, D) {
       var yt = D.ny - 0.01, yb = Math.max(0.08, D.ch - 0.24), zc = (D.nzf + D.nzb) / 2, rt = D.nr * 0.98, rb = D.nr * 1.5, zt = -D.nzb + 0.012, zb2 = -D.bz + 0.07;
       var cl = function (u, v, P, n) { return v > 0.93 ? GOLD(u, v, P, n) : mix(hex(0xb8202e), hex(0x6a1020), v * 0.6); };
-      m.surf(function (u, v) { var ph = Math.PI + 0.22 + u * (Math.PI - 0.44), y = yt + (yb - yt) * v + (v > 0.95 ? 0.014 * Math.sin(u * 28) : 0), rx = rt + (rb - rt) * v, rz = zt + (zb2 - zt) * v; return [rx * Math.cos(ph), y, zc + rz * Math.sin(ph)]; }, 22, 10, cl, function (P) { return [0, P[1], zc]; });
+      m.surf(function (u, v) { var ph = Math.PI + 0.22 + u * (Math.PI - 0.44), y = yt + (yb - yt) * v + (v > 0.95 ? 0.014 * Math.sin(u * 28) : 0), rx = rt + (rb - rt) * v, rz = capeZ(D, zc, y, zt + (zb2 - zt) * v); return [rx * Math.cos(ph), y, zc + rz * Math.sin(ph)]; }, 22, 10, cl, function (P) { return [0, P[1], zc]; });
       m.ring(D.nr * 0.93, (D.nzf - D.nzb) / 2 + 0.012, 0.02, GOLD, X([0, yt + 0.008, zc]), { nu: 32 });
       m.flat(starS(0.03, 0.45), GOLD, X([0, yt + 0.004, D.nzf + 0.024]), { nu: 24 });
-      m.flat(starS(0.07, 0.45), GOLD, X([0, (yt + yb) / 2, zc - (zt + zb2) / 2 - 0.01], [0, Math.PI, 0]), { nu: 24 });   // 등에 큰 별
+      // 등에 큰 별: 망토 겉면을 따라(예전엔 납작한 별이 망토 속에 묻혀 있었음)
+      var cy = (yt + yb) / 2, bigS = starS(0.07, 0.45);
+      m.part([0, cy, zc - capeZ(D, zc, cy, (zt + zb2) / 2)], function () { m.surf(function (u, v) { var q = bigS(u), w = Math.min(1, v * 1.25), x = -q[0] * w, y = cy + q[1] * w, k2 = (yt - y) / (yt - yb), rx = rt + (rb - rt) * k2, rz = capeZ(D, zc, y, zt + (zb2 - zt) * k2); return [x, y, zc - rz * Math.sqrt(Math.max(0, 1 - x * x / rx / rx)) - 0.009 + (v > 0.9 ? 0.012 : 0)]; }, 50, 5, GOLD, function (p) { return [p[0], p[1], p[2] + 0.05]; }); });
     } },
     gold_suit: { slot: 'top', name: '황금 왕자 재킷', emoji: '🤴', rarity: 3, bone: 'chest', make: function (m, D, S) {
       var W = hex(0xfaf7f2), R = hex(0xc0283a), hem = S.hipY + 0.006;
@@ -2296,8 +2488,8 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       m.shell({ cover: coverPants(S, { leg: 1.88 }), off: 0.008, cuts: [wb, side], rim: C.gold2, paint: function (I) { return wb(I) >= 0 || side(I) >= 0 ? GI(GOLD, I) : Wh; } });
     } },
     gold_sneakers: { slot: 'shoes', name: '황금 운동화', emoji: '👟', rarity: 3, bone: 'foot_L', make: function (m, D, S) {
-      var W = hex(0xfaf7f2), sole = function (I) { return 0.016 - I[CY]; }, toe = function (I) { var F = S.foot[I[CX] >= 0 ? 0 : 1]; return Math.min(I[CZ] - (F.z1 - 0.03), 0.04 - I[CY]); };
-      m.shell({ cover: coverShoes(S, { top: 0.034 }), off: shoeOff(0.011), cuts: [sole, toe], paint: function (I) { return sole(I) >= 0 ? W : toe(I) >= 0 ? GI(GOLDD, I) : GI(GOLD, I); }, rim: C.gold2 });
+      var W = hex(0xfaf7f2), sole = function (I) { return 0.016 - I[CY]; }, toeA = function (I) { return I[CZ] - (S.foot[I[CX] >= 0 ? 0 : 1].z1 - 0.03); }, toeB = function (I) { return 0.04 - I[CY]; }, toe = function (I) { return Math.min(toeA(I), toeB(I)); };
+      m.shell({ cover: coverShoes(S, { top: 0.034 }), off: shoeOff(0.011), cuts: [sole, toeA, toeB], paint: function (I) { return sole(I) >= 0 ? W : toe(I) >= 0 ? GI(GOLDD, I) : GI(GOLD, I); }, rim: C.gold2 });
       laces(m, S, W, 3);
       for (var s = 0; s < 2; s++) { var F = S.foot[s], sx = s ? -1 : 1; m.part('foot_' + (s ? 'R' : 'L'), function () { m.ell(0.006, 0.018, 0.016, hex(0xfff3b0), X([F.cx + sx * (F.hw + 0.008), 0.03, F.cz - 0.01], [0, 0, 0]), { nu: 8, nv: 5 }); }); }
     } },
@@ -2323,7 +2515,7 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
 
     // ---------- 머리 ----------
     bunny_band: { slot: 'head', name: '토끼 귀 머리띠', emoji: '🐰', rarity: 1, bone: 'head', make: function (m, D) {
-      var W = hex(0xfffaf4), P = hex(0xffb3cf), hs = headset(D, { r: 0.012, h: 0.01, w: 0.022, th: 0.012, betas: [0, -0.12, -0.25, 0.15, 0.3, 0.45] });
+      var W = hex(0xfffaf4), P = hex(0xffb3cf), hs = headset(D, { r: 0.012, h: 0.01, w: 0.022, th: 0.012, betas: [0, -0.12, -0.25, -0.38, -0.5, -0.62, -0.75, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9] });
       strap(m, D.H, hs.path, 0.022, 0.012, hs.gap, P);
       for (var s = -1; s <= 1; s += 2) { var T = onBand(D, hs, 0.5 - s * 0.1, 0.004, -s * 0.15); m.ell(D.r * 0.18, D.r * 0.62, D.r * 0.1, W, function (p) { return T([p[0], p[1] + D.r * 0.55, p[2]]); }, { nu: 12, nv: 10 }); m.ell(D.r * 0.1, D.r * 0.46, D.r * 0.05, P, function (p) { return T([p[0], p[1] + D.r * 0.55, p[2] + D.r * 0.07]); }, { nu: 10, nv: 8 }); }
     } },
@@ -2373,19 +2565,19 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       m.ell(0.01, 0.01, 0.01, hex(0xffd84f), X([0, t[1] + 0.045, t[2]]), { nu: 8, nv: 5 });
     } },
     unicorn_horn: { slot: 'head', name: '유니콘 뿔', emoji: '🦄', rarity: 2, bone: 'head', make: function (m, D) {
-      var hs = headset(D, { r: 0.012, h: 0.01, w: 0.02, th: 0.012, betas: [0, -0.12, 0.15, 0.3] }), T = onBand(D, hs, 0.5, 0.006, 0);
+      var hs = headset(D, { r: 0.012, h: 0.01, w: 0.02, th: 0.012, betas: [0, -0.12, -0.25, -0.38, -0.5, -0.62, -0.75, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9] }), T = onBand(D, hs, 0.5, 0.006, 0);
       strap(m, D.H, hs.path, 0.02, 0.012, hs.gap, hex(0xffb3dc));
       m.frus(D.r * 0.2, 0.004, D.r * 0.9, function (u, v, P) { return Math.sin(v * 22 + u * TAU) > 0 ? hex(0xfff4c0) : hex(0xffc8e8); }, function (p) { return T([p[0], p[1], p[2]]); }, { nu: 14, nv: 12 });
       for (var s = -1; s <= 1; s += 2) { var T2 = onBand(D, hs, 0.5 - s * 0.16, 0.004, 0); for (var q = 0; q < 5; q++) { var b = q / 5 * TAU; m.ell(0.012, 0.012, 0.007, q % 2 ? hex(0xb9a6ff) : hex(0xff9ccc), function (p) { return T2([p[0] + Math.cos(b) * 0.013, p[1] + Math.sin(b) * 0.013 + 0.01, p[2]]); }, { nu: 6, nv: 4 }); } }
     } },
     devil_horns: { slot: 'head', name: '악마둥이 뿔', emoji: '😈', rarity: 2, bone: 'head', make: function (m, D) {
-      var Rd = hex(0xe8364f), hs = headset(D, { r: 0.012, h: 0.01, w: 0.02, th: 0.012, betas: [0, -0.12, 0.15, 0.3] });
+      var Rd = hex(0xe8364f), hs = headset(D, { r: 0.012, h: 0.01, w: 0.02, th: 0.012, betas: [0, -0.12, -0.25, -0.38, -0.5, -0.62, -0.75, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9] });
       strap(m, D.H, hs.path, 0.02, 0.012, hs.gap, hex(0x3a2440));
       for (var s = -1; s <= 1; s += 2) { var T = onBand(D, hs, 0.5 - s * 0.12, 0.004, -s * 0.5); m.tube(function (t) { return T([s * -0.03 * t * t, D.r * 0.42 * t, 0]); }, function (t) { return D.r * 0.13 * (1 - t) + 0.003; }, Rd, { nv: 10 }); }
     } },
     star_pin: { slot: 'head', name: '별 머리핀', emoji: '🌠', rarity: 1, bone: 'head', make: function (m, D) {
       var cols = [hex(0xffd84f), hex(0xff8ac0), hex(0x7ad8ff)];
-      [[0.25, 0.5, 0.03], [0.42, 0.35, 0.024], [0.18, 0.75, 0.02]].forEach(function (q, k) { var f = hdAt(D, [q[0], q[1]], 0.008); m.flat(starS(q[2], 0.45), cols[k], f.T, { nu: 20 }); });
+      [[0.25, 0.5, 0.03], [0.42, 0.35, 0.024], [0.18, 0.75, 0.02]].forEach(function (q, k) { var f = hdAt(D, [q[0], q[1]], 0.016); m.flat(starS(q[2], 0.45), cols[k], f.T, { nu: 20 }); });
     } },
     frog_hat: { slot: 'head', name: '개구리 모자', emoji: '🐸', rarity: 1, bone: 'head', holes: true, make: function (m, D) {
       var G = hex(0x7ccf5c), y0 = D.top - D.r * 0.6;
@@ -2403,15 +2595,17 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     // ---------- 안경·얼굴 ----------
     butterfly_mask: { slot: 'face', name: '나비 가면', emoji: '🦋', rarity: 2, bone: 'head', make: function (m, D) {
       var P = hex(0xb86bff), P2 = hex(0xff8ac0), y = D.eye + 0.004;
-      for (var s = -1; s <= 1; s += 2) { var x = s * D.r * 0.36, z = D.eyeZ(Math.abs(x)) + 0.012; m.ell(D.r * 0.34, D.r * 0.24, 0.006, P, X([x, y + D.r * 0.05, z], [0, -s * 0.25, s * 0.3]), { nu: 18, nv: 6 }); m.ell(D.r * 0.14, D.r * 0.1, 0.007, hex(0x2a1e3a), X([x, y, z + 0.004], [0, -s * 0.25, 0]), { nu: 14, nv: 5 }); sparkle(m, [x + s * D.r * 0.22, y + D.r * 0.2, z + 0.008], 0.012, P2); }
+      for (var s = -1; s <= 1; s += 2) { var x = s * D.ex, z = D.eyeZ(D.ex) + 0.006; m.ell(D.r * 0.32, D.r * 0.24, 0.006, P, X([x, y + D.r * 0.05, z], [0, s * 0.42, s * 0.3]), { nu: 18, nv: 6 }); m.ell(D.r * 0.14, D.r * 0.1, 0.007, hex(0x2a1e3a), X([x, y, z + 0.004], [0, s * 0.3, 0]), { nu: 14, nv: 5 }); sparkle(m, [x + s * D.r * 0.22, y + D.r * 0.2, z + 0.008], 0.012, P2); }
+      eyeLegs(m, D, D.ex + D.r * 0.26, 0.01, 0.007, P);
     } },
     sport_shades: { slot: 'face', name: '스포츠 고글', emoji: '🥽', rarity: 1, bone: 'head', make: function (m, D) {
       var y = D.eye + 0.004, z = D.eyeZ(0) + 0.02, R = D.r * 0.95;
-      m.surf(function (u, v) { var a = Math.PI * (0.22 + 0.56 * u), hh = (v - 0.5) * D.r * 0.34 * (1 - 0.25 * Math.abs(u - 0.5)); return [Math.cos(a) * R * 0.85, y + hh, z - R * 0.62 + Math.sin(a) * R * 0.62]; }, 24, 3, function (u) { return mix(hex(0xff6a3a), hex(0x8a3aff), u); }, [0, y, D.cz]);
-      for (var s = -1; s <= 1; s += 2) m.seg([s * R * 0.62, y, z - R * 0.3], [s * D.r * 0.98, y + 0.01, D.cz], 0.006, hex(0x23262e), { nu: 5 });
+      m.surf(function (u, v) { var a = Math.PI * (0.22 + 0.56 * u), hh = (v - 0.5) * D.r * 0.34 * (1 - 0.25 * Math.abs(u - 0.5)); if (D.noseT) hh += (1 - v) * Math.max(0, D.noseT + 0.008 - (y - D.r * 0.17)) * Math.exp(-Math.pow(Math.cos(a) * R * 0.85 / 0.045, 2)); return [Math.cos(a) * R * 0.85, y + hh, z - R * 0.62 + Math.sin(a) * R * 0.62]; }, 24, 3, function (u) { return mix(hex(0xff6a3a), hex(0x8a3aff), u); }, [0, y, D.cz]);
+      eyeLegs(m, D, R * 0.66, 0.006, 0.01, hex(0x23262e));
     } },
     clown_nose: { slot: 'face', name: '빨간 코', emoji: '🔴', rarity: 1, bone: 'head', make: function (m, D) {
-      var r = D.r * 0.17; m.ell(r, r, r, hex(0xff3b3b), X([0, D.eye - D.r * 0.22, D.eyeZ(0) + r * 0.7]), { nu: 16, nv: 10 }); m.ell(r * 0.3, r * 0.22, r * 0.2, hex(0xffc0c0), X([-r * 0.35, D.eye - D.r * 0.22 + r * 0.45, D.eyeZ(0) + r * 1.5]), { nu: 8, nv: 5 });
+      var N = D.nosP, r = D.r * 0.17, y = N ? N[0] : D.eye - D.r * 0.22, z = N ? N[1] + r * 0.35 : D.eyeZ(0) + r * 0.7;   // 진짜 코 위에
+      m.ell(r, r, r, hex(0xff3b3b), X([0, y, z]), { nu: 16, nv: 10 }); m.ell(r * 0.3, r * 0.22, r * 0.2, hex(0xffc0c0), X([-r * 0.35, y + r * 0.45, z + r * 0.8]), { nu: 8, nv: 5 });
     } },
     big_frames: { slot: 'face', name: '왕 뿔테 안경', emoji: '🤓', rarity: 1, bone: 'head', make: function (m, D) {
       lensPair(m, D, D.r * 0.27, hex(0x2a2a2a), hex(0xe8f2ff), { th: 0.014 });
@@ -2448,33 +2642,36 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     } },
     hero_mask: { slot: 'face', name: '히어로 가면', emoji: '🦹', rarity: 2, bone: 'head', make: function (m, D) {
       var R = hex(0xe8364f), y = D.eye + 0.004, z = D.eyeZ(0) + 0.008;
-      m.surf(function (u, v) { var x = (u - 0.5) * D.r * 1.6, ax = Math.abs(x), hh = (v - 0.5) * D.r * (0.36 - 0.12 * Math.pow(ax / (D.r * 0.8), 2)); return [x, y + hh + 0.01 * Math.cos(x * 30), D.eyeZ(Math.min(ax, D.r * 0.7)) + 0.01 - Math.max(0, ax - D.r * 0.7) * 0.6]; }, 26, 3, R, [0, y, D.cz]);
-      for (var s = -1; s <= 1; s += 2) m.ell(D.r * 0.12, D.r * 0.09, 0.004, hex(0xfafafa), X([s * D.r * 0.36, y, D.eyeZ(D.r * 0.36) + 0.016]), { nu: 12, nv: 4 });
+      m.surf(function (u, v) { var x = (u - 0.5) * D.r * 1.6, ax = Math.abs(x), hh = (v - 0.5) * D.r * (0.42 - 0.14 * Math.pow(ax / (D.r * 0.8), 2)); if (D.noseT) hh += (1 - v) * Math.max(0, D.noseT + 0.006 - (y - D.r * 0.2)) * Math.exp(-Math.pow(x / 0.045, 2)); return [x, y + hh, D.eyeZ(ax) + 0.01]; }, 30, 3, R, [0, y, D.cz]);
+      for (var s = -1; s <= 1; s += 2) m.ell(D.r * 0.12, D.r * 0.09, 0.004, hex(0xfafafa), X([s * D.ex, y, D.eyeZ(D.ex) + 0.01], [0, s * 0.25, 0]), { nu: 14, nv: 5 });
+      eyeLegs(m, D, D.r * 0.76, 0.004, 0.009, R, { back: 1 });
     } },
 
     // ---------- 목 ----------
     bead_necklace: { slot: 'neck', name: '구슬 목걸이', emoji: '📿', rarity: 1, bone: 'chest', make: function (m, D) {
-      var zc = (D.nzf + D.nzb) / 2, rx = D.nr + 0.016, rz = (D.nzf - D.nzb) / 2 + 0.016, y = D.ny - 0.025, cols = [0xff6fa8, 0xffd84f, 0x7ad8ff, 0xb9a6ff, 0x8be08a].map(hex);
-      for (var k = 0; k < 20; k++) { var a = k / 20 * TAU; m.ell(0.012, 0.012, 0.012, cols[k % 5], X([Math.cos(a) * rx, y - Math.max(0, Math.sin(a)) * 0.022, zc + Math.sin(a) * rz]), { nu: 8, nv: 6 }); }
+      var cols = [0xff6fa8, 0xffd84f, 0x7ad8ff, 0xb9a6ff, 0x8be08a].map(hex);
+      hangRope(m, D, 0.05, 2.4, 0.0045, 0.0045, hex(0xf4ece0));
+      hangSpots(D, 0.05, 2.4, 0.01, -0.0275).forEach(function (H, k) { m.ell(0.0135, 0.0135, 0.0135, cols[k % 5], X(H.p), { nu: 10, nv: 7 }); });
     } },
     heart_locket: { slot: 'neck', name: '하트 목걸이', emoji: '💗', rarity: 2, bone: 'chest', make: function (m, D) {
-      nkRing(m, D, 0.012, SILV, 0.025); pendant(m, D, 0.07, function (p) { m.flat(heartS(0.0019), hex(0xff4f7e), X(p), { nu: 30 }); m.flat(heartS(0.0022), SILV, X([p[0], p[1], p[2] - 0.004]), { nu: 30 }); sparkle(m, [p[0] + 0.015, p[1] + 0.012, p[2] + 0.004], 0.008); });
+      hangRope(m, D, 0.055, 4, 0.0055, 0.005, SILV); pendant(m, D, 0.085, function (p) { m.flat(heartS(0.0019), hex(0xff4f7e), X(p), { nu: 30 }); m.flat(heartS(0.0022), SILV, X([p[0], p[1], p[2] - 0.004]), { nu: 30 }); sparkle(m, [p[0] + 0.015, p[1] + 0.012, p[2] + 0.004], 0.008); });
     } },
     whistle: { slot: 'neck', name: '호루라기', emoji: '📯', rarity: 1, bone: 'chest', make: function (m, D) {
-      nkRing(m, D, 0.01, hex(0xff5a5a), 0.02); pendant(m, D, 0.08, function (p) { m.frus(0.014, 0.014, 0.05, SILV, X([p[0] + 0.02, p[1], p[2] + 0.006], [0, 0, Math.PI / 2]), { nu: 12 }); m.ell(0.02, 0.02, 0.018, SILV, X([p[0] - 0.012, p[1] - 0.004, p[2] + 0.006]), { nu: 12, nv: 8 }); });
+      hangRope(m, D, 0.07, 5, 0.008, 0.005, hex(0xff5a5a)); pendant(m, D, 0.095, function (p) { m.frus(0.014, 0.014, 0.05, SILV, X([p[0] + 0.02, p[1], p[2] + 0.006], [0, 0, Math.PI / 2]), { nu: 12 }); m.ell(0.02, 0.02, 0.018, SILV, X([p[0] - 0.012, p[1] - 0.004, p[2] + 0.006]), { nu: 12, nv: 8 }); });
     } },
     camera_neck: { slot: 'neck', name: '사진기', emoji: '📷', rarity: 2, bone: 'chest', make: function (m, D) {
-      nkRing(m, D, 0.01, hex(0x3a2a20), 0.02); pendant(m, D, 0.1, function (p) { var c = [p[0], p[1], p[2] + 0.018]; m.box(0.05, 0.032, 0.018, 0.3, hex(0x2a2e38), X(c)); m.frus(0.02, 0.02, 0.022, hex(0x1a1c22), X([c[0], c[1], c[2] + 0.016], [Math.PI / 2, 0, 0]), { nu: 16 }); m.ell(0.014, 0.014, 0.004, hex(0x6ab8ff), X([c[0], c[1], c[2] + 0.04]), { nu: 12, nv: 4 }); m.box(0.01, 0.006, 0.006, 0.4, hex(0xff5a5a), X([c[0] + 0.035, c[1] + 0.034, c[2]])); });
+      hangRope(m, D, 0.075, 4, 0.009, 0.005, hex(0x3a2a20)); pendant(m, D, 0.115, function (p) { var c = [p[0], p[1], p[2] + 0.018]; m.box(0.05, 0.032, 0.018, 0.3, hex(0x2a2e38), X(c)); m.frus(0.02, 0.02, 0.022, hex(0x1a1c22), X([c[0], c[1], c[2] + 0.016], [Math.PI / 2, 0, 0]), { nu: 16 }); m.ell(0.014, 0.014, 0.004, hex(0x6ab8ff), X([c[0], c[1], c[2] + 0.04]), { nu: 12, nv: 4 }); m.box(0.01, 0.006, 0.006, 0.4, hex(0xff5a5a), X([c[0] + 0.035, c[1] + 0.034, c[2]])); });
     } },
     towel_scarf: { slot: 'neck', name: '노란 목도리', emoji: '🧣', rarity: 1, bone: 'chest', make: function (m, D) {
-      var Y = hex(0xffc93a), Y2 = hex(0xe8a51a), zc = (D.nzf + D.nzb) / 2;
-      m.ring(D.nr + 0.02, (D.nzf - D.nzb) / 2 + 0.02, 0.026, function (u, v, P) { return Math.sin(P[1] * 300) > 0.6 ? Y2 : Y; }, X([0, D.ny - 0.03, zc]), { nu: 32, nv: 8 });
-      m.ribbon(function (t) { return [0.04 + 0.01 * t, D.ny - 0.04 - 0.12 * t, D.nzf + 0.03 + 0.01 * Math.sin(t * 3)]; }, [0, 0.1, 1], 0.05, Y, { nv: 10 });
+      var Y = hex(0xffc93a), Y2 = hex(0xe8a51a), r = neckRing(m, D, 0.036, [Y, Y2, Y, Y2, Y, Y2, Y, Y2]);
+      scarfTail(m, D, r.Rx * 0.42, 0.13, 0.05, [Y, Y2, Y, Y2, Y], { fringe: Y2 });
     } },
     star_bowtie: { slot: 'neck', name: '별 나비넥타이', emoji: '🎀', rarity: 1, bone: 'chest', make: function (m, D) {
-      var B = hex(0x3c7bf0), y = D.ny - 0.03, z = D.nzf + 0.015;
-      for (var s = -1; s <= 1; s += 2) m.ell(0.04, 0.026, 0.012, B, X([s * 0.035, y, z], [0, 0, s * 0.2]), { nu: 12, nv: 8 });
-      m.flat(starS(0.018, 0.45), C.yellow, X([0, y, z + 0.012]), { nu: 20 });
+      var B = hex(0x3c7bf0), f = D.NK.front(D.ny - 0.03, 0.018), y = f[1], z = f[2];
+      hangRope(m, D, 0.018, 2, 0.013, 0.007, hex(0x2a5cc0));
+      for (var s = -1; s <= 1; s += 2) m.frus(0.012, 0.05, 0.07, B, X([s * 0.008, y, z], [0, 0, -s * Math.PI / 2], [1, 1, 0.45]));
+      m.ell(0.018, 0.02, 0.014, hex(0x2a5cc0), X([0, y, z + 0.003]), { nu: 10, nv: 6 });
+      m.flat(starS(0.022, 0.45), C.yellow, X([0, y, z + 0.02]), { nu: 20 });
     } },
 
     // ---------- 등 ----------
@@ -2483,7 +2680,7 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       m.ell(0.12 * k, 0.12 * k, 0.06 * k, B, X([0, y, z]), { nu: 18, nv: 10 });
       for (var s = -1; s <= 1; s += 2) { m.ell(0.04 * k, 0.04 * k, 0.025 * k, B, X([s * 0.085 * k, y + 0.1 * k, z]), { nu: 10, nv: 6 }); m.ell(0.012, 0.012, 0.006, hex(0x222222), X([s * 0.035 * k, y + 0.03 * k, z - 0.058 * k]), { nu: 6, nv: 4 }); }
       m.ell(0.04 * k, 0.03 * k, 0.02 * k, hex(0xf4d6b0), X([0, y - 0.015 * k, z - 0.055 * k]), { nu: 10, nv: 6 }); m.ell(0.012, 0.009, 0.006, hex(0x222222), X([0, y - 0.005 * k, z - 0.075 * k]), { nu: 6, nv: 4 });
-      for (var s2 = -1; s2 <= 1; s2 += 2) { var top = [s2 * 0.085 * k, D.ny - 0.035, (D.nzb + D.nzf) / 2], back = [s2 * 0.075 * k, y + 0.07 * k, z + 0.02], front = [s2 * 0.09 * k, D.ny - 0.075, D.nzf + 0.012]; m.seg(back, top, 0.012, hex(0xa06c3a), { flat: 1.6 }); m.seg(top, front, 0.012, hex(0xa06c3a), { flat: 1.6 }); }
+      for (var s2 = -1; s2 <= 1; s2 += 2) { overStrap(m, D, s2, 0.095 * k, 0.014, hex(0xa06c3a)); }
     } },
     fairy_wings: { slot: 'back', name: '요정 날개', emoji: '🧚', rarity: 2, bone: 'chest', make: function (m, D) {
       var y = D.ch + 0.04, z = D.bz - 0.03, col = function (u, v) { return mix(hex(0xc8f0ff), hex(0xffc8f0), v); };
@@ -2586,8 +2783,8 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     } },
     star_tee: { slot: 'top', name: '별 티셔츠', emoji: '⭐', rarity: 1, bone: 'chest', make: function (m, D, S) {
       var B = hex(0x3a6ae0), Y = hex(0xffd84f), yc = S.chestY - 0.01, st = starS(0.05, 0.45);
-      var star = function (I) { var x = I[CX], y = I[CY] - yc, a = Math.atan2(y, x), r = Math.hypot(x, y), sp = st((a - Math.PI / 2) / TAU + 1); return Math.hypot(sp[0], sp[1]) - r; }, front = function (I) { return I[CNZ] - 0.3; };
-      m.shell({ cover: coverTop(S, { sleeve: 0.62 }), off: 0.009, cuts: [star, front], paint: function (I) { return !isArm(I) && front(I) >= 0 && star(I) >= 0 ? Y : B; }, rim: hex(0x2a4ab0) });
+      m.shell({ cover: coverTop(S, { sleeve: 0.62 }), off: 0.009, cuts: [], paint: function () { return B; }, rim: hex(0x2a4ab0) });
+      decal(m, S, 0, yc, st, Y, 0.013, 40);
     } },
     santa_coat: { slot: 'top', name: '산타 옷', emoji: '🎅', rarity: 2, bone: 'chest', make: function (m, D, S) {
       var R = hex(0xd8303a), W = hex(0xfdfdf8), K = hex(0x2a2a2a), hem = S.hipY + 0.004;
@@ -2641,14 +2838,14 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       laces(m, S, W, 3);
     } },
     high_tops: { slot: 'shoes', name: '하이탑 운동화', emoji: '🏀', rarity: 1, bone: 'foot_L', make: function (m, D, S) {
-      var R = hex(0x2a2a34), W = hex(0xfafafa), sole = function (I) { return 0.016 - I[CY]; }, toe = function (I) { var F = S.foot[I[CX] >= 0 ? 0 : 1]; return Math.min(I[CZ] - (F.z1 - 0.03), 0.038 - I[CY]); };
-      m.shell({ cover: coverShoes(S, { top: 0.065 }), off: shoeOff(0.012), cuts: [sole, toe], paint: function (I) { return sole(I) >= 0 || toe(I) >= 0 ? W : R; }, rim: hex(0xe8364f) });
-      laces(m, S, W, 4);
+      var R = hex(0x2a2a34), W = hex(0xfafafa), sole = function (I) { return 0.016 - I[CY]; }, toeA = function (I) { return I[CZ] - (S.foot[I[CX] >= 0 ? 0 : 1].z1 - 0.03); }, toeB = function (I) { return 0.038 - I[CY]; }, toe = function (I) { return Math.min(toeA(I), toeB(I)); };
+      m.shell({ cover: coverShoes(S, { top: 0.065 }), off: shoeOff(0.012), cuts: [sole, toeA, toeB], paint: function (I) { return sole(I) >= 0 || toe(I) >= 0 ? W : R; }, rim: hex(0xe8364f) });
+      laces(m, S, W, 4, 0.065);
     } },
     shiny_shoes: { slot: 'shoes', name: '반짝 구두', emoji: '👞', rarity: 2, bone: 'foot_L', make: function (m, D, S) {
       var sole = function (I) { return 0.012 - I[CY]; };
       m.shell({ cover: coverShoes(S, { top: 0.024 }), off: shoeOff(0.01), cuts: [sole], paint: function (I) { return sole(I) >= 0 ? hex(0x3a2a20) : hex(0xd8304a); }, rim: hex(0xa01a2a) });
-      for (var s = 0; s < 2; s++) { var F = S.foot[s]; m.part('foot_' + (s ? 'R' : 'L'), function () { m.flat(heartS(0.0011), hex(0xfff0f4), X([F.cx, 0.034, F.z1 - 0.03], [-0.6, 0, 0]), { nu: 20 }); }); }
+      for (var s = 0; s < 2; s++) (function (Q) { m.part('foot_' + (s ? 'R' : 'L'), function () { m.flat(heartS(0.0011), hex(0xfff0f4), X([Q.x, Q.y + Q.ny * 0.0135, Q.z + Q.nz * 0.0135], [-Math.atan2(Q.ny, Q.nz), 0, 0]), { nu: 20 }); }); })(instep(S, s, 0.024, 0.024));
     } },
     star_sneakers: { slot: 'shoes', name: '별 운동화', emoji: '🌟', rarity: 2, bone: 'foot_L', make: function (m, D, S) {
       var W = hex(0xf7f5f0), P = hex(0xb86bff), sole = function (I) { return 0.016 - I[CY]; };
@@ -2721,6 +2918,7 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
   Object.keys(ITEMS).forEach(function (id) { if (id.charAt(0) === '_') return; var t = ITEMS[id]; CATALOG[id] = { id: id, slot: t.slot, name: t.name, emoji: t.emoji, rarity: t.rarity, bone: t.bone, upright: t.slot === 'hand', skin: !!BODY_SLOTS[t.slot], only: t.only || undefined }; });   // only: 그 게임 상자에서만 나옴(예: 'pyramid')
   window.ITEMS3D = {
     CATALOG: CATALOG,
+    neckProf: neckProf,
     // 옷장 칸 순서(2026-11-19: 9자리). 2D 그림 겹치는 순서는 LAYER2D
     SLOTS: [['head', '머리'], ['face', '안경'], ['neck', '목'], ['top', '윗옷'], ['pants', '바지'], ['shoes', '신발'], ['wrist', '팔찌'], ['back', '등'], ['hand', '손']],
     // 2D 그림(하트 특공대·옷장 아이콘) 겹치는 순서: 등(몸 뒤) → 몸 → 등의 몸 앞 부분 → 아래 목록 → (멜빵바지 가슴판 'over'는 윗옷 다음)
@@ -2739,11 +2937,13 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       var Dm = dims(A || {});
       if (BODY_SLOTS[t.slot]) {
         if (!o || !o.body) return null;
-        S = prepBody(o.body); S.H = A && A.hball ? { c: [0, A.hball[0], A.hball[1]], r: A.hball[2] } : { c: [0, Dm.hy, Dm.cz], r: Dm.r }; Dm.S = S;   // hball: 윗옷 목둘레를 자르는 머리 공(원래 모습은 머리가 납작해서 공을 위로 — orig_rig.js)
+        S = prepBody(o.body); S.H = A && A.hball ? { c: [0, A.hball[0], A.hball[1]], r: A.hball[2] } : { c: [0, Dm.hy, Dm.cz], r: Math.min(Dm.r, (Dm.hy - S.neckY + 0.047) / 0.92) }; Dm.S = S;   // 공 밑이 목선보다 3.5cm 넘게 내려가면 줄임(사자·여우·햄스터: 머리 공이 등·어깨를 훤히 파냈음)
+          // hball: 윗옷 목둘레를 자르는 머리 공(원래 모습은 머리가 납작해서 공을 위로 — orig_rig.js)
       }
       var m = new M(o && o.raw, S);
       // 덮어쓰는 모자: 머리 가운데 앞뒤(cz)를 잰 머리 가운데로(예전 값 face_z − head_r는 머리가 넓은 동물에서 3~8cm 뒤라 이마가 모자 앞을 뚫었다)
       if (t.holes && Dm.H.measured) { var Dh = {}; for (var kk in Dm) Dh[kk] = Dm[kk]; Dh.cz = Dm.H.c[2]; Dm = Dh; }
+      if (t.slot === 'back') { Dm.bz = Math.min(Dm.bz, Dm.NK.zc - Dm.NK.R(-Math.PI / 2, Dm.ch + 0.04)) - 0.014; Dm.nzb -= 0.01; }   // 등에 메는 것은 윗옷 두께만큼 뒤로(후드티·조끼가 망토·가방을 뚫고 나오지 않게)
       t.make(m, Dm, S);
       // 손에 드는 것: 쥔 자리를 가운데로 조금 크게(2026-11-25 선생님: "손에 든 것이 좀 작다, 약간씩만 키우면") — 아이템마다 hs로 바꿈
       if (t.slot === 'hand') { var hk = t.hs === undefined ? 1.2 : t.hs, hp = Dm.hand; if (hk !== 1) for (var q = 0; q < m.p.length; q += 3) for (var c3 = 0; c3 < 3; c3++) m.p[q + c3] = hp[c3] + (m.p[q + c3] - hp[c3]) * hk; }
