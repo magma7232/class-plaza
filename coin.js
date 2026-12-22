@@ -92,6 +92,7 @@
     else if (o.k === "plq") { if (s.c >= CFG.PLQ_COST) s.c -= CFG.PLQ_COST; } // 집 간판 뽑기(2026-12-03 선생님: 코인 12개)
     else if (o.k === "hse") { if (s.c >= CFG.HSE) s.c -= CFG.HSE; } // 집 모양 뽑기(2026-12-03 선생님: 코인 20개)
     else if (o.k === "hid") { s.c += CFG.HID; } // 그림자 금고 성공 코인(2026-12-06, 서버는 그 월드를 성공으로 적었을 때 한 번만 줌)
+    else if (o.k === "wish") { if (s.c >= 1) s.c--; } // 분수에 코인 던지기(2026-12-22, wish.js): 1개 — 톱을 이미 받았으면 서버가 안 빼고 답의 숫자로 맞춰짐
     return s;
   }
   function recompute() {
@@ -161,7 +162,7 @@
         box.ops = box.ops.filter(function (o) { return o.id !== m.ack; });
         saveBox();
         recompute();
-        if (cb) cb({ ok: !!m.ok, free: !!m.free, got: m.got | 0, plq: m.plq || null, pg: m.pg | 0 });
+        if (cb) cb({ ok: !!m.ok, free: !!m.free, got: m.got | 0, plq: m.plq || null, pg: m.pg | 0, wish: m.wish || null });
       } else recompute();
       if (m.why === "give" && m.n) { gift += m.n | 0; try { NET.cloud.send({ t: "cseen" }); } catch (e) {} } // 받았다고 알림(서버가 다음 접속 때 또 알려 주지 않게)
       draw(true);

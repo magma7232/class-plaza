@@ -579,7 +579,8 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       },
       // 손: 오른손 손목(hand_r)에서 손끝 쪽(hand_r_dir)으로 조금 간 곳 = 손에 쥐는 자리
       hand: (function () { var h = A.hand_r || [-0.3, 0.32, 0.0], d = A.hand_r_dir || [-0.8, -0.6, 0]; return [h[0] + d[0] * 0.045, h[1] + d[1] * 0.045, h[2] + d[2] * 0.045 + 0.02]; })(),
-      H: headModel(A, r, top, cz)
+      H: headModel(A, r, top, cz),
+      muz: A.muz || null   // 주둥이·코 공 [[x, y, z, rx, ry, rz], …](원래 모습만 — 잰 머리 모양 hprof에 주둥이가 안 들어 있어서, 마스크가 주둥이를 덮게)
     };
   }
   // ---- 머리 모양(2026-11-25): head_measure.mjs가 잰 머리 타원체(hfit)·방향마다 겉면 거리(hprof)·귀(ears) ----
@@ -2414,6 +2415,36 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     } },
     big_frames: { slot: 'face', name: '왕 뿔테 안경', emoji: '🤓', rarity: 1, bone: 'head', make: function (m, D) {
       lensPair(m, D, D.r * 0.27, hex(0x2a2a2a), hex(0xe8f2ff), { th: 0.014 });
+    } },
+    // 마스크(2026-12-22 선생님: "미세먼지가 심해서 다들 강제로 마스크를 … 마스크도 하나의 도구로"): 코·입을 덮는 흰 마스크 + 머리 뒤로 두르는 끈.
+    // 잰 머리 겉면(H)을 따라 뜨고, 원래 모습은 주둥이 공(D.muz)까지 덮음. 광장 미세먼지 날씨에는 모두 이것을 씀(plaza_weather.js)
+    dust_mask: { slot: 'face', name: '마스크', emoji: '😷', rarity: 1, bone: 'head', make: function (m, D) {
+      var H = D.H, c = H.c, MZ = D.muz;
+      function hitMuz(d) {   // 머리 가운데에서 d 방향으로 주둥이 공 겉면까지(안 맞으면 0)
+        var best = 0;
+        (MZ || []).forEach(function (E) {   // 주둥이·코 공 여러 개 [x, y, z, rx, ry, rz]
+          var ox = (c[0] - E[0]) / E[3], oy = (c[1] - E[1]) / E[4], oz = (c[2] - E[2]) / E[5], dx = d[0] / E[3], dy = d[1] / E[4], dz = d[2] / E[5];
+          var a = dx * dx + dy * dy + dz * dz, b = 2 * (ox * dx + oy * dy + oz * dz), q = ox * ox + oy * oy + oz * oz - 1, k = b * b - 4 * a * q;
+          if (k >= 0) best = Math.max(best, (-b + Math.sqrt(k)) / (2 * a));
+        });
+        return best;
+      }
+      function Rm(el, az) { var d = H.dir(el, az); return Math.max(H.R(d), hitMuz(d)); }
+      function Rs(el, az) { var b = 0; for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) b = Math.max(b, Rm(el + i * 0.07, az + j * 0.09)); return b; }   // 이웃 중 큰 값(주둥이 가장자리에서 마스크가 얼굴 속으로 안 들어가게)
+      // 높이(y)로 위·아래 끝을 정함: 높이각만 쓰면 주둥이가 긴 동물(여우)은 겉면이 멀어서 마스크가 턱 밑으로 내려갔다
+      function elAt(ty, az) { var el = 0; for (var k = 0; k < 6; k++) el = Math.max(-0.68, Math.asin(Math.max(-0.99, Math.min(0.99, (ty - c[1]) / Rs(el, az))))); return el; }
+      var yT = D.eye - D.r * 0.12, yB = yT - D.r * 0.66, A = 1.2;
+      var W = hex(0xf4f8fc), P = hex(0xd3dfec), E = hex(0xb9d0ea);
+      var NU = 22, NV = 9, G = [], TB = [];   // 겉면 거리를 미리 재 둠(surf가 같은 점을 여러 번 물음)
+      for (var i = 0; i <= NU; i++) { var u0 = i / NU, az0 = Math.PI / 2 + (u0 - 0.5) * 2 * A, q = Math.pow(2 * u0 - 1, 2); TB.push([elAt(yT - D.r * 0.12 * q, az0), elAt(yB + D.r * 0.08 * q, az0)]); }
+      for (var j = 0; j <= NV; j++) for (i = 0; i <= NU; i++) { var u = i / NU, v = j / NV, az = Math.PI / 2 + (u - 0.5) * 2 * A, el = TB[i][0] + v * (TB[i][1] - TB[i][0]); G.push([el, az, Rs(el, az)]); }
+      m.surf(function (u, v) {
+        var i = Math.round(u * NU), j = Math.round(v * NV), g = G[j * (NU + 1) + i], d = H.dir(g[0], g[1]), r = g[2] + 0.011 + 0.014 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v);
+        return [c[0] + d[0] * r, c[1] + d[1] * r, c[2] + d[2] * r];
+      }, NU, NV, function (u, v) { return v < 0.09 || v > 0.92 || u < 0.05 || u > 0.95 ? E : Math.abs(v - 0.36) < 0.05 || Math.abs(v - 0.64) < 0.05 ? P : W; }, c);
+      // 끈: 마스크 양옆에서 머리 뒤로
+      var elS = (TB[0][0] + TB[0][1]) / 2, a0 = Math.PI / 2 + A * 0.98, a1 = Math.PI / 2 - A * 0.98 + TAU;
+      strap(m, H, function (u) { return [elS, a0 + (a1 - a0) * u]; }, 0.016, 0.007, 0.004, hex(0xcfdbe8), { nu: 30, nv: 6 });
     } },
     hero_mask: { slot: 'face', name: '히어로 가면', emoji: '🦹', rarity: 2, bone: 'head', make: function (m, D) {
       var R = hex(0xe8364f), y = D.eye + 0.004, z = D.eyeZ(0) + 0.008;

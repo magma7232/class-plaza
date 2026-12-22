@@ -417,7 +417,7 @@
     { key: "island", name: "하트섬 원정대", emoji: "😈", goal: "그림자 악마둥이를 찾아가요! (친구 6명까지)", ext: "games/island.html", wid: "island", color: 0xff7ab8 },   // 마지막 보스(2026-11-24, 하트섬원정대/)
     { key: "starlight", name: "하트별 구조대", emoji: "🚀", goal: "꺼진 하트별을 다시 켜자! 로봇을 피해 카드 조각을 모아 5층 하트별 스위치까지 (친구 4명까지)", ext: "games/starlight.html", wid: "starlight", color: 0xff8fb7 },   // 시계탑 문(옛 별빛 정거장 탈출, 별빛정거장/). 2026-12-03 사랑둥이 방탈출은 없앰(선생님) → 고르기 창 없이 바로
     { key: "cards", name: "하트 카드 대결", emoji: "🃏", goal: "카드로 하트 친구들을 불러 상대 왕 탑을 꽃밭으로 바꿔요! (컴퓨터 또는 친구 1명)", ext: "games/cards.html", wid: "cards", color: 0xff6fa5 },   // 놀이터 맞은편 카드 문(2026-12-11, 카드대결/). 승부의 방 = 칠교판 놀이(2026-12-20, 컴퓨터 1~5단계를 모두 이기면)
-    { key: "farm", name: "비밀 텃밭", emoji: "🌱", goal: "톱 하나로 시작해요! 나무를 베고 밭을 일궈 방울토마토·감자·고구마를 키워요", ext: "games/farm.html", wid: "farm", color: 0x7fdc6a },   // 풍차 남쪽 통나무 아치 문(2026-12-19, 텃밭/)
+    { key: "farm", name: "비밀 텃밭", emoji: "🌱", goal: "산신령의 톱과 씨앗 2개로 시작해요! 나무를 베고 밭을 일궈 감자·고구마를 키워요", ext: "games/farm.html", wid: "farm", color: 0x7fdc6a },   // 광장 남쪽 숲 앞 통나무 아치 문(2026-12-19, 텃밭/ · 2026-12-22 풍차 남쪽에서 옮김, 씨앗 2개 입장권 wish.js)
   ];
   // 광장 옷 → 피라미드 꾸미기(피라미드는 자기 꾸미기 14가지만 입힘). 거꾸로(피라미드 → 광장)는 games/uriban_bridge.js
   var PYR_ACC = { bow: "ribbon", flower_crown: "flower", sunglasses: "glasses", cat_ears: "cat", magician_hat: "magic", grad_cap: "grad", star_antenna: "antenna", egg_hat: "egg", pharaoh_nemes: "nemes", halo: "halo", kinball_hat: "minikin", backpack_mint: "backpack", cape_red: "cape", butterfly_wings: "butterfly" };
@@ -655,6 +655,7 @@
     var card = document.getElementById("card");
     if (!card || !card.hidden) return false;
     dAsk = best;
+    if (best.key === "farm" && !isTeacher() && window.PLAZA_WISH && !PLAZA_WISH.ticket()) { farmNote(G, best); return true; }   // 2026-12-22: 씨앗 2개가 있어야 비밀 텃밭(wish.js)
     var btns = [
       {
         label: "아니요",
@@ -686,6 +687,15 @@
       },
     ]), function () { var T = dAsk; dAsk = null; dSkip = T; G.fns.$i(); }));
     return true;
+  }
+  // 비밀 텃밭 입장권(2026-12-22): 대왕 사과를 잘라 씨앗 2개(씨감자·고구마 순)를 얻어야 들어감. 할 일 세 줄(한 것은 ✔)
+  function farmNote(G, T) {
+    var st = PLAZA_WISH.steps(), row = function (done, n, t) {
+      return '<div style="display:flex;gap:8px;align-items:center;margin:6px 0;font-weight:800;color:' + (done ? "#2f9e44" : "#3b4a5f") + '"><span style="flex:none;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;background:' + (done ? "#40c057" : "#f59f00") + '">' + (done ? "✔" : n) + "</span><span>" + t + "</span></div>";
+    };
+    G.fns.sa(T.emoji + " " + T.name, "씨앗이 있어야 들어갈 수 있어요",
+      '<div style="text-align:left;display:inline-block">' + row(st.coin, 1, "광장 분수에 코인을 던져요") + row(st.saw, 2, "산신령에게 톱을 받아요") + row(st.cut, 3, "톱으로 우리 집 옆 대왕 사과를 잘라 씨앗 2개를 얻어요") + "</div>",
+      [{ label: "알겠어요", main: true, fn: function () { var A = dAsk; dAsk = null; dSkip = A; G.fns.$i(); } }]);
   }
   function closeAsk(G) {
     if (!ask) return;

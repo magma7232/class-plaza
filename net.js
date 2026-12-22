@@ -566,6 +566,8 @@
   NET.onCloud = function (m) {
     if (window.PLAZA_COIN) { try { PLAZA_COIN.onCloud(m); } catch (e) {} } // 사과 코인(coin.js): hi·coin·coinon·coins
     if (window.PLAZA_MAIL) { try { PLAZA_MAIL.onCloud(m); } catch (e) {} } // 우체통(mail.js, 2026-12-17): hi·mnew·mlist·inbox·mpost·msend·coins
+    if (window.PLAZA_WISH) { try { PLAZA_WISH.onCloud(m); } catch (e) {} } // 분수 코인·산신령·대왕 사과(wish.js, 2026-12-22): hi.wish
+    if (window.PLAZA_WX) { try { PLAZA_WX.onCloud(m); } catch (e) {} } // 광장 날씨(plaza_weather.js, 2026-12-22): hi.wx · wx
     switch (m.t) {
       case "err":
         NET.cloud.close();
@@ -597,6 +599,7 @@
         NET.recallLeft = m.recall || 0;
         NET.fr3d = m.fr3d !== false; // 옛 서버(칸 없음)는 켬 — 그래도 친구 모습(lk)이 안 오니 모두 구슬 캐릭터
         NET.frz = !!m.frz; // 얼음(2026-11-30, 옛 서버는 칸 없음 = 얼음 아님)
+        NET.wx = typeof m.wx === "string" ? m.wx : null; // 광장 날씨(2026-12-22): 광장 그림(plaza_weather.js)이 늦게 오면 이것을 읽음
         NET.frzLeft = m.frz && m.frzLeft > 0 ? m.frzLeft : 0; // 저절로 풀리기까지 남은 ms(2026-12-01, 옛 서버는 없음)
         NET.frzKnown = "frz" in m;
         if (m.fresh && m.role === "student") NET.forgetName(NET.name); // 학생 명단(2026-12-06): 명단에 처음 오른 이름 → 이 기기에 남은 같은 이름의 옛 기록(지운 학생)을 지움
@@ -844,6 +847,7 @@
   NET.forgetName = function (name, to) {
     if (!name) return;
     var room = String(NET.room || ""), w0 = room + "|" + name, w1 = to ? room + "|" + to : "";
+    if (window.PLAZA_WISH && PLAZA_WISH.forget) { try { PLAZA_WISH.forget(w0, w1); } catch (e) {} } // 분수 코인·톱·대왕 사과 기록(wish.js, 2026-12-22)
     try {
       var cq = JSON.parse(localStorage.getItem("plaza.coinQ") || "null"); // 아직 서버 답을 못 받은 사과 코인 편지(coin.js)
       if (cq && Array.isArray(cq.ops)) {
@@ -880,6 +884,10 @@
       if (po && typeof po === "object" && po[w0]) { if (to) po[w1] = 1; delete po[w0]; localStorage.setItem("plaza.pwo", JSON.stringify(po)); }
       var ps = JSON.parse(localStorage.getItem("plaza.pow.seen") || "null");
       if (ps && typeof ps === "object" && ps[w0]) { if (to && !ps[w1]) ps[w1] = ps[w0]; delete ps[w0]; localStorage.setItem("plaza.pow.seen", JSON.stringify(ps)); }
+      // 비밀 텃밭 이어 하기 저장(2026-12-22, 텃밭/src/persist.js): 이름마다 farm.save@이름 — 고치면 새 이름으로, 지우면 지움
+      var fv = localStorage.getItem("farm.save@" + name);
+      if (fv != null) { if (to && localStorage.getItem("farm.save@" + to) == null) localStorage.setItem("farm.save@" + to, fv); localStorage.removeItem("farm.save@" + name); }
+      localStorage.removeItem("farm.wipe@" + name);
     } catch (e) {}
   };
 

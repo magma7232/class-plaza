@@ -106,6 +106,7 @@
     freeze(false);
     var why = m.why === "ren" && m.to ? "ren" : m.why === "swap" ? "swap" : "del";
     var me0 = q.get("name") || "";
+    try { window.dispatchEvent(new CustomEvent("plaza-removed", { detail: { why: why, to: m.to } })); } catch (e) {} // 게임이 마지막으로 저장하고 멈추게(비밀 텃밭 persist.js) — 아래에서 그 저장을 새 이름으로 옮김
     try {
       var cur = localStorage.getItem("uriban-name") || "";
       if (why === "del" && (!me0 || cur === me0)) localStorage.removeItem("uriban-name");
@@ -125,6 +126,10 @@
         if (pu && pu.who === w0) { if (w1) { pu.who = w1; localStorage.setItem("plaza.pow.u", JSON.stringify(pu)); } else localStorage.removeItem("plaza.pow.u"); }
         var ps = JSON.parse(localStorage.getItem("plaza.pow.seen") || "null");
         if (ps && typeof ps === "object" && ps[w0]) { if (w1 && !ps[w1]) ps[w1] = ps[w0]; delete ps[w0]; localStorage.setItem("plaza.pow.seen", JSON.stringify(ps)); }
+        // 비밀 텃밭 이어 하기 저장(2026-12-22, 텃밭/src/persist.js): 이름을 고치면 새 이름으로, 지우면 지움(같은 이름의 새 학생에게 남지 않게)
+        var fk = "farm.save@" + me0, fv = localStorage.getItem(fk);
+        if (fv != null) { if (why === "ren" && localStorage.getItem("farm.save@" + String(m.to).slice(0, 10)) == null) localStorage.setItem("farm.save@" + String(m.to).slice(0, 10), fv); localStorage.removeItem(fk); }
+        localStorage.removeItem("farm.wipe@" + me0);
       }
     } catch (e) {}
     if (blocked) return;
@@ -203,6 +208,7 @@
       else if (m.t === "pwopen" && m.v != null && !("ok" in m)) pwoSet(m.v);
       else if (m.t === "removed") removed(m); // 학생 명단(2026-12-06): 선생님이 내 이름을 지움·고침·집을 바꿈
       else if (m.t === "hid") { try { window.dispatchEvent(new CustomEvent("plaza-hid", { detail: m })); } catch (e) {} } // 그림자 금고(히든 방, games/hidden.html) 서버 답
+      else if (m.t === "farm") { try { window.dispatchEvent(new CustomEvent("plaza-farm", { detail: m })); } catch (e) {} } // 비밀 텃밭 이어 하기 사본(games/farm.html, 2026-12-22) 서버 답
     };
     // 선생님이 열어 준 펫·꼬리: powers.js teacherOpen()이 읽는 기기 기억 plaza.pwo {반|이름: 1}
     function pwoSet(v) {
@@ -384,10 +390,21 @@
   });
 
   // ---------- 4) '광장으로' 버튼 ----------
-  if (q.get("from") !== "plaza" || !q.get("back")) return;
-  var back = backTarget().toString();
+  // 2026-12-22 선생님: "선생님 전용 창이 게임 속에 있는데 이게 계속 화면을 가려"
+  //  → 선생님 기기는 🏠·⛶·👩‍🏫 세 단추 대신 화면 가장자리에 붙은 작은 탭(#plazaTeach) 하나. 누르면 바로 가기 창(10번)이 열리고
+  //    그 창 맨 위에 「🏠 광장으로」「⛶ 전체 화면」. 창은 바깥을 누르거나 바로 가기를 고르면 닫힘. 저절로 열리지 않음.
+  //  → 학생 기기의 '🏠 광장으로'는 처음 8초만 글자, 그다음은 작은 🏠 동그라미(누르면 '한 번 더 누르면 광장으로'로 펼쳐짐)
+  var teach = !!(window.PLAZA_TEACHER && window.PLAZA_TEACHER());
+  var fromPlaza = q.get("from") === "plaza" && !!q.get("back");
   var pos = (me && me.getAttribute("data-pos")) || "top-center";
-  if (pos === "none") return; // 게임에 자기 '광장으로' 단추가 있으면(새 게임 4개: ?back= 주소로 만든 단추) 두 개가 되지 않게
+  if (!teach) {
+    if (!fromPlaza) return;
+    if (pos === "none") return; // 게임에 자기 '광장으로' 단추가 있으면(새 게임 4개: ?back= 주소로 만든 단추) 두 개가 되지 않게
+  }
+  // 선생님 탭: 게임에 자기 '광장으로'가 있거나(data-pos none) 광장에서 오지 않았으면 탭에 🏠 줄이 없음
+  var hasBack = fromPlaza && pos !== "none";
+  if (pos === "none") pos = "left-middle";
+  var back = hasBack ? backTarget().toString() : "";
   var P = {
     "top-left": "top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));",
     "top-center": "top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);",
@@ -398,6 +415,18 @@
     "left-middle": "top:38%;left:calc(8px + env(safe-area-inset-left,0px));",
     "right-middle": "top:38%;right:calc(8px + env(safe-area-inset-right,0px));",
   };
+  // 선생님 탭 자리: 그 게임의 '광장으로' 자리와 같은 쪽 가장자리에 딱 붙임
+  var TP = {
+    "top-left": "top:calc(8px + env(safe-area-inset-top,0px));left:0;",
+    "top-center": "top:0;left:50%;transform:translateX(-50%);",
+    "top-right": "top:calc(8px + env(safe-area-inset-top,0px));right:0;",
+    "bottom-left": "bottom:calc(8px + env(safe-area-inset-bottom,0px));left:0;",
+    "bottom-center": "bottom:0;left:50%;transform:translateX(-50%);",
+    "bottom-right": "bottom:calc(8px + env(safe-area-inset-bottom,0px));right:0;",
+    "left-middle": "top:38%;left:0;",
+    "right-middle": "top:38%;right:0;",
+  };
+  var TAB = /center/.test(pos) ? (/^bottom/.test(pos) ? "edgeB" : "edgeT") : /right/.test(pos) ? "sideR" : "sideL";
   var css = document.createElement("style");
   css.textContent =
     "#plazaBack{position:fixed;" + (P[pos] || P["top-center"]) +
@@ -405,20 +434,45 @@
     "padding:9px 14px;border-radius:999px;border:2px solid rgba(255,255,255,.9);background:rgba(47,140,255,.92);color:#fff;" +
     "box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;white-space:nowrap}" +
     "#plazaBack.ask{background:rgba(214,51,108,.95)}" +
+    "#plazaBack.mini{width:38px;height:38px;padding:0;font-size:19px;display:flex;align-items:center;justify-content:center}" +
+    // 선생님 탭: 화면 가장자리에 붙은 작은 손잡이(살짝 비침, 누르기 쉬운 크기만)
+    "#plazaTeach.ptab{position:fixed;" + (TP[pos] || TP["left-middle"]) + "z-index:2147483000;opacity:.8;padding:0;display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1;" +
+    "border:2px solid rgba(255,255,255,.9);background:rgba(112,72,232,.94);color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}" +
+    "#plazaTeach.ptab.sideL{width:30px;height:44px;border-radius:0 14px 14px 0;border-left:0}" +
+    "#plazaTeach.ptab.sideR{width:30px;height:44px;border-radius:14px 0 0 14px;border-right:0}" +
+    "#plazaTeach.ptab.edgeT{width:46px;height:30px;border-radius:0 0 14px 14px;border-top:0}" +
+    "#plazaTeach.ptab.edgeB{width:46px;height:30px;border-radius:14px 14px 0 0;border-bottom:0}" +
+    "#plazaTeach.ptab.on{opacity:1}" +
     "#plazaFS{position:fixed;z-index:2147483000;width:38px;height:38px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;" +
     "border:2px solid rgba(255,255,255,.9);background:rgba(47,140,255,.92);color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}";
   document.head.appendChild(css);
   var b = document.createElement("button");
-  b.id = "plazaBack";
   b.type = "button";
-  b.textContent = "🏠 광장으로";
+  var mini = false;
+  if (teach) {
+    // 선생님 탭(10번이 이 단추를 바로 가기 창 손잡이로 씀). 🏠·⛶는 창 맨 위 줄로 들어감
+    b.id = "plazaTeach";
+    b.className = "ptab " + TAB;
+    b.textContent = "👩‍🏫";
+    b.setAttribute("aria-label", "선생님 점검");
+    window.__plazaTab = { el: b, back: hasBack ? function () { location.href = back; } : null };
+  } else {
+    b.id = "plazaBack";
+    b.textContent = "🏠 광장으로";
+    b.setAttribute("aria-label", "광장으로");
+    // 처음 8초만 글자, 그다음은 작은 🏠 동그라미(게임 화면을 덜 가리게). 누르면 '한 번 더 누르면 광장으로'로 펼쳐짐
+    setTimeout(function () {
+      if (armed) { mini = true; return; }   // 펼쳐진 동안은 그대로, 접힐 때(disarm) 작아짐
+      mini = true; b.classList.add("mini"); b.textContent = "🏠"; placeFs(); setTimeout(dodge, 30);
+    }, 8000);
+  }
   // 전체 화면 켜기·끄기 단추(2026-11-26, fullscreen.js): '광장으로' 단추 바로 옆에 붙어서 함께 비켜 앉음
   var fsSide = /right/.test(pos) ? "left" : "right", fs = null;
   var FS_IN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
   var FS_OUT = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
   function fsIcon() { if (fs) { var on = window.PLAZA_FS && window.PLAZA_FS.on(); fs.innerHTML = on ? FS_OUT : FS_IN; fs.setAttribute("aria-label", on ? "전체 화면 끄기" : "전체 화면"); } }
   function makeFs() {
-    if (fs || !window.PLAZA_FS || !window.PLAZA_FS.supported) return;
+    if (teach || fs || !window.PLAZA_FS || !window.PLAZA_FS.supported) return;   // 선생님은 ⛶가 탭 창 안에
     fs = document.createElement("button");
     fs.id = "plazaFS"; fs.type = "button"; fs.className = "plazaFsBtn";
     fs.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); window.PLAZA_FS.toggle(); });
@@ -440,7 +494,7 @@
       k++;
     });
   }
-  window.__plazaDock = function (btn) {   // 10번이 👩‍🏫 단추를 여기 붙임
+  window.__plazaDock = function (btn) {   // (예전 방식) 다른 작은 단추를 '광장으로' 옆에 붙임
     side.push(btn);
     onBody(function () { document.body.appendChild(btn); placeFs(); dodge(); });
   };
@@ -450,15 +504,22 @@
   function disarm() {
     armed = 0;
     b.classList.remove("ask");
-    b.textContent = "🏠 광장으로";
+    b.classList.toggle("mini", mini);
+    b.textContent = mini ? "🏠" : "🏠 광장으로";
     [fs].concat(side).forEach(function (x) { if (x) x.style.visibility = ""; });
     placeFs();
   }
   b.addEventListener("click", function (e) {
     e.preventDefault();
     e.stopPropagation();
+    if (teach) {   // 선생님 탭: 바로 가기 창 열고 닫기(10번)
+      var M = window.PLAZA_TEACHER_MENU;
+      if (M) (M.isOpen && M.isOpen()) ? M.close() : M();
+      return;
+    }
     if (!armed) {
       armed = 1;
+      b.classList.remove("mini");
       b.classList.add("ask");
       b.textContent = "한 번 더 누르면 광장으로";
       [fs].concat(side).forEach(function (x) { if (x) x.style.visibility = "hidden"; });   // 길어진 단추가 ⛶ 자리를 덮음 → 그동안 ⛶는 숨김(검토: 두 번째 누름이 ⛶에 맞을 뻔)
@@ -832,6 +893,9 @@
     "#ptOv .ptL{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}" +
     "#ptOv .ptB{all:unset;box-sizing:border-box;cursor:pointer;touch-action:manipulation;padding:10px 10px;border-radius:12px;background:#f3f0ff;border:2px solid #d0bfff;font-size:15px;font-weight:800;color:#3b2a7a;text-align:left;line-height:1.25}" +
     "#ptOv .ptB:active{background:#e5dbff}#ptOv .ptB small{display:block;font-size:11px;font-weight:700;color:#7a6aa8;margin-top:2px}" +
+    "#ptOv .ptTop{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}" +
+    "#ptOv .ptA{all:unset;box-sizing:border-box;cursor:pointer;touch-action:manipulation;padding:9px 14px;border-radius:999px;background:#2f8cff;color:#fff;font-size:15px;font-weight:900;line-height:1.2}" +
+    "#ptOv .ptA.fs{background:#5c6b80}#ptOv .ptA:active{filter:brightness(.9)}" +
     "#ptOv .ptE{color:#e03131;font-size:13px;font-weight:800;margin-top:8px;min-height:1em}" +
     "#ptToast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483540;pointer-events:none;background:rgba(112,72,232,.95);color:#fff;border-radius:999px;padding:8px 16px;font-size:15px;font-weight:900;transition:opacity .4s;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;" + FONT + "}";
   (document.head || document.documentElement).appendChild(css);
@@ -852,14 +916,19 @@
     (window.PLAZA_TEACHER_EXTRA || []).forEach(function (f) { try { var x = typeof f === "function" ? f() : f; if (Array.isArray(x)) a = a.concat(x); } catch (e) { console.error(e); } });
     return a.filter(function (x) { return x && x.label && typeof x.fn === "function"; });
   }
-  var ov = null;
-  function close() { if (ov) { ov.remove(); ov = null; } }
+  var ov = null, TAB = window.__plazaTab || null;
+  function close() { if (ov) { ov.remove(); ov = null; } if (TAB) TAB.el.classList.remove("on"); }
   function open() {
     close();
     var items = list();
     ov = document.createElement("div"); ov.id = "ptOv";
     var h = '<div class="ptC" role="dialog" aria-label="선생님 점검"><div class="ptH"><b>👩‍🏫 선생님 점검 · 바로 가기</b><button type="button" class="ptX" aria-label="닫기">✕</button></div>' +
       '<div class="ptS">선생님 기기에서만 보여요 · 반 별·선물·깬 기록에 안 들어가요</div>';
+    // 탭 창 맨 위: 🏠 광장으로(선생님은 한 번 누르면 바로) · ⛶ 전체 화면
+    var top = "";
+    if (TAB && TAB.back) top += '<button type="button" class="ptA" data-a="back">🏠 광장으로</button>';
+    if (TAB && window.PLAZA_FS && window.PLAZA_FS.supported) top += '<button type="button" class="ptA fs" data-a="fs">' + (window.PLAZA_FS.on() ? "⛶ 전체 화면 끄기" : "⛶ 전체 화면") + "</button>";
+    if (top) h += '<div class="ptTop">' + top + "</div>";
     if (!items.length) h += '<div class="ptS" style="font-size:15px;color:#2b3a4f">이 화면에는 바로 가기가 없어요. 게임을 시작한 뒤 다시 눌러 보세요.</div>';
     var g0 = null, open0 = false;
     items.forEach(function (it, i) {
@@ -873,6 +942,14 @@
     ["pointerdown", "touchstart", "mousedown", "keydown", "click", "touchend", "pointerup"].forEach(function (t) { ov.addEventListener(t, function (e) { e.stopPropagation(); }, false); });
     ov.addEventListener("click", function (e) {
       if (e.target === ov || (e.target.closest && e.target.closest(".ptX"))) return close();
+      var ac = e.target.closest && e.target.closest(".ptA");
+      if (ac) {
+        var a = ac.getAttribute("data-a");
+        close();
+        if (a === "back" && TAB && TAB.back) TAB.back();
+        else if (a === "fs" && window.PLAZA_FS) window.PLAZA_FS.toggle();
+        return;
+      }
       var bt = e.target.closest && e.target.closest(".ptB");
       if (!bt) return;
       var it = items[+bt.getAttribute("data-i")];
@@ -889,9 +966,15 @@
       } catch (er) { fail(er); }
     });
     (document.body || document.documentElement).appendChild(ov);
+    if (TAB) TAB.el.classList.add("on");
   }
   open.close = close;
+  open.isOpen = function () { return !!ov; };
   window.PLAZA_TEACHER_MENU = open;
+  if (TAB) {   // 4번이 가장자리 탭을 만들어 두었음(누르면 이 창) → 따로 단추를 만들지 않음
+    ["touchend"].forEach(function (t) { TAB.el.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
+    return;
+  }
   var tb = document.createElement("button");
   tb.id = "plazaTeach"; tb.type = "button"; tb.textContent = "👩‍🏫"; tb.setAttribute("aria-label", "선생님 점검");
   tb.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); ov ? close() : open(); });
