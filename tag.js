@@ -54,6 +54,12 @@
     for (var i = 1; i < g.ii.length; i++) { var e = g.ii[i]; if (e !== g.Ct && e.name === n && (!online() || e.netId)) return e; }
     return null;
   }
+  // 내가 있는 곳: "v" 마을 · "h:번호" 집. 시험판의 내 집은 번호가 없어서("h:x") 집 목록에서 찾음
+  function place(g) {
+    var l = NET.myLoc ? NET.myLoc() : g.S.loc === "village" ? "v" : "x", k;
+    if (l === "h:x" && g.D) for (k = 0; k < g.D.length; k++) if (g.D[k].mine) return "h:" + k;
+    return l;
+  }
   // 내가 생존자면 가장 가까운 감염자까지, 감염자면 가장 가까운 생존자까지(PLZ_TAG가 있으면 그 값)
   function near() {
     try { if (window.PLZ_TAG && PLZ_TAG.near) { var q = PLZ_TAG.near(); if (q && isFinite(q.d)) return q.d; if (q) return 1e9; } } catch (e) {}
@@ -61,7 +67,7 @@
     if (!g || !st || r !== "a" && r !== "i") return d;
     (r === "a" ? st.inf : st.surv).forEach(function (n) {
       var e = n === myName() ? null : entOf(n);
-      if (e && !e.hidden) d = Math.min(d, Math.hypot(e.x - g.Y.x, e.z - g.Y.z));
+      if (e && !e.hidden && (online() || (e.tgL || "v") === place(g))) d = Math.min(d, Math.hypot(e.x - g.Y.x, e.z - g.Y.z));
     });
     return d;
   }
@@ -121,6 +127,7 @@
   var COIN = '<svg class="tc" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="34.500" r="28" fill="#c47f00"/><circle cx="32" cy="31" r="28" fill="#ffc93a"/><circle cx="32" cy="31" r="21.500" fill="#ffdf7d" stroke="#e9a200" stroke-width="2.500"/><path d="M32 43.500C24 37 19.500 33 19.500 27.800c0-3.800 2.900-6.500 6.300-6.500 2.600 0 4.900 1.500 6.200 3.800 1.300-2.300 3.600-3.800 6.200-3.800 3.400 0 6.300 2.700 6.300 6.500 0 5.200-4.500 9.200-12.500 15.700z" fill="#f08c00"/><path d="M13 22a21 21 0 0 1 12-10" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".8"/></svg>';
   // 달리는 생존자 표시(파란 방패 하트)
   var SAFE = '<svg class="ts" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l14 5v11c0 9-6 15-14 18C12 34 6 28 6 19V8z" fill="#2f8cff"/><path d="M20 6.500l11 3.900V19c0 7-4.500 11.900-11 14.600z" fill="#5aa9ff"/><path d="M20 27c-5-4-7.600-6.500-7.600-9.600 0-2.300 1.700-3.900 3.800-3.900 1.600 0 3 .9 3.800 2.300.8-1.400 2.200-2.300 3.800-2.300 2.100 0 3.800 1.600 3.800 3.900 0 3.100-2.600 5.600-7.600 9.600z" fill="#fff"/></svg>';
+  var HOUSE = '<svg class="ts" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 18v17h24V18L20 8z" fill="#ffe8c2"/><path d="M3.500 20L20 5l16.500 15" fill="none" stroke="#f06a5a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 35V25a4 4 0 0 1 8 0v10z" fill="#a5673f"/><circle cx="22" cy="30" r="1.200" fill="#ffd43b"/></svg>';
   var CLK = '<svg class="tk" viewBox="0 0 40 40" aria-hidden="true"><path d="M8 7l5-4M32 7l-5-4" stroke="#e8590c" stroke-width="5" stroke-linecap="round"/><circle cx="20" cy="22" r="15.500" fill="#ff922b"/><circle cx="20" cy="22" r="11.500" fill="#fff"/><path d="M20 15v7.500l5 3" stroke="#495057" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
 
   // ================================================================ 모양(CSS)
@@ -173,7 +180,7 @@
     "#tgBig .x{text-align:left}#tgBig .x b{display:block;font:29px/1.2 " + F + ";color:#1864c4}#tgBig.i .x b{color:#2b7d16}#tgBig .x small{display:block;font-size:16px;font-weight:800;color:#4a5a70;margin-top:2px}" +
     "#tgShout{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);z-index:6;pointer-events:none;white-space:nowrap;text-align:center;font:clamp(44px,8vw,86px)/1.1 " + F + ";color:#fff;-webkit-text-stroke:0;text-shadow:0 5px 0 #2b7d16,0 0 22px rgba(20,80,10,.55);animation:tgSh 1.5s cubic-bezier(.2,1.3,.4,1) forwards}#tgShout.bl{text-shadow:0 5px 0 #1864c4,0 0 22px rgba(10,50,120,.5)}@keyframes tgSh{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}16%{transform:translate(-50%,-50%) scale(1.12);opacity:1}26%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-56%) scale(1)}}" +
     // 화면 가장자리: 초록 젤리(감염) · 두근두근(생존자)
-    "#tgEdge{position:fixed;left:0;top:0;width:100%;height:100%;z-index:4;pointer-events:none;animation:tgFade .6s}@keyframes tgFade{0%{opacity:0}}" +
+    "#tgEdge{position:fixed;left:0;top:0;width:100%;height:100%;z-index:4;pointer-events:none;animation:tgFade .6s}@keyframes tgFade{0%{opacity:0}}body.tagon #jumpBtn,body.tagon #emoBtn{z-index:5}" + // 점프 단추가 초록 테두리 밑에 깔려 흐려 보이지 않게
     "#tgBeat{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(ellipse 72% 72% at 50% 50%,rgba(255,120,80,0) 58%,rgba(255,112,72,.62) 100%)}#tgBeat.k1{animation:tgBt .8s ease-out}#tgBeat.k2{animation:tgBt2 .7s ease-out}#tgBeat.k3{animation:tgBt3 .5s ease-out}@keyframes tgBt{12%{opacity:.36}30%{opacity:.12}44%{opacity:.3}100%{opacity:0}}@keyframes tgBt2{12%{opacity:.62}30%{opacity:.2}44%{opacity:.5}100%{opacity:0}}@keyframes tgBt3{14%{opacity:.95}32%{opacity:.35}46%{opacity:.8}100%{opacity:.1}}" +
     // 감염되는 순간
     "#tgHit{position:fixed;inset:0;z-index:61;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:opacity .4s}#tgHit.off{opacity:0}#tgHit canvas{position:absolute;left:0;top:0;width:100%;height:100%}" +
@@ -407,24 +414,24 @@
     setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, (sec || 2.8) * 1000 + 320);
   }
   function shout(t, blue) { rm("tgShout"); var d = el("tgShout", blue ? "bl" : ""); d.textContent = t; setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1550); }
-  function toast(t, mood, sec) { rm("tgToast"); var d = el("tgToast", "", virus(mood || "smile") + "<span>" + esc(t) + "</span>"); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, (sec || 4) * 1000); }
+  function toast(t, mood, sec) { rm("tgToast"); var d = el("tgToast", "", virus(mood || "smile") + "<span>" + esc(t) + "</span>"), h = $("tgHud"), q = h && h.getClientRects().length ? h.getBoundingClientRect().bottom + 90 + d.offsetHeight / 2 : 0; if (q > window.innerHeight * 0.26) d.style.top = Math.round(q) + "px"; /* 낮은 화면에서 바로 위 감염 소식 두 줄을 덮지 않게 */ setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, (sec || 4) * 1000); }
   function mmss(ms) { var s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 
   // ================================================================ 결과 화면
   var resT = 0;
   function result() {
-    var R = st.res, id = st.id, me = myName(), cm = {}, all = R.all, C = CORE.CFG.COIN;
+    var R = st.res, id = st.id, me = myName(), cm = {}, all = R.all, tch = !!R.tch, full = all || !!R.full, C = CORE.CFG.COIN; // full: 학생이 모두 감염됨(선생님만 살아남은 판도 학생 코인은 「모두 감염」과 똑같이)
     R.coin.forEach(function (x) { cm["$" + x[0]] = x[1]; });
     var my = cm["$" + me], r = role(), sv = !all, h = "", i = 0;
-    h += '<div class="top">' + virus(all ? "smile" : "sad") + "<b>" + (all ? "모두 감염되었어요!" : R.surv.length ? "생존자 " + R.surv.length + "명!" : "술래잡기가 끝났어요") + "</b>" + (all ? virus("wink") : SAFE) + "</div>";
+    h += '<div class="top">' + virus(full ? "smile" : "sad") + "<b>" + (all ? "모두 감염되었어요!" : tch ? "선생님만 살아남았어요!" : R.surv.length ? "생존자 " + R.surv.length + "명!" : "술래잡기가 끝났어요") + "</b>" + (all ? virus("wink") : SAFE) + "</div>";
     if (my !== undefined) {
-      var why = has(R.surv, me) ? ["끝까지 살아남았어요!", "생존자는 코인 " + C.surv + "개를 받아요"] : !all ? [R.surv.length ? "생존자가 있어요" : "모두 감염시키지 못했어요", "감염자는 코인이 없어요"] : me === st.first ? ["모두 감염시켰어요!", "첫 감염자는 코인 " + C.first + "개를 받아요"] : my > 0 ? ["모두 감염되었어요!", "코인 " + my + "개를 받아요"] : ["끝까지 잘 도망갔어요!", "마지막에 감염된 " + C.last + "명은 코인이 없어요"];
+      var why = has(R.surv, me) ? ["끝까지 살아남았어요!", "생존자는 코인 " + C.surv + "개를 받아요"] : !full ? [tch ? "선생님만 살아남았어요" : R.surv.length ? "생존자가 있어요" : "모두 감염시키지 못했어요", "감염자는 코인이 없어요"] : me === st.first ? [tch ? "친구들을 모두 감염시켰어요!" : "모두 감염시켰어요!", "첫 감염자는 코인 " + C.first + "개를 받아요"] : my > 0 ? [tch ? "친구들이 모두 감염되었어요!" : "모두 감염되었어요!", "코인 " + my + "개를 받아요"] : ["끝까지 잘 도망갔어요!", "마지막에 감염된 " + C.last + "명은 코인이 없어요"];
       h += '<div class="mine">' + COIN.replace('class="tc"', 'class="tc' + (my ? "" : " zero") + '"') + '<div class="n' + (my ? "" : " zero") + '" data-n="' + my + '">+0</div><p>' + why[0] + "<small>" + why[1] + "</small></p></div>";
     } else if (me === T && r && r !== "o") h += '<div class="mine">' + (r === "a" ? SAFE : virus(all ? "smile" : "sad")) + "<p>" + (r === "a" ? "끝까지 살아남았어요!" : me === st.first ? all ? "모두 감염시켰어요!" : "모두 감염시키지는 못했어요" : "선생님은 " + (R.inf.indexOf(me) + 1) + "번째로 감염되었어요") + "<small>코인은 학생들만 받아요</small></p></div>"; // 선생님은 코인이 없음
     else if (r === "o") h += '<div class="mine"><p>중간에 나가서 이번에는 구경했어요</p></div>';
     var pc = function (n) { var v = cm["$" + n]; return v === undefined ? "" : '<em class="' + (v ? "" : "z") + '">' + COIN + v + "</em>"; };
     h += '<div class="ls">';
-    if (R.surv.length) h += "<h5>끝까지 살아남은 친구</h5><div class='g'>" + R.surv.map(function (n) { return '<div class="p s' + (n === me ? " me" : "") + '"><i>' + ++i + "</i><span>" + esc(n) + "</span>" + pc(n) + "</div>"; }).join("") + "</div>";
+    if (R.surv.length) h += "<h5>끝까지 살아남은 " + (tch ? "사람" : "친구") + "</h5><div class='g'>" + R.surv.map(function (n) { return '<div class="p s' + (n === me ? " me" : "") + '"><i>' + ++i + "</i><span>" + esc(n) + "</span>" + pc(n) + "</div>"; }).join("") + "</div>";
     i = 0;
     var inf = R.inf.filter(function (n) { return has(st.inf, n); });
     if (inf.length) h += "<h5>감염된 순서</h5><div class='g'>" + inf.map(function (n) { i++; return '<div class="p' + (n === st.first ? " f" : "") + (n === me ? " me" : "") + '"><i>' + (n === st.first ? "첫 감염" : i) + "</i><span>" + esc(n) + "</span>" + pc(n) + "</div>"; }).join("") + "</div>";
@@ -497,7 +504,7 @@
     if (shows()) el("tgLost", "", virus("sleep") + "<span>다시 연결하고 있어요</span>");
   }
   // ================================================================ 편지를 받아 화면 바꾸기
-  var prev = { id: null, ph: null, role: null }, closed = null, nearT = 0, bgm = false;
+  var prev = { id: null, ph: null, role: null }, closed = null, nearT = 0, bgm = false, atLoc = null;
   function apply(s, ev) {
     st = s || null; stAt = perf(); api.st = st;
     if (wasLost) { wasLost = false; rm("tgLost"); prev.ph = null; } // 다시 이어짐: 지금 단계 화면을 처음부터 다시
@@ -513,6 +520,7 @@
     ev.forEach(function (e) {
       if (e.k === "inf" && e.by) inf.push(e.n);
       if (e.k === "inf" && e.re) re = e.n;
+      if (e.k === "tch") { if (me === T) toast("선생님만 남았어요! 끝까지 도망가세요", "wow", 5); else toast("선생님만 남았어요! 모두 선생님을 잡으세요", "wink", 5); ht("whistle"); }
       if (e.k === "spd" && e.up && role() === "i") { feed("더 빨라졌어요!", "b"); snd.fast(); }
       if (e.k === "ar" && e.on && role() === "i") { feed("화살표가 생존자를 알려 줘요", "b"); ht("ding"); }
       if (e.k === "out" && e.n === me) toast("이번에는 구경해요", "sleep");
@@ -549,7 +557,7 @@
       if (!live()) {
         rm("tgFeed"); rm("tgHit"); rm("tgBeat");
         if (bgm) { bgm = false; try { window.BGM && BGM.play(g.S.loc === "room" ? "home" : "plaza"); } catch (e) {} }
-        if (ph === "end" && shows() && closed !== st.id) {
+        if (ph === "end" && shows() && closed !== st.id) { rm("tgToast"); /* 결과 창 제목을 알림이 덮지 않게 */
           closed = st.id;
           if (st.res && st.res.stop) { if (from) toast(st.res.few ? "모인 친구가 모자라서 시작하지 못했어요" : "술래잡기를 그만해요", "sleep"); }
           else if (st.res) { close(); result(); }
@@ -560,6 +568,7 @@
       if (prev.role === "a" && r === "i" && ph === "run") { splash(); try { navigator.vibrate && navigator.vibrate([60, 40, 120]); } catch (e) {} }
       prev.role = r;
     }
+    if (g.S.loc !== atLoc) { atLoc = g.S.loc; if (bgm) try { window.BGM && BGM.play("heart"); } catch (e) {} } // 집에 드나들 때 집·광장 음악으로 바뀌지 않게
     edge(r === "i");
     hud(show); see(); if (show && ph === "wait") wait(); if (show && ph === "hide" && !wasLost) hide(); if (ph === "tell") { var b = $("tgTell"); if (b && left() < (CORE.CFG.TELL - 1.6) * 1000) b.querySelector(".b").classList.add("on"); }
     tags(); if (ov) status();
@@ -622,6 +631,7 @@
     if (!d) {
       d = el("tgWait", "", '<div class="hd">' + virus("smile") + '감염 술래잡기</div><div class="ct"></div><div class="bar"><i></i></div><ul>' +
         "<li>" + virus("wink") + "<span>감염자가 가까이 오면 감염돼요</span></li>" +
+        "<li>" + HOUSE + "<span>친구 집에 들어가 숨을 수 있어요</span></li>" +
         "<li>" + SAFE + "<span>끝까지 살아남은 생존자는 <em>코인 " + C.surv + "개</em></span></li>" +
         "<li>" + COIN + "<span>모두 감염되면 첫 감염자 <em>" + C.first + "개</em> · 나머지 <em>" + C.inf + "개</em><br>마지막에 감염된 " + C.last + "명은 코인 없음</span></li></ul>" +
         (teacher() ? '<button type="button" class="s">참가 명단</button><button type="button" class="g">기다리지 않고 시작</button>' : ""));
@@ -665,15 +675,19 @@
   function simWho(n) {
     var g = NET.G, e = n === T ? g.Y : entOf(n), now = clock();
     if (!e) return { on: false };
-    if (sim.late["$" + n] > now) return { on: true, v: false, x: 0, z: 0 };
-    // 나(선생님)가 슈퍼 점프로 공중에 있는 동안은 안 잡힘(서버 반은 서버가 같은 깃발을 움직임 편지에서 읽음)
-    var f = e === g.Y && window.PLZ_TAG && PLZ_TAG.air ? PLZ_TAG.air() : 0, air = !!(f & (1 << 20)) && !!(f & (1 << 21));
-    return { on: true, v: e === g.Y ? g.S.loc === "village" : !e.hidden, x: e.x, z: e.z, air: air };
+    if (sim.late["$" + n] > now) return { on: true, v: false, l: null, x: 0, z: 0 };
+    if (e === g.Y) { // 나(선생님): 슈퍼 점프로 공중에 있는 동안은 안 잡힘(서버 반은 서버가 같은 깃발을 움직임 편지에서 읽음)
+      var l = place(g);
+      return { on: true, v: l === "v" || /^h:\d+$/.test(l), l: l, x: e.x, z: e.z, air: CORE.air(sim.fly, window.PLZ_TAG && PLZ_TAG.air ? PLZ_TAG.air() : 0, now) };
+    }
+    // 가짜 친구: tgL = 들어가 있는 집("h:번호"), tgX·tgZ = 집 안 자리(plaza_tag.js가 적음)
+    if (e.tgL && e.tgL !== "v") return { on: true, v: true, l: e.tgL, x: e.tgX != null ? e.tgX : e.x, z: e.tgZ != null ? e.tgZ : e.z };
+    return { on: true, v: !e.hidden, l: "v", x: e.x, z: e.z };
   }
   function simStart(names, sec) {
     var g = NET.G, now = clock();
     simStop(true);
-    sim = { st: CORE.create({ names: names, sec: sec, now: now }), late: {}, tm: 0, pub: 0, wait: names.slice() };
+    sim = { st: CORE.create({ names: names, sec: sec, now: now }), late: {}, fly: {}, tm: 0, pub: 0, wait: names.slice() };
     names.forEach(function (n, i) { sim.late["$" + n] = now + 5000 + (n !== T && i % 3 === 1 ? 600 + Math.random() * 4200 : i * 25); });
     if (g.S.mode !== "free") { try { if (g.Ye && (g.Ye.on || g.S.mode === "quizEnd")) g.fns.Ff(); g.fns.lo(); } catch (e) {} }
     apply(CORE.pub(sim.st, now), []);

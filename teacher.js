@@ -43,6 +43,7 @@
     "#tchMenu .tG{font-size:13px;font-weight:900;color:#7048e8;margin:8px 2px 4px}" +
     "#tchMenu .tL{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}" +
     "#tchMenu .tB{border:2px solid #d0bfff;background:#f3f0ff;color:#3b2a7a;border-radius:12px;padding:9px 8px;font:800 14px/1.25 sans-serif;font-family:inherit;text-align:left;cursor:pointer;touch-action:manipulation}" +
+    "body.tagon.tchtag #tchBar.ui{display:flex!important}body.tagon.tchtag #tchMenu.ui{display:block!important}body.tagon.tchtag #tchBar>*{display:none}body.tagon.tchtag #tchBar>#tchSpd,body.tagon.tchtag #tchBar>#tchTp{display:block}" + // 감염 술래잡기에 참가 중인 선생님: 빠르기·순간이동만(tag.js가 이 줄을 숨김)
     "#tchSpd{order:1}#tchTp{order:2}#tchRain{order:3}#tchMail{order:4}#tchPh{order:5}#tchWx{order:6}" + // 단추는 늘 같은 차례(파일이 읽힌 순서대로 붙어서 들어올 때마다 바뀌었음)
     "#netGate .pb.sel{outline:3px solid #2f8cff;background:#e7f1ff}#netGate .pb.sel small{color:#1c6ed6}" + // 「보이기/숨기기」·「3D/기본」·왕관: 지금 고른 쪽이 표시가 없어 알 수 없었음(2026-12-22)
     "#panel>*+*>h3:first-child{margin-top:14px}" + // 선생님 판: 묶음 제목이 앞 묶음 단추에 붙어 보이던 것(2026-12-22)
@@ -50,8 +51,8 @@
   document.head.appendChild(css);
 
   var bar = null, bSpd = null, bTp = null, menu = null, lastKey = "";
-  function tagIn() { return !!(window.PLZ_TAG && PLZ_TAG.inGame()); } // 감염 술래잡기에 참가 중이면 빠르기·순간이동을 못 씀(모두 같은 빠르기)
-  function canMove() { var g = G(); return !tagIn() && !!(g && g.S && g.S.loc === "village" && !g.S.deco && !(g.Y && g.Y.hidden)); }
+  function tagIn() { return !!(window.PLZ_TAG && PLZ_TAG.inGame()); } // 감염 술래잡기에 참가 중: 빠르기·순간이동은 그대로 쓰고(2026-12-24 선생님), 이 줄에는 그 두 단추만 보임(아래 .tg)
+  function canMove() { var g = G(); return !(tagIn() && PLZ_TAG.still()) && !!(g && g.S && g.S.loc === "village" && !g.S.deco && !(g.Y && g.Y.hidden)); }
   function place() {
     if (!bar) return;
     var c = document.getElementById("gradeChip"), r = c && c.getClientRects().length ? c.getBoundingClientRect() : null;
@@ -72,8 +73,8 @@
     if (!on) { if (bar) bar.hidden = true; close(); return; }
     if (!bar) mount();
     bar.hidden = false;
-    bSpd.textContent = tg ? ICON[1] + " 1배" : ICON[spd] + " " + spd + "배";
-    bSpd.disabled = tg; bSpd.style.opacity = tg ? ".5" : "1";
+    bSpd.textContent = ICON[spd] + " " + spd + "배";
+    document.body.classList.toggle("tchtag", tg);
     bSpd.title = "걷는 속도(선생님만): 누를 때마다 1배 → 2배 → 4배";
     bTp.disabled = !canMove();
     bTp.style.opacity = canMove() ? "1" : ".5";
@@ -108,7 +109,7 @@
   function targets() {
     var g = G(), out = [], PG = window.PLAZA_GAMES || {};
     out.push({ group: "광장", label: "광장 가운데", icon: "⛲", go: "center" });
-    out.push({ group: "광장", label: "우리 집 안으로", icon: "🏠", go: "home" });
+    if (!tagIn()) out.push({ group: "광장", label: "우리 집 안으로", icon: "🏠", go: "home" }); // 술래잡기 동안 집에는 문으로 걸어서만
     if (g && g.Te) g.Te.forEach(function (T, i) { if (T && T.ext) out.push({ group: "포털", label: T.name, icon: T.emoji, go: "portal:" + i, wid: T.wid }); });
     if (PG.castle) out.push({ group: "꿈빛 성 · 명소 문", label: PG.castle.name, icon: PG.castle.emoji, go: "castle", wid: PG.castle.wid });
     (PG.doors || []).forEach(function (D) { if (window.PLAZA_DOORS && PLAZA_DOORS[D.key]) out.push({ group: "꿈빛 성 · 명소 문", label: D.name, icon: D.emoji, go: D.key, wid: D.wid }); });
@@ -118,6 +119,7 @@
     var g = G();
     if (!g || !isT() || !canMove()) return false;
     close();
+    if (what === "home" && tagIn()) return false;
     if (what === "home") { try { g.fns.fc(); return true; } catch (e) { return false; } }
     var ok = window.PLAZA_GAMES && PLAZA_GAMES.teleport && PLAZA_GAMES.teleport(what);
     try { if (ok && g.ht && g.ht.whoosh) g.ht.whoosh(); } catch (e) {}
@@ -127,7 +129,7 @@
     close();
     if (!isT() || !canMove()) return;
     var list = targets(), h = '<div class="tH"><b>🧭 순간이동 (선생님만)</b><button type="button" class="tX" aria-label="닫기">✕</button></div>' +
-      '<div class="tS">문 바로 앞으로 가서 "들어갈까요?"가 떠요 · 🔒 = 학생에게 잠긴 월드(선생님은 들어가요)</div>', g0 = null;
+      (tagIn() ? '<div class="tS">술래잡기 동안에는 문 앞까지만 가요</div>' : '<div class="tS">문 바로 앞으로 가서 "들어갈까요?"가 떠요 · 🔒 = 학생에게 잠긴 월드(선생님은 들어가요)</div>'), g0 = null;
     list.forEach(function (t, i) {
       if (t.group !== g0) { if (g0 !== null) h += "</div>"; h += '<div class="tG">' + esc(t.group) + '</div><div class="tL">'; g0 = t.group; }
       h += '<button type="button" class="tB" data-i="' + i + '">' + esc(t.icon + " " + t.label) + (locked(t.wid) ? "<small>🔒 학생에게는 잠김</small>" : "") + "</button>";

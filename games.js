@@ -345,7 +345,7 @@
   // 성 마당으로 들어가 본관 문 앞까지 걸어오면 "들어갈까요?" → 포털과 같은 소용돌이 장면 → games/castle.html(꿈빛 성 탐정단)
   // 문 안 소용돌이 모양은 plaza_inject.py가 넣은 window.CASTLE_DOOR(성탈출탐정/plaza_door.js). 여기서는 가까울수록 열고 돌린다
   var CASTLE = { name: "꿈빛 성 탐정단", emoji: "🏰", goal: "성의 수수께끼를 풀어요! (혼자도, 친구랑도)", ext: "games/castle.html", color: 0xb197fc, x: 0, z: -45.25, wid: "castle" };
-  function tagIn() { return !!(window.PLZ_TAG && PLZ_TAG.inGame()); } // 감염 술래잡기에 참가 중이면 문·포털이 묻지 않고, 순간이동도 안 됨
+  function tagIn() { return !!(window.PLZ_TAG && PLZ_TAG.inGame()); } // 감염 술래잡기에 참가 중이면 문·포털이 묻지 않음(선생님 순간이동은 됨, 2026-12-24)
   var cAsk = false,
     cSkip = false,
     cLast = 0;
@@ -733,7 +733,7 @@
     // 선생님 순간이동(2026-11-26, teacher.js 🧭): 문 바로 앞에 서서 "들어갈까요?"가 뜨게. what = 'center' | 'castle' | 문 key(pyramid…) | 'portal:번호'
     teleport: function (what) {
       var N = window.NET, G = N && N.G;
-      if (!G || !G.tp || G.S.loc !== "village" || G.S.deco || tagIn()) return false;
+      if (!G || !G.tp || G.S.loc !== "village" || G.S.deco || tagIn() && (!isTeacher() || PLZ_TAG.still())) return false; // 술래잡기: 룰렛·발표·감염자가 멈춘 동안은 안 됨
       if (ask) closeAsk(G);
       if (cAsk) { cAsk = false; G.fns.$i(); }
       if (dAsk) { dAsk = null; G.fns.$i(); }

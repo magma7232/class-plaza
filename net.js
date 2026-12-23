@@ -622,6 +622,7 @@
         } else {
           NET.applyPeers(m.peers, true);
           NET.lastSent = null;
+          if (NET.visiting) NET.visiting.fresh = false; // 끊긴 동안 집주인이 방을 바꿨을 수 있음(tagFresh)
           NET.status();
           NET.relabel();
           NET.setBoard(NET.boardText, false);
@@ -1282,6 +1283,7 @@
     if (window.TAG && G) TAG.frame(dt); // 감염 술래잡기 시험판(가짜 친구 움직임)
     if (!G || !NET.online) return;
     if (NET.yardQ.length) NET.yardStep(); // 미뤄 둔 친구 마당 하나
+    NET.tagNear(); // 감염 술래잡기: 가까운 친구 집 방 모습 미리 받기
     var S = G.S,
       Y = G.Y;
     if (NET.role === "teacher") {
@@ -1311,7 +1313,8 @@
       var pzc = window.PLAZA_POSE && PLAZA_POSE.cur;
       if (pzc && window.PLZ_PK) fl |= PLZ_PK.enc(pzc.k, pzc.y, pzc.tilt);
       fl |= jf;
-      var p = [Y.x, Y.z, Y.ang, fl];
+      var q = S.loc === "room" ? roomMap(Y.x, Y.z, roomNow(), ROOM0) : null; // 방 안 자리는 보통 방 크기로(위 roomMap)
+      var p = [q ? q[0] : Y.x, q ? q[1] : Y.z, Y.ang, fl];
       var L = NET.lastSent;
       var changed = !L || l !== NET.lastL || Math.abs(L[0] - p[0]) > 0.04 || Math.abs(L[1] - p[1]) > 0.04 || Math.abs(L[2] - p[2]) > 0.15 || L[3] !== fl;
       if (changed && NET.cloudMoves(l)) {
@@ -1321,6 +1324,8 @@
         }
       }
     }
+
+    NET.tagFresh(); // 감염 술래잡기로 들어간 집의 방 모습이 새것인지 한 번 더
 
     // 친구 모습 움직이기
     NET.pickTeacher();
@@ -1352,6 +1357,7 @@
         var age = Math.min(0.15, now() - P.rcvT), sp = Math.hypot(P.vx, P.vz);
         if (sp < 12) { tx += P.vx * age; tz += P.vz * age; }
       }
+      if (S.loc === "room") { var rq = roomMap(tx, tz, ROOM0, roomNow()); tx = rq[0]; tz = rq[1]; } // 같은 집 안의 친구: 내 방 크기로
       if (e.hidden || P.snap) {
         e.x = tx;
         e.z = tz;
@@ -1420,11 +1426,27 @@
   NET.quiet = function () {
     try { return !!(window.PLAZA_COIN && PLAZA_COIN.isOpen && PLAZA_COIN.isOpen()); } catch (e) { return false; }
   };
+  function mineK() {
+    for (var D = NET.G.D, k = 0; k < D.length; k++) if (D[k].mine) return k;
+    return "x";
+  }
+  // 방 안 자리 맞추기(2026-12-24): 방 크기(작은·보통·넓은)는 기기마다 달라서, 같은 집에 있어도 서로 다른 자리에 보였어요(넓은 방의 구석 = 작은 방의 벽 밖).
+  //  → 서버로 보낼 때는 보통 방(14×10) 자리로 바꾸고, 받아 그릴 때 내 방 크기로 되돌려요. 벽은 벽끼리·문은 문끼리 맞음(문턱은 그대로). 서버의 감염 거리도 이 자리로 재요.
+  //    서로 보통 방이면 숫자가 하나도 안 바뀜. 방 한가운데 = (0, -230)(plaza_inject.py Ae)
+  var ROOM0 = { w: 14, d: 10 }, EDGE = 0.44;
+  function roomMap(x, z, a, b) { // a 크기 방의 자리 → b 크기 방의 자리
+    if (a.w === b.w && a.d === b.d) return [x, z];
+    var f = a.d / 2 - (z + 230), f0 = 0.35, back = 0.47; // f = 앞벽(문)에서 안쪽으로 들어온 거리
+    if (f > f0) f = f0 + ((f - f0) * (b.d - f0 - back)) / (a.d - f0 - back);
+    return [(x * (b.w / 2 - EDGE)) / (a.w / 2 - EDGE), b.d / 2 - f - 230];
+  }
+  function roomNow() { return (window.HOME && HOME.roomSize && HOME.roomSize()) || ROOM0; }
+  NET.roomMap = roomMap; // 점검용
   // 내가 지금 어디에 있는지(다른 친구 화면에서 보일지 정해요)
   NET.myLoc = function () {
     var S = NET.G.S;
     if (S.loc === "village") return "v";
-    if (S.loc === "room") return "h:" + (NET.visiting ? NET.visiting.k : NET.myPlot != null ? NET.myPlot : "x");
+    if (S.loc === "room") return "h:" + (NET.visiting ? NET.visiting.k : NET.myPlot != null ? NET.myPlot : NET.online ? "x" : mineK()); // 시험판도 내 집 번호로(감염 술래잡기에서 같은 집인지 봄)
     if (S.loc === "arena") {
       var A = NET.arena;
       if (!A) return "w";
@@ -2407,6 +2429,7 @@
     G.fns.Kt(G.Y, "똑똑! 🚪", 1.2);
   };
   NET.onHome = function (m) {
+    if (NET.tagHome(m)) return; // 감염 술래잡기로 이미 들어간 집의 방 모습(2026-12-24)
     var K = NET.knocking,
       G = NET.G;
     NET.knocking = null;
@@ -2423,6 +2446,10 @@
     G.loadRoom(room, m.home && Array.isArray(m.home.room) ? m.home.rs : undefined); // 친구 방 크기가 다르면 내 방 크기에 맞춰 보여 줘요(plaza_home.js HOME.remap)
     if (window.HOME && HOME.showWall) HOME.showWall(m.home && m.home.wall); // 친구 벽지(구경하는 동안만, 저장 안 함)
     G.fns.fc();
+    visitWatch();
+  };
+  function visitWatch() {
+    var G = NET.G;
     // 들어가지 못했으면 원래대로 돌려 둬요. 낡은 패드는 문 여는 장면이 늦게 끝나서 넉넉히 기다려요(1.5초만 보면 친구 방 대신 내 방이 열렸음)
     var V = NET.visiting,
       t0 = now();
@@ -2433,7 +2460,82 @@
         NET.endVisit();
       }
     }, 300);
+  }
+  // ---------- 감염 술래잡기: 주인이 있는 집에 들어가 숨기(2026-12-24 선생님) ----------
+  // 급히 뛰어 들어가므로 똑똑(서버 답 기다리기·4초 막기·문 앞 거리 보기) 없이 바로 문 장면을 켜고, 방 모습은 뒤따라 온 답으로 채워요.
+  // 문 7m 안에 오면 미리 물어봐서(집마다 60초에 한 번) 거의 언제나 들어가기 전에 와 있음. NET.visiting·NET.myRoom 흐름은 구경할 때와 같음(내 방은 저장되지 않음)
+  // 새 답이 오면 언제나 새것으로 바꿈. 들어간 뒤에도 한 번 더 물어봐서(tagFresh) 같은 집에 있는 사람은 모두 같은 방을 봄(예전에는 첫 답이 새로고침할 때까지 굳었음)
+  var tagHomes = {}; // 집 번호 → {n 주인, t 물어본 때, h 받은 집(없으면 null), ok 답을 받은 적 있음, w 답 기다리는 중}
+  function askHome(k, o, force) {
+    var H = tagHomes[k];
+    if (!H || H.n !== o) H = tagHomes[k] = { n: o, t: -99, h: null, ok: false, w: false };
+    if (!force && now() - H.t < (H.ok && !H.w ? 60 : 3)) return H;
+    if (NET.cloud.send({ t: "home?", name: o })) { H.t = now(); H.w = true; }
+    return H;
+  }
+  function homeKey(h) { return h && Array.isArray(h.room) ? JSON.stringify([h.room, h.rs, h.wall]) : JSON.stringify([null, null, h && h.wall]); }
+  function tagOwner(k) { return NET.online ? ownerOf(k) : NET.ownerName(k); }
+  function showHome(G, h) {
+    G.loadRoom(h && Array.isArray(h.room) ? h.room : G.Wi.room.start, h && Array.isArray(h.room) ? h.rs : undefined);
+    if (window.HOME && HOME.showWall) HOME.showWall(h && h.wall);
+    if (NET.visiting) NET.visiting.key = homeKey(h);
+    roomFree();
+  }
+  // 방 안에 있는데 방 모습이 바뀜 → 새 가구 속이거나 가구에 둘러싸였으면 가까운 빈자리로(plaza_tag.js roomFree). 새 자리를 친구들에게 바로
+  function roomFree() {
+    if (NET.G.S.loc === "room" && window.PLZ_TAG && PLZ_TAG.roomFree && PLZ_TAG.roomFree()) { NET.lastSent = null; NET.sendT = 0; }
+  }
+  function tagPut(o, h) { // 주인 o의 방 모습을 새것으로
+    var hit = false;
+    for (var k in tagHomes) if (tagHomes[k].n === o) { hit = hit || tagHomes[k].w; tagHomes[k].h = h || null; tagHomes[k].ok = true; tagHomes[k].w = false; }
+    return hit;
+  }
+  NET.tagHome = function (m) {
+    var o = m.name, hit = tagPut(o, m.home), V = NET.visiting;
+    if (V && V.tag && V.owner === o) { hit = true; if (V.key !== homeKey(m.home)) showHome(NET.G, m.home); } // 달라졌을 때만 다시 그림
+    return hit && !(NET.knocking && NET.knocking.owner === o); // 보통 때 똑똑한 답이면 원래 흐름으로
   };
+  // 집에 들어간 뒤(서버도 내가 그 집에 있는 줄 안 다음) 한 번 더 물어봄: 미리 받은 것이 옛것이어도 새 방으로. 그 뒤에 바뀌는 것은 서버가 homeup으로 알려 줌. 다시 연결되면 또 물어봄
+  NET.tagFresh = function () {
+    var V = NET.visiting;
+    if (!V || !V.tag || V.fresh || !NET.online || NET.G.S.loc !== "room" || !NET.lastSent || NET.lastL !== NET.myLoc()) return;
+    askHome(V.k, V.owner, true);
+    if (tagHomes[V.k].w) V.fresh = true;
+  };
+  var nearT = 0;
+  NET.tagNear = function () { // 0.4초마다(NET.tick): 문 가까이 오면 미리 물어봄
+    if (!NET.online || now() < nearT || !window.PLZ_TAG || !PLZ_TAG.houses || !PLZ_TAG.houses()) return;
+    nearT = now() + 0.4;
+    var G = NET.G, Y = G.Y;
+    if (G.S.loc !== "village") return;
+    for (var k = 0; k < G.D.length; k++) {
+      var h = G.D[k];
+      if (h.mine && NET.myPlot != null || Math.hypot(Y.x - h.x, Y.z - h.z - 2.05) > 7) continue;
+      var o = ownerOf(k);
+      if (o) askHome(k, o);
+    }
+  };
+  NET.tagSay = function (w, o) {
+    var G = NET.G;
+    G.fns.Kt(G.Y, w === "back" ? "잠시 뒤에 다시 들어갈 수 있어요" : "빈 집이에요 🏠", 2);
+  };
+  // 집 k의 문에 닿음(plaza_tag.js door). 들어가기 시작하면 true
+  NET.tagEnter = function (k) {
+    var G = NET.G, h = G && G.D[k];
+    if (!h || G.S.loc !== "village" || G.S.deco || G.S.mode !== "free" || NET.visiting) return false;
+    if (h.mine && !(NET.online && NET.role === "teacher" && NET.myPlot == null)) { G.fns.fc(); return true; }
+    var o = tagOwner(k);
+    if (!o) { if (now() > NET.tagEmptyT) { NET.tagEmptyT = now() + 2.5; NET.tagSay("empty"); } return false; }
+    var H = NET.online ? askHome(k, o) : { ok: true, h: NET.fakeHome(o, k) };
+    NET.knocking = null;
+    NET.myRoom = G.Wi.room.list.map(function (x) { return { id: x.id, c: x.c, r: x.r, rot: x.rot }; });
+    NET.visiting = { k: k, owner: o, tag: true };
+    showHome(G, H.h);
+    G.fns.fc();
+    visitWatch();
+    return true;
+  };
+  NET.tagEmptyT = 0;
   NET.visitBanner = function () {
     var V = NET.visiting;
     if (V) NET.G.fns.Ln("🏠 " + V.owner + josa(V.owner) + " 집", "구경하러 왔어요! 물건은 바꿀 수 없어요", "문으로 나가면 다시 마을이에요", 5);
@@ -2445,9 +2547,9 @@
   // 구경하는 동안 친구가 방을 바꿈(2026-11-30) → 지금 보고 있는 방을 새것으로. 서버는 그 집 안(l = h:집 번호)에 있는 사람에게만 보내요
   NET.onHomeUp = function (m) {
     var G = NET.G, V = NET.visiting;
+    if (m.home) tagPut(m.name, m.home); // 나갔다가 다시 들어와도 새 방으로
     if (!G || !V || V.owner !== m.name || G.S.loc !== "room" || !m.home) return;
-    G.loadRoom(Array.isArray(m.home.room) ? m.home.room : G.Wi.room.start, m.home.rs);
-    if (window.HOME && HOME.showWall) HOME.showWall(m.home.wall);
+    showHome(G, m.home);
     NET.homeUpN = (NET.homeUpN || 0) + 1; // 점검용
   };
   // 집 k의 마당을 서버 기록대로 다시 그림(친구 집: 원본 '친구들의 마당' PLAZA_YARD · 선생님 화면의 '내 집' 자리: loadHome)
