@@ -156,6 +156,8 @@
   var gift = 0;
   function onCloud(m) {
     if (!m || typeof m.t !== "string") return;
+    if (m.t === "recall" && m.why === "tag") return tagBack(m);
+    if (m.t === "hid") return void (srv && !tch && hidNo(m));
     if (m.t === "hi") {
       srv = !!(m.coin && typeof m.coin === "object");
       if (!srv) { recompute(); hidClaim(); draw(true); return; } // 옛 서버: 이 기기 저장으로
@@ -171,6 +173,10 @@
       if (m.fresh) { box.ops = box.ops.filter(function (o) { return o.who !== who(); }); saveBox(); if (qLeft()) setLeft(0); var hp0 = jget("plaza.hidPend", []); if (Array.isArray(hp0)) jput("plaza.hidPend", hp0.filter(function (x) { return x && x.who !== who(); })); } // 명단에 처음 오른 이름(2026-12-06): 지운 학생과 같은 이름의 옛 편지·남은 문제는 버림
       if (box.who !== who()) box = { who: who(), ops: box.ops.filter(function (o) { return o.who === who(); }) };
       recompute();
+      if (m.hidv) { // 다른 패드에서 물린 도전이 이 기기에 '도전 중'으로 남아 있으면 지움(srv·이름을 안 뒤에, 코인 편지보다 먼저 — 서버가 성공으로 적은 뒤에 코인을 달라고 하게)
+        var won = hidVoid(m.hidv);
+        if (won) m.hid = Object.assign(m.hid || {}, won);
+      }
       flush();
       hidClaim(m.hid);
       if (m.coinGift) { gift += m.coinGift | 0; try { NET.cloud.send({ t: "cseen" }); } catch (e) {} }
@@ -194,6 +200,48 @@
     }
     if (m.t === "coinon") { srvOn = !!m.on; draw(true); if (tPanel) tDraw(); return; }
     if (m.t === "coins") { tList = m; if (m.on != null) srvOn = !!m.on; if (tPanel) tDraw(); if (gv) gvDraw(); return; }
+  }
+
+  // ---------- 감염 술래잡기 돌려주기(2026-12-23) ----------
+  // 서버가 참가 학생을 부르면서 돌려준 것(recall why:"tag", ref)에 이 기기 기록을 맞춤.
+  //  ref "coin" = 낸 코인 1개를 돌려받음 → 그 입장권(다시 무료로 들어가기)을 지움(코인 숫자는 서버의 coin 편지로 바뀜)
+  //  ref "ticket" = 승부의 방 도전을 물림 → 기기 기록 plaza.hidden과 문 창이 보는 NET.hid·NET.htk
+  function tagBack(m) {
+    if (m.ref === "coin") { jput("plaza.coinPass", null); jput("plaza.coinEnt", null); }
+    var won = m.void ? hidVoid(m.void) : null;
+    if (won) {
+      m.hid = Object.assign(m.hid || {}, won);
+      if (Object.keys(won).length === m.void.length) m.ref = "won"; // 이미 성공한 도전뿐: 돌려받은 것이 아님
+      hidClaim(won);
+    }
+    if ((m.ref === "ticket" || m.ref === "won") && N()) { NET.hid = m.hid && typeof m.hid === "object" ? m.hid : null; NET.hidAt = Date.now(); NET.htk = Math.max(0, m.htk | 0); }
+    if (m.ref === "won") m.ref = null;
+  }
+  // 물린 도전 L = [[월드, 문제, 몇 번째]]: 그 도전이 이 기기에 '하는 중'이거나 '탈락'이면 앞 도전까지 한 것으로(첫 도전이면 기록 없음) — games/back.js tagVoid와 같게
+  //  이미 성공한 도전(r 1)이면 서버가 성공 편지를 못 받은 것 → 성공 편지를 다시 보냄(서버가 물린 것을 취소하고 성공으로 적음, 코인은 hidClaim)
+  function hidVoid(L) {
+    var a = jget("plaza.hidden", null), k = who() || "local", ch = false, won = {}, n = 0;
+    if (!Array.isArray(L) || !a || typeof a !== "object" || !a[k]) return null;
+    L.forEach(function (x) {
+      var r = x && a[k][x[0]], ti = r ? (r.ti | 0) || 1 : 0;
+      if (!r || String(r.p) !== String(x[1]) || ti !== ((x[2] | 0) || 1)) return;
+      if (r.r === 1) { won[x[0]] = [1, 0, 0, ti]; n++; try { NET.cloud.send({ t: "hid", a: "win", w: x[0], p: r.p, k: ti }); } catch (e) {} return; }
+      ch = true;
+      if (ti <= 1) { delete a[k][x[0]]; return; }
+      var u = Array.isArray(r.u) ? r.u.slice() : [], p = u.pop() || "";
+      a[k][x[0]] = { s: r.s, dl: Date.now(), p: p, r: 2, m: 3, e: Date.now(), ti: ti - 1, u: u };
+    });
+    if (ch) jput("plaza.hidden", a);
+    return n ? won : null; // {월드: 성공 요약(hi.hid와 같은 모양)}
+  }
+  // 성공 편지가 너무 늦어 서버가 안 받음 → 이 기기 기록도 앞 도전까지로(도전권은 서버가 돌려줬으니 다시 도전할 수 있게)
+  function hidNo(m) {
+    var a = jget("plaza.hidden", null), k = who(), r = a && a[k] && a[k][m.w], ti = r ? (r.ti | 0) || 1 : 0;
+    if (!r || r.r !== 1 || !(m.vd || []).some(function (x) { return x && String(x[0]) === String(r.p) && (x[1] | 0) === ti; })) return;
+    r.r = 2;
+    jput("plaza.hidden", a);
+    hidVoid([[m.w, r.p, ti]]);
+    if (NET.hid) { if (m.h) NET.hid[m.w] = [m.h.r | 0, m.left | 0, 0, (m.h.ti | 0) || 1]; else delete NET.hid[m.w]; }
   }
 
   // ---------- 그림자 금고 성공 코인(2026-12-06) ----------
@@ -683,18 +731,20 @@
   // 코인 내기: cb(true) = 들어가요 · cb(false) = 못 들어감(코인 없음 → 문제 카드)
   function pay(T, cb) {
     var e = entry(T);
-    if (e.free) return cb(true);
+    // plaza.coinEnt = 지금 하는 게임에 코인을 내고 들어갔는지(back.js가 서버에 pd로 알림 → 감염 술래잡기가 시작되면 돌려받음). 무료로 들어가면 지움
+    if (e.free) { if (e.why !== "pass") jput("plaza.coinEnt", null); return cb(true); }
     if (!(st.c >= 1)) { cb(false); setTimeout(function () { open(); }, 150); return; }
     var done = false;
-    var fin = function (ok) {
+    var fin = function (ok, free) {
       if (done) return;
       done = true;
+      jput("plaza.coinEnt", ok && !free ? { wid: T.wid || "", who: who(), t: Date.now() } : null);
       if (ok) jput("plaza.coinPass", { wid: T.wid || "", until: Date.now() + CFG.PASS_MIN * 60000, who: who() });
       if (!ok) setTimeout(function () { refuse(); }, 150);
       cb(ok);
     };
     var cache = st.c;
-    op({ k: "pay", w: T.wid || "" }, function (r) { fin(!!r.ok); });
+    op({ k: "pay", w: T.wid || "" }, function (r) { fin(!!r.ok, !!r.free); });
     if (srv) setTimeout(function () { fin(cache >= 1); }, CFG.PAY_WAIT); // 서버 답이 늦으면 이 기기 숫자로(편지는 다시 연결되면 서버가 셈)
   }
   function refuse() {

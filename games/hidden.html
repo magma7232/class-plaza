@@ -813,15 +813,37 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
   }
   var SRV = { on: !!(ROOM && Q.get("ticket")) && !isT(), last: null, pend: null, qT: 0 };
   function srvSend(o) { if (!SRV.on || !window.PLAZA_WATCH) return false; o.t = "hid"; o.w = W; return PLAZA_WATCH.send(o); }
-  function want(a, extra) { if (!SRV.on) return; SRV.pend = Object.assign({ a: a }, extra || {}); srvSend(Object.assign({}, SRV.pend)); }
+  function want(a, extra) { if (!SRV.on) return; var r0 = rec(); SRV.pend = Object.assign({ a: a }, r0 && !extra ? { p: r0.p, k: tiOf(r0) } : {}, extra || {}); /* p·k: 어느 도전의 끝인지(감염 술래잡기로 물린 도전의 성공 편지를 서버가 알아보게) */ srvSend(Object.assign({}, SRV.pend)); }
   setInterval(function () { // 답을 못 받은 편지는 다시(학교 와이파이)
     if (!SRV.on) return;
     if (SRV.pend) srvSend(Object.assign({}, SRV.pend));
     else if (!SRV.last && Date.now() - SRV.qT > 2500) { SRV.qT = Date.now(); srvSend({ a: "q" }); }
   }, 2500);
+  // 감염 술래잡기(2026-12-23): 선생님이 시작하면 이 도전은 없던 것으로 하고 광장으로(기기 기록은 back.js tagBack이 먼저 되돌림, 5초 뒤 back.js가 데려감)
+  var CALLED = false;
+  function undo(r) { // 지금 도전을 없던 것으로: 앞 도전(탈락)까지 한 것으로, 첫 도전이면 기록 없음
+    var ti = tiOf(r), u = Array.isArray(r.u) ? r.u.slice() : [], p = u.pop() || "";
+    if (ti > 1) return setRec({ s: r.s, dl: Date.now(), p: p, r: 2, m: 3, e: Date.now(), ti: ti - 1, u: u });
+    var a = recAll(); if (a[RKEY]) delete a[RKEY][W]; lsPut("plaza.hidden", a);
+  }
+  window.addEventListener("plaza-tagcall", function (e) {
+    var m = e.detail || {}, fin = cur === "scWin" || cur === "scLose" || cur === "scDone"; // 이미 끝난 화면은 그대로 두고 데려가기만(보상 연출을 가리지 않게)
+    var r = rec(), P = SRV.pend;
+    // 이미 성공했는데 서버가 성공 편지를 못 받음: 없던 것으로 하지 않고 성공 편지를 바로 다시 보냄(받을 때까지, 못 받으면 광장 coin.js가 이어서)
+    if (r && r.r === 1 && !isT() && ((P && P.a === "win") || (m.void || []).some(function (x) { return x && x[0] === W && String(x[1]) === String(r.p) && (x[2] | 0) === tiOf(r); }))) { CALLED = true; want("win"); return; }
+    if (CALLED && m.ref !== "ticket") return;
+    // 시작 편지를 서버가 아직 못 받은 도전: 이 기기 기록을 앞 도전까지로(도전권이 줄지 않게)
+    if (P && P.a === "start" && r && !r.r && r.p === P.p && tiOf(r) === ((P.k | 0) || 1)) { undo(r); if (!m.ref) m = Object.assign({}, m, { ref: "ticket" }); }
+    CALLED = true; SRV.on = false; SRV.pend = null;
+    if (fin && m.ref !== "ticket") return;
+    ending = true;
+    try { stopGame(); } catch (x) {}
+    ask("감염 술래잡기를 시작해요", m.ref === "ticket" ? "<p>하던 도전은 없던 것으로 했어요.</p><p>" + tkB(1) + "를 돌려받았어요. 나중에 다시 도전할 수 있어요.</p>" : "<p>곧 광장으로 가요.</p><p>승부의 방은 나중에 다시 도전할 수 있어요.</p>", []);
+  });
   window.addEventListener("plaza-hid", function (e) {
     var m = e.detail || {};
     if (m.w !== W || m.tch) return;
+    if (CALLED) { if (SRV.pend && SRV.pend.a === "win" && m.h && m.h.r === 1) { SRV.pend = null; SRV.last = m; } return; }
     SRV.last = m;
     if (Array.isArray(m.used)) srvUsed = m.used.filter(function (x) { return typeof x === "string"; });
     var h = m.h, r = rec(), lt = tiOf(r), st = h ? (h.ti | 0) || 1 : 0;
@@ -831,6 +853,17 @@ window.HID_DATA = {"deck":[["A",1,"cyan","star"],["B",2,"white","circle"],["C",3
       if (h) setRec({ s: Date.now(), dl: Date.now(), p: h.p, r: h.r | 0, m: h.m | 0, e: h.e || Date.now(), ti: st });
       else { var a0 = recAll(); if (a0[RKEY]) delete a0[RKEY][W]; lsPut("plaza.hidden", a0); }
       return noTicket();
+    }
+    // 물린 도전이 이 기기에 '하는 중'으로 남아 있음(다른 패드에서 물림), 또는 술래잡기 중이라 서버가 시작을 받지 않음 → 이 기기 기록도 앞 도전까지로
+    var gone = r && !r.r && lt > st && ((m.vd || []).some(function (x) { return x && String(x[0]) === String(r.p) && (x[1] | 0) === lt; }) || (m.tag && SRV.pend && SRV.pend.a === "start"));
+    if (gone) {
+      SRV.pend = null;
+      if (h) setRec({ s: Date.now(), dl: Date.now(), p: h.p, r: h.r | 0, m: h.m | 0, e: h.e || Date.now(), ti: st });
+      else { var a1 = recAll(); if (a1[RKEY]) delete a1[RKEY][W]; lsPut("plaza.hidden", a1); }
+      try { stopGame(); } catch (x) {}
+      if (m.tag) return ask("지금은 감염 술래잡기를 해요", "<p>술래잡기가 끝난 뒤에 도전해요. 도전권은 그대로예요.</p>", [{ label: "광장으로", fn: home }]);
+      ask("도전을 돌려받았어요", "<p>감염 술래잡기를 하느라 하던 도전은 없던 것으로 했어요.</p><p>" + tkB(1) + "를 돌려받았어요.</p>", [{ label: "좋아요" }]);
+      return intro();
     }
     if (r && !r.r && lt > st && SRV.pend && SRV.pend.a === "start") return; // 이 도전을 서버가 아직 못 받음(편지를 다시 보냄)
     if (h && st > lt) r = null; // 다른 패드에서 다음 도전을 시작함: 서버 기록으로 새로

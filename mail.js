@@ -259,6 +259,13 @@
     if (!kind) return;
     close();
     cur = { kind: kind, text: "", msg: "", tab: "notes", sel: {}, view: null };
+    // 감염 술래잡기가 시작되어 닫힌 창(close(true)): 쓰던 글을 다시 채움(한 번)
+    var dr = jget("plaza.mailDraft", null);
+    if (dr && dr.who === who() && dr.kind === kind) {
+      try { localStorage.removeItem("plaza.mailDraft"); } catch (e) {}
+      cur.text = String(dr.text || "").slice(0, MAXLEN);
+      if (kind === "teacher") { cur.tab = dr.tab || "notes"; cur.reply = dr.reply || null; cur.sel = dr.sel || {}; cur.rc = dr.rc | 0; cur.rg = dr.rg | 0; }
+    }
     ov = document.createElement("div");
     ov.id = "mlOv";
     ov.innerHTML = '<div id="mlCard"></div>';
@@ -275,7 +282,11 @@
     var ta = ov.querySelector("textarea"); if (ta) setTimeout(function () { try { ta.focus(); } catch (e) {} }, 60);
   }
   function typing() { var a = document.activeElement; return !!(a && a.tagName === "TEXTAREA" && a.value.trim()); }
-  function close() { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); ov = null; cur = null; lastKey = ""; }
+  function close(keep) { // keep: 쓰던 글을 이 기기에 적어 둠(내가 닫은 것이 아닐 때)
+    if (keep === true && cur && !cur.sent && !cur.done && (cur.text || "").trim()) jput("plaza.mailDraft", { who: who(), kind: cur.kind, text: cur.text, tab: cur.tab, reply: cur.reply || null, sel: cur.sel, rc: cur.rc | 0, rg: cur.rg | 0 });
+    if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    ov = null; cur = null; lastKey = "";
+  }
   function syncBtn() {
     if (!ov || !cur) return;
     var c = ov.querySelector(".cnt"); if (c) c.textContent = cur.text.length + " / " + MAXLEN;

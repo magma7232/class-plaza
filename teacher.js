@@ -50,7 +50,8 @@
   document.head.appendChild(css);
 
   var bar = null, bSpd = null, bTp = null, menu = null, lastKey = "";
-  function canMove() { var g = G(); return !!(g && g.S && g.S.loc === "village" && !g.S.deco && !(g.Y && g.Y.hidden)); }
+  function tagIn() { return !!(window.PLZ_TAG && PLZ_TAG.inGame()); } // 감염 술래잡기에 참가 중이면 빠르기·순간이동을 못 씀(모두 같은 빠르기)
+  function canMove() { var g = G(); return !tagIn() && !!(g && g.S && g.S.loc === "village" && !g.S.deco && !(g.Y && g.Y.hidden)); }
   function place() {
     if (!bar) return;
     var c = document.getElementById("gradeChip"), r = c && c.getClientRects().length ? c.getBoundingClientRect() : null;
@@ -64,14 +65,15 @@
   function draw(force) {
     apply();
     var g = G(), on = isT() && !!g && !(g.Y && g.Y.hidden) && g.S && g.S.loc !== "arena" && !g.S.deco; // 꾸미는 동안은 숨김(코인 줄처럼 — 마당·방 위쪽 칸을 가렸음, 2026-12-22)
-    var key = on + "|" + spd + "|" + canMove();
+    var tg = tagIn(), key = on + "|" + spd + "|" + canMove() + "|" + tg;
     if (bar) place();
     if (!force && key === lastKey) return;
     lastKey = key;
     if (!on) { if (bar) bar.hidden = true; close(); return; }
     if (!bar) mount();
     bar.hidden = false;
-    bSpd.textContent = ICON[spd] + " " + spd + "배";
+    bSpd.textContent = tg ? ICON[1] + " 1배" : ICON[spd] + " " + spd + "배";
+    bSpd.disabled = tg; bSpd.style.opacity = tg ? ".5" : "1";
     bSpd.title = "걷는 속도(선생님만): 누를 때마다 1배 → 2배 → 4배";
     bTp.disabled = !canMove();
     bTp.style.opacity = canMove() ? "1" : ".5";

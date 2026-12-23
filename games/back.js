@@ -173,7 +173,7 @@
     var opened = false;
     ws.onopen = function () {
       opened = true;
-      ws.send(JSON.stringify({ t: "watch", name: q.get("name") || (function () { try { return localStorage.getItem("uriban-name") || ""; } catch (e) { return ""; } })() || "친구", ticket: q.get("ticket"), teacher: q.get("teacher") === "1" })); // teacher: 선생님이 해 본 게임은 월드 깬 수에 안 셈
+      ws.send(JSON.stringify({ t: "watch", name: q.get("name") || (function () { try { return localStorage.getItem("uriban-name") || ""; } catch (e) { return ""; } })() || "친구", ticket: q.get("ticket"), teacher: q.get("teacher") === "1", w: WKEY, pd: paidIn() })); // w·pd: 어느 게임인지·코인을 내고 들어왔는지(감염 술래잡기 돌려주기, 2026-12-23) · teacher: 선생님이 해 본 게임은 월드 깬 수에 안 셈
       clearInterval(pingT);
       pingT = setInterval(function () {
         try {
@@ -203,7 +203,7 @@
         dead = true;
         freeze(false); // 수업 문이 닫히면 얼음도 풀어요(얼음 판이 「수업 시간이 아니에요」를 덮지 않게, 2026-12-01)
         block();
-      } else if (m.t === "recall") startRecall(m.sec | 0, !!m.cd);
+      } else if (m.t === "recall") { if (m.why === "tag") tagBack(m); startRecall(m.sec | 0, !!m.cd, m.why === "tag" ? m : null); }
       else if (m.t === "greset") greset(m.g, m.n);
       else if (m.t === "pwopen" && m.v != null && !("ok" in m)) pwoSet(m.v);
       else if (m.t === "removed") removed(m); // 학생 명단(2026-12-06): 선생님이 내 이름을 지움·고침·집을 바꿈
@@ -316,18 +316,62 @@
   }
   hello();
 
+  // ---------- 감염 술래잡기로 부름(2026-12-23): 돌려받은 것에 이 기기 기록을 맞춤(광장 coin.js tagBack·hidVoid와 같게) ----------
+  function lsj(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+  function whoKey() { return String(ROOM || "") + "|" + (q.get("name") || ""); }
+  // 이 게임에 코인을 내고 들어왔나(광장 coin.js pay()가 plaza.coinEnt에 적음)
+  function paidIn() { var E = lsj("plaza.coinEnt"); return E && E.wid === WKEY && E.who === whoKey() ? 1 : 0; }
+  function tagBack(m) {
+    try {
+      if (unpay() && !m.ref) m.ref = "coin"; // 코인 내기 편지가 서버에 닿기 전에 불려 옴: 낸 적 없는 것으로(코인이 나중에 빠지지 않게)
+      if (m.ref === "coin") { localStorage.removeItem("plaza.coinPass"); localStorage.removeItem("plaza.coinEnt"); }
+      if (Array.isArray(m.void) && tagVoid(m.void) && m.ref === "ticket") m.ref = null; // 이미 성공한 도전뿐이면 '돌려받았어요'라고 하지 않음(성공 편지를 다시 보냄)
+    } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent("plaza-tagcall", { detail: m })); } catch (e) {} // 승부의 방(hidden.html)은 바로 멈춤
+  }
+  // 광장 코인 대기함(plaza.coinQ)에 이 게임의 코인 내기가 아직 남아 있으면(서버 답을 못 받음) 뺌
+  function unpay() {
+    var b = lsj("plaza.coinQ"), k = whoKey();
+    if (!b || !Array.isArray(b.ops) || !paidIn()) return false;
+    var L = b.ops.filter(function (o) { return !(o && o.k === "pay" && o.w === WKEY && o.who === k); });
+    if (L.length === b.ops.length) return false;
+    b.ops = L;
+    localStorage.setItem("plaza.coinQ", JSON.stringify(b));
+    return true;
+  }
+  // 물린 도전 [[월드, 문제, 몇 번째]]: 앞 도전까지 한 것으로(첫 도전이면 기록 없음). 탈락(r 2)으로 끝난 것도 서버가 모르고 물렸으니 같이 되돌림.
+  // 이미 성공한 도전(r 1)은 그대로(성공 편지를 다시 보내면 서버가 살림). 물린 것이 모두 성공한 도전이면 true
+  function tagVoid(L) {
+    var a = lsj("plaza.hidden"), k = whoKey(), ch = false, won = 0;
+    if (!a || typeof a !== "object" || !a[k]) return false;
+    L.forEach(function (x) {
+      var r = x && a[k][x[0]], ti = r ? (r.ti | 0) || 1 : 0;
+      if (r && r.r === 1 && String(r.p) === String(x[1]) && ti === ((x[2] | 0) || 1)) won++;
+      if (!r || r.r === 1 || String(r.p) !== String(x[1]) || ti !== ((x[2] | 0) || 1)) return;
+      ch = true;
+      if (ti <= 1) { delete a[k][x[0]]; return; }
+      var u = Array.isArray(r.u) ? r.u.slice() : [], p = u.pop() || "";
+      a[k][x[0]] = { s: r.s, dl: Date.now(), p: p, r: 2, m: 3, e: Date.now(), ti: ti - 1, u: u };
+    });
+    if (ch) localStorage.setItem("plaza.hidden", JSON.stringify(a));
+    return won > 0 && won === L.length;
+  }
+
   // ---------- 2) 모두 광장으로 ----------
   var rc = null,
-    rcT = null;
-  function startRecall(sec, cd) { // cd: 「🏠 광장으로 모두 돌아오기」(2026-12-17) — "N초 후에 광장으로 돌아갑니다"
+    rcT = null,
+    rcTag = "",
+    rcEnd = 0; // 술래잡기 부름을 세고 있으면 끝나는 때(다시 붙을 때마다 5초를 처음부터 세지 않게)
+  function startRecall(sec, cd, tag) { // tag: 감염 술래잡기(2026-12-23) — 돌려받은 것도 한 줄로 · cd: 「🏠 광장으로 모두 돌아오기」(2026-12-17) — "N초 후에 광장으로 돌아갑니다"
     clearInterval(rcT);
     if (!sec) {
+      rcEnd = 0;
       if (rc) rc.style.display = "none";
       return;
     }
     if (!rc) {
       rc = document.createElement("div");
-      rc.style.cssText = "position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2147483500;pointer-events:none;text-align:center;" + FONT;
+      rc.style.cssText = "position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2147483610;pointer-events:none;text-align:center;" + FONT;
       rc.innerHTML =
         '<div style="display:inline-block;background:rgba(255,255,255,.96);border-radius:999px;padding:8px 18px;font-size:18px;font-weight:900;color:#d6336c;box-shadow:0 6px 18px rgba(30,60,100,.28)">📣 선생님이 불러요! 곧 광장으로 가요</div>' +
         '<div data-n style="font-size:84px;font-weight:900;color:#fff;line-height:1.05;text-shadow:0 4px 0 #d6336c,0 8px 26px rgba(120,20,60,.45)">10</div>';
@@ -336,7 +380,19 @@
       });
     }
     rc.style.display = "";
+    if (tag && tag.ref) rcTag = tag.ref === "ticket" ? "하던 도전은 없던 것으로 하고, 도전권 1개를 돌려받았어요" : "낸 코인 1개를 돌려받았어요";
+    var rf = rc.querySelector("[data-ref]");
+    if (rf) rf.remove();
+    if (tag && rcTag) {
+      rf = document.createElement("div");
+      rf.setAttribute("data-ref", "");
+      rf.style.cssText = "margin:6px auto 0;width:max-content;max-width:90vw;box-sizing:border-box;background:rgba(43,138,62,.95);color:#fff;border-radius:999px;padding:6px 16px;font-size:16px;font-weight:900";
+      rf.textContent = rcTag;
+      rc.insertBefore(rf, rc.querySelector("[data-n]"));
+    }
     var end = Date.now() + sec * 1000;
+    if (tag && rcEnd > Date.now()) end = Math.min(end, rcEnd);
+    rcEnd = tag ? end : 0;
     var tick = function () {
       var left = Math.ceil((end - Date.now()) / 1000);
       if (left <= 0) {
@@ -350,7 +406,7 @@
         return;
       }
       rc.querySelector("[data-n]").textContent = left;
-      rc.firstChild.textContent = cd ? "🏠 " + left + "초 후에 광장으로 돌아갑니다" : "📣 선생님이 불러요! 곧 광장으로 가요";
+      rc.firstChild.textContent = tag ? "감염 술래잡기를 시작해요! " + left + "초 뒤에 광장으로 가요" : cd ? "🏠 " + left + "초 후에 광장으로 돌아갑니다" : "📣 선생님이 불러요! 곧 광장으로 가요";
     };
     tick();
     rcT = setInterval(tick, 200);

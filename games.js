@@ -345,6 +345,7 @@
   // 성 마당으로 들어가 본관 문 앞까지 걸어오면 "들어갈까요?" → 포털과 같은 소용돌이 장면 → games/castle.html(꿈빛 성 탐정단)
   // 문 안 소용돌이 모양은 plaza_inject.py가 넣은 window.CASTLE_DOOR(성탈출탐정/plaza_door.js). 여기서는 가까울수록 열고 돌린다
   var CASTLE = { name: "꿈빛 성 탐정단", emoji: "🏰", goal: "성의 수수께끼를 풀어요! (혼자도, 친구랑도)", ext: "games/castle.html", color: 0xb197fc, x: 0, z: -45.25, wid: "castle" };
+  function tagIn() { return !!(window.PLZ_TAG && PLZ_TAG.inGame()); } // 감염 술래잡기에 참가 중이면 문·포털이 묻지 않고, 순간이동도 안 됨
   var cAsk = false,
     cSkip = false,
     cLast = 0;
@@ -732,7 +733,7 @@
     // 선생님 순간이동(2026-11-26, teacher.js 🧭): 문 바로 앞에 서서 "들어갈까요?"가 뜨게. what = 'center' | 'castle' | 문 key(pyramid…) | 'portal:번호'
     teleport: function (what) {
       var N = window.NET, G = N && N.G;
-      if (!G || !G.tp || G.S.loc !== "village" || G.S.deco) return false;
+      if (!G || !G.tp || G.S.loc !== "village" || G.S.deco || tagIn()) return false;
       if (ask) closeAsk(G);
       if (cAsk) { cAsk = false; G.fns.$i(); }
       if (dAsk) { dAsk = null; G.fns.$i(); }
@@ -804,7 +805,7 @@
       castleGlow(S, Y); // 성 문 소용돌이는 선생님 화면에서도
       doorsGlow(S, Y); // 명소 입구 4곳도
       if (N.online && N.role === "teacher" && (!N.teacherWatching || N.teacherWatching(G))) return; // 선생님 기기는 반 활동을 진행할 때만 묻지 않아요(자유 시간에는 내 캐릭터로 들어가요, 2026-11-26)
-      var ok = S.loc === "village" && !S.deco && (S.mode === "free" || S.mode === "gather" || S.mode === "rush");
+      var ok = S.loc === "village" && !S.deco && !tagIn() && (S.mode === "free" || S.mode === "gather" || S.mode === "rush");
       if (castleTick(G, S, Y, ok)) return;
       if (doorsTick(G, S, Y, ok)) return;
       // 포탈을 '지나갈 때'만 물어봐요: 광장 쪽(문 앞)에서 걸어와 두 기둥 사이로 문 가운데 선을 넘으면.
@@ -962,6 +963,7 @@
     if (s && !s.hidden) return false;
     var c = document.getElementById("count");
     if (!c || !c.getClientRects().length) return false;
+    if (window.PLZ_TAG && PLZ_TAG.inGame()) return false; // 감염 술래잡기에 참가 중
     return !g.S.deco && !g.Y.hidden && (g.S.loc === "village" || g.S.loc === "room");
   }
   function place() {

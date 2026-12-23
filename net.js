@@ -568,6 +568,7 @@
     if (window.PLAZA_MAIL) { try { PLAZA_MAIL.onCloud(m); } catch (e) {} } // 우체통(mail.js, 2026-12-17): hi·mnew·mlist·inbox·mpost·msend·coins
     if (window.PLAZA_WISH) { try { PLAZA_WISH.onCloud(m); } catch (e) {} } // 분수 코인·산신령·대왕 사과(wish.js, 2026-12-22): hi.wish
     if (window.PLAZA_WX) { try { PLAZA_WX.onCloud(m); } catch (e) {} } // 광장 날씨(plaza_weather.js, 2026-12-22): hi.wx · wx
+    if (window.TAG) { try { TAG.onCloud(m); } catch (e) { console.warn("tag", e); } } // 감염 술래잡기(tag.js, 2026-12-23): hi.tag · tag · roster
     switch (m.t) {
       case "err":
         NET.cloud.close();
@@ -662,16 +663,20 @@
           if (!P) continue;
           var a = m.d[id];
           // 받은 두 자리 사이 속도(친구 화면에서 다음 소식까지 살짝 앞을 그려 끊김 없게)
-          var tN = now(), gap = (tN - (P.rcvT || 0)) / 1000;
+          var tN = now(), gap = tN - (P.rcvT || 0); // now()는 초(2026-12-23: /1000이 붙어 있어 앞 예측이 한 번도 안 켜졌음)
           if (P.hasPos && gap > 0.04 && gap < 0.6) {
-            P.vx = (a[0] - P.tx) / gap;
-            P.vz = (a[1] - P.tz) / gap;
+            var gp = Math.max(0.09, gap); // 편지가 몰려 오면 빠르기가 튀지 않게
+            P.vx = (a[0] - P.tx) / gp;
+            P.vz = (a[1] - P.tz) / gp;
           } else P.vx = P.vz = 0;
           P.rcvT = tN;
           P.tx = a[0];
           P.tz = a[1];
           P.ta = a[2];
-          P.fl = a[3] | 0;
+          // 점프(2026-12-23): 깃발 비트 20 = 공중 · 21 = 슈퍼 점프 · 22 = 뛸 때마다 바뀌는 표시(0.1초 안에 내렸다 다시 뛰어도 앎). 뛰는 순간 그 친구도 띄움
+          var fn = a[3] | 0, fo = P.fl | 0;
+          if (fn & (1 << 20) && P.hasPos && (!(fo & (1 << 20)) || (fn ^ fo) & (1 << 22)) && P.e && !P.e.hidden && !(P.e.hopY > 0.25)) { P.e.hopY = 0; P.e.hopV = fn & (1 << 21) ? 7.6 : 5.2; }
+          P.fl = fn;
           P.l = a[a.length - 1];
           P.seen = now();
           P.hasPos = true;
@@ -752,7 +757,7 @@
         if (typeof oldK === "number" && oldK !== m.k && ownerOf(oldK) == null) NET.queueYard(oldK, true);
         return;
       case "recall":
-        NET.startRecall(m.sec | 0, false, !!m.cd);
+        NET.startRecall(m.sec | 0, false, !!m.cd, m.why, false, m.ref);
         return;
       case "grain": // 선생님 특별 능력 「✨ 황금 사과 비」(2026-12-17)
         NET.goldRain(false);
@@ -973,6 +978,7 @@
   // ---------------------------------------------------------------- 게임과 연결
   NET.attach = function (G) {
     NET.G = G;
+    if (window.TAG) setTimeout(function () { try { TAG.attach(G); } catch (e) { console.warn("tag", e); } }, 0); // 감염 술래잡기(tag.js): 선생님 판 단추 + 이미 하고 있으면 그 화면. 아래에서 role·이름표를 다 정한 뒤에
     if (!NET.online) return;
     var Y = G.Y;
     // 가짜 친구는 모두 숨기고, 그 자리를 진짜 친구에게 줘요
@@ -1043,7 +1049,8 @@
         history.replaceState(null, "", u2.toString());
       } catch (e) {}
       setTimeout(function () {
-        NET.gatherNow(true, true); // 늦게 온 학생: 이미 선 친구 자리를 피해요
+        if (window.TAG && TAG.on()) NET.tagGather(true); // 감염 술래잡기로 불려 온 학생(2026-12-23)
+        else NET.gatherNow(true, true); // 늦게 온 학생: 이미 선 친구 자리를 피해요
       }, 900);
     }
     if (NET.role === "teacher" && !(NET.gateUntil > Date.now())) {
@@ -1199,7 +1206,7 @@
         else tc = store("plaza.tchar");
       } catch (e) {}
       if (!(tc === "orig" || known(tc))) { tc = "teacher"; tw = []; }
-      return withPw({ c: tc, w: tw.slice(0, 10), v: NET.tvisible() && !(NET.G && NET.teacherWatching(NET.G)) ? 1 : 0, cr: NET.tcrown() ? 1 : 0 });
+      return withPw({ c: tc, w: tw.slice(0, 10), v: (NET.tvisible() || (window.TAG && TAG.on())) && !(NET.G && NET.teacherWatching(NET.G)) ? 1 : 0, cr: NET.tcrown() ? 1 : 0 });
     }
     var C = window.CHARS, c = null, w = [];
     try {
@@ -1238,6 +1245,11 @@
       var P = NET.peers[id];
       if (P.role === "teacher" && P.lk && P.lk.v && P.hasPos && (!best || P === NET.tchP)) best = P;
     }
+    // 감염 술래잡기 동안 선생님 기기가 둘이면(컴퓨터·패드) 서버와 같게 '가장 최근에 움직인' 기기(1초 넘게 앞설 때만 바꿈, 2026-12-23)
+    if (best && window.TAG && TAG.live()) for (id in NET.peers) {
+      P = NET.peers[id];
+      if (P !== best && P.role === "teacher" && P.lk && P.lk.v && P.hasPos && (P.rcvT || 0) > (best.rcvT || 0) + 1) best = P;
+    }
     if (best !== NET.tchP) {
       if (NET.tchP) NET.tchP.e = null;
       NET.tchP = best;
@@ -1267,6 +1279,7 @@
   // ---------------------------------------------------------------- 매 순간
   NET.tick = function (dt) {
     var G = NET.G;
+    if (window.TAG && G) TAG.frame(dt); // 감염 술래잡기 시험판(가짜 친구 움직임)
     if (!G || !NET.online) return;
     if (NET.yardQ.length) NET.yardStep(); // 미뤄 둔 친구 마당 하나
     var S = G.S,
@@ -1287,13 +1300,17 @@
     else if (NET.wasQuiet) { NET.wasQuiet = false; NET.lastSent = null; NET.sendT = 0; }
     if (!quiet) NET.lookTick(dt);
     // 선생님도 '보이기'이고 자유 시간이면 위치를 보내요(학생 화면의 하트 선생님). 숨기기면 안 보냄
-    var sendMe = NET.role === "student" || (NET.role === "teacher" && !Y.hidden && NET.tvisible());
-    if (sendMe && !quiet && l && (NET.sendT <= 0 || l !== NET.lastL)) {
+    // 감염 술래잡기에 참가하는 선생님은 '몰래 보기'여도 위치를 보내요(서버가 자리로 감염을 정함, 2026-12-23)
+    var sendMe = NET.role === "student" || (NET.role === "teacher" && !Y.hidden && (NET.tvisible() || !!(window.TAG && TAG.on())));
+    // 점프는 뛰는 순간·내려온 순간 바로 보냄(주기를 안 기다림): 학생 화면에서 선생님이 내려오는 때를 맞춰 잡을 수 있게
+    var jf = window.PLZ_TAG && PLZ_TAG.air ? PLZ_TAG.air() : 0;
+    if (sendMe && !quiet && l && (NET.sendT <= 0 || l !== NET.lastL || (NET.lastSent && ((NET.lastSent[3] ^ jf) & (7 << 20))))) {
       NET.sendT = CONFIG.sendEvery;
       var fl = (Y.moving ? 1 : 0) | (Y.run ? 2 : 0);
       // 자세(앉기·눕기·그네·미끄럼틀, plaza_pose.js)도 같은 숫자에 덧붙임 — 서버는 숫자를 그대로 전해 주고 옛 기기는 모르는 자리라 무시(서버를 다시 올리지 않아도 됨)
       var pzc = window.PLAZA_POSE && PLAZA_POSE.cur;
       if (pzc && window.PLZ_PK) fl |= PLZ_PK.enc(pzc.k, pzc.y, pzc.tilt);
+      fl |= jf;
       var p = [Y.x, Y.z, Y.ang, fl];
       var L = NET.lastSent;
       var changed = !L || l !== NET.lastL || Math.abs(L[0] - p[0]) > 0.04 || Math.abs(L[1] - p[1]) > 0.04 || Math.abs(L[2] - p[2]) > 0.15 || L[3] !== fl;
@@ -1332,7 +1349,7 @@
       }
       // 걷는 중이면 마지막 소식 뒤 지난 시간만큼(0.15초까지) 앞을 예측
       if (tx === P.tx && (f & 1) && P.vx != null && P.rcvT) {
-        var age = Math.min(0.15, (now() - P.rcvT) / 1000), sp = Math.hypot(P.vx, P.vz);
+        var age = Math.min(0.15, now() - P.rcvT), sp = Math.hypot(P.vx, P.vz);
         if (sp < 12) { tx += P.vx * age; tz += P.vz * age; }
       }
       if (e.hidden || P.snap) {
@@ -1440,6 +1457,7 @@
   // ---------------------------------------------------------------- 선생님 명령 나누기
   // 게임 함수 맨 앞에서 불러요. true를 돌려주면 그 함수는 실행하지 않아요.
   NET.gate = function (name, arg) {
+    if ((name === "ua" || name === "ho" || name === "pa") && !NET.replaying && window.TAG && TAG.live() && (!NET.online || NET.role === "teacher")) return NET.tagBusy(); // 감염 술래잡기 중에는 모이기·OX 퀴즈를 시작하지 않음(2026-12-23)
     if (!NET.online) return false;
     if (NET.replaying) return false;
     if (NET.allow[name] && NET.allow[name] > now()) return false;
@@ -2701,7 +2719,7 @@
   // 옛 서버도 recall {sec}을 알아서 그대로 돼요(옛 광장은 4초를 센 뒤 모임)
   // 4초 안에 한 번 더 누르면 게임 속 친구 부르기만 취소(광장 학생은 이미 모였음)
   NET.recall = function () {
-    if (NET.role !== "teacher") return;
+    if (NET.role !== "teacher" || NET.tagBusy()) return;
     if (NET.recallAt && Date.now() - NET.recallAt < 4000) {
       NET.recallAt = 0;
       NET.cloud.send({ t: "recall", sec: 0 });
@@ -2722,6 +2740,7 @@
   };
   // 「🏠 광장으로 모두 돌아오기」(2026-12-17 선생님: "누르면 5초 후에 광장으로 돌아갑니다 하고 모두 광장으로"): 광장에 있는 학생도 5초를 센 뒤 모여요(cd)
   NET.homeAll = function () {
+    if (NET.tagBusy()) return;
     if (NET.online) {
       if (NET.role !== "teacher" || !NET.cloud) return;
       NET.recallAt = 0;
@@ -2730,7 +2749,11 @@
     }
     NET.startRecall(5, false, true); // 서버 없는 시험판: 이 화면에서만
   };
-  NET.startRecall = function (sec, late, cd) {
+  // why "tag" = 감염 술래잡기 모이기(2026-12-23): 글이 다르고, 다 세면 줄 서는 자리로 순간이동만(「선생님을 봐요」 안내·모이기 모드 없음).
+  // watch = 시험판에서 선생님이 참가하지 않음(세기만 보여 주고 나는 그대로). ref = 돌려받은 것 "coin" | "ticket"
+  NET.startRecall = function (sec, late, cd, why, watch, ref) {
+    var tag = why === "tag";
+    if (!tag && window.TAG && TAG.on()) return; // 술래잡기에 참가하는 동안에는 다른 모이기를 안 함(한곳에 모이면 모두 감염됨)
     if (!$("recallBox")) {
       var rb0 = document.createElement("div");
       rb0.id = "recallBox";
@@ -2740,7 +2763,9 @@
       document.body.appendChild(rb0);
     }
     var rcT = $("recallBox").querySelector(".rcT");
-    if (rcT) rcT.textContent = cd ? "🏠 " + sec + "초 후에 광장으로 돌아갑니다" : "📣 모두 광장으로 모여요!";
+    if (rcT) rcT.textContent = tag ? "감염 술래잡기를 해요! 광장으로 모여요" : cd ? "🏠 " + sec + "초 후에 광장으로 돌아갑니다" : "📣 모두 광장으로 모여요!";
+    NET.tagCount = 0;
+    if (tag) NET.tagRef = ref ? { v: ref, at: Date.now() } : null; // 돌려받은 것은 tag.js 모이기 카드에
     if (sec > 0 && NET.G && !cd) { // 광장에 있으면 수를 세지 않고 바로 모여요
       clearInterval(NET.recallT);
       NET.recallT = null;
@@ -2762,21 +2787,23 @@
     }
     var end = Date.now() + sec * 1000,
       last = -1;
-    el.hidden = false;
+    el.hidden = !!(tag && window.TAG); // 술래잡기 모이기는 tag.js 카드가 같은 자리에서 세어 줌(NET.tagCount)
     var tick = function () {
       var left = Math.ceil((end - Date.now()) / 1000);
+      NET.tagCount = tag ? Math.max(0, left) : 0;
       if (left <= 0) {
         clearInterval(NET.recallT);
         NET.recallT = null;
         el.hidden = true;
         NET.updateGatherBtn();
-        if (NET.online) NET.gatherNow(false);
+        if (tag) { if (!watch) NET.tagGather(); }
+        else if (NET.online) NET.gatherNow(false);
         else if (NET.G) NET.G.fns.ua(); // 서버 없는 시험판: 가짜 친구들을 모으고 나는 무대 앞으로(PLZ_GATHER_ME)
         return;
       }
       if (left !== last) {
         last = left;
-        if (cd && rcT) rcT.textContent = "🏠 " + left + "초 후에 광장으로 돌아갑니다";
+        if (cd && !tag && rcT) rcT.textContent = "🏠 " + left + "초 후에 광장으로 돌아갑니다";
         $("rcNum").textContent = left;
         $("rcNum").classList.remove("pop");
         void $("rcNum").offsetWidth;
@@ -2856,11 +2883,30 @@
     if (pick) { out.x = pick[0]; out.z = pick[1]; out.late = 1; }
     return out;
   };
-  // 모이거나 돌아올 때 옆에 열어 둔 창(간판·옷장·선생님 줄 창)을 닫음(2026-12-22: 간판 창을 연 채 모이면 창이 광장을 가린 채 남았음). 쓰던 편지·풀던 문제는 그대로 둠
+  // 모이거나 돌아올 때 옆에 열어 둔 창(간판·옷장·선생님 줄 창)을 닫음(2026-12-22: 간판 창을 연 채 모이면 창이 광장을 가린 채 남았음). 쓰던 편지·풀던 문제는 그대로 둠(감염 술래잡기는 tag.js closeAll이 편지 창도 닫지만 쓰던 글은 남김)
   NET.closeSide = function () {
     try { var sg = window.PLAZA_SIGN && PLAZA_SIGN.state(); if (sg && sg.open && !sg.busy) PLAZA_SIGN.close(); } catch (e) {}
     try { var wd = $("wardrobe"), x = wd && !wd.hidden && wd.querySelector(".wd-x"); if (x) x.click(); } catch (e) {}
     try { window.dispatchEvent(new CustomEvent("plz-tmenu", { detail: "gather" })); } catch (e) {}
+  };
+  // 감염 술래잡기 모이기(2026-12-23): 참가하는 사람만 줄 서는 자리로 순간이동. 집·꾸미기·월드 안이면 저장하고 나온 뒤(uc)
+  NET.tagGather = function (late) {
+    var G = NET.G;
+    if (!G || (window.TAG && !TAG.on())) return; // 세는 사이에 그만했으면 그대로
+    NET.closeSide();
+    G.fns.uc(function () {
+      if (G.S.mode !== "free") try { if (G.Ye && (G.Ye.on || G.S.mode === "quizEnd")) G.fns.Ff(); G.fns.lo(); } catch (e) {} // 모이기·OX 퀴즈가 남아 있으면 끝냄
+      if (NET.role === "teacher" || !NET.online) G.tp(GATHER.tx, GATHER.tz, 0);
+      else { var sp = NET.gatherSpot(!!late); NET.lastGather = sp; G.tp(sp.x, sp.z, Math.PI); }
+      NET.lastSent = null;
+      NET.sendT = 0;
+    });
+  };
+  // 술래잡기 중에는 선생님 판의 모이기·돌아오기·OX 퀴즈를 막음(한곳에 모이면 모두 감염되므로 먼저 「그만하기」)
+  NET.tagBusy = function () {
+    if (!window.TAG || !TAG.live()) return false;
+    try { NET.G.fns.Kt(NET.G.Y, "감염 술래잡기를 먼저 그만해 주세요", 3); } catch (e) {}
+    return true;
   };
   NET.gatherNow = function (quiet, late) {
     var G = NET.G;
