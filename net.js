@@ -888,11 +888,15 @@
       if (pu && pu.who === w0) { if (to) { pu.who = w1; localStorage.setItem("plaza.pow.u", JSON.stringify(pu)); } else localStorage.removeItem("plaza.pow.u"); }
       var po = JSON.parse(localStorage.getItem("plaza.pwo") || "null"); // 선생님이 열어 준 펫·꼬리(2026-12-10)
       if (po && typeof po === "object" && po[w0]) { if (to) po[w1] = 1; delete po[w0]; localStorage.setItem("plaza.pwo", JSON.stringify(po)); }
+      var fp = JSON.parse(localStorage.getItem("plaza.farmPet") || "null"); // 비밀 텃밭 감자·고구마 펫을 받음(2026-12-24)
+      if (fp && typeof fp === "object" && fp[w0]) { if (to) fp[w1] = 1; delete fp[w0]; localStorage.setItem("plaza.farmPet", JSON.stringify(fp)); }
       var ps = JSON.parse(localStorage.getItem("plaza.pow.seen") || "null");
       if (ps && typeof ps === "object" && ps[w0]) { if (to && !ps[w1]) ps[w1] = ps[w0]; delete ps[w0]; localStorage.setItem("plaza.pow.seen", JSON.stringify(ps)); }
       // 비밀 텃밭 이어 하기 저장(2026-12-22, 텃밭/src/persist.js): 이름마다 farm.save@이름 — 고치면 새 이름으로, 지우면 지움
       var fv = localStorage.getItem("farm.save@" + name);
       if (fv != null) { if (to && localStorage.getItem("farm.save@" + to) == null) localStorage.setItem("farm.save@" + to, fv); localStorage.removeItem("farm.save@" + name); }
+      var fc = localStorage.getItem("farm.clear1@" + name); // 텃밭 하를 끝까지 깬 기록(상 열림·감자 고구마 펫)
+      if (fc != null) { if (to) localStorage.setItem("farm.clear1@" + to, fc); localStorage.removeItem("farm.clear1@" + name); }
       localStorage.removeItem("farm.wipe@" + name);
     } catch (e) {}
   };

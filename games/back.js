@@ -124,11 +124,15 @@
         // 특별 능력(2026-12-08, powers.js): 서버 기록을 적어 둔 것·본 능력 알림도(net.js forgetName과 같게)
         var pu = JSON.parse(localStorage.getItem("plaza.pow.u") || "null");
         if (pu && pu.who === w0) { if (w1) { pu.who = w1; localStorage.setItem("plaza.pow.u", JSON.stringify(pu)); } else localStorage.removeItem("plaza.pow.u"); }
+        var fp = JSON.parse(localStorage.getItem("plaza.farmPet") || "null"); // 비밀 텃밭 감자·고구마 펫(2026-12-24)
+        if (fp && typeof fp === "object" && fp[w0]) { if (w1) fp[w1] = 1; delete fp[w0]; localStorage.setItem("plaza.farmPet", JSON.stringify(fp)); }
         var ps = JSON.parse(localStorage.getItem("plaza.pow.seen") || "null");
         if (ps && typeof ps === "object" && ps[w0]) { if (w1 && !ps[w1]) ps[w1] = ps[w0]; delete ps[w0]; localStorage.setItem("plaza.pow.seen", JSON.stringify(ps)); }
         // 비밀 텃밭 이어 하기 저장(2026-12-22, 텃밭/src/persist.js): 이름을 고치면 새 이름으로, 지우면 지움(같은 이름의 새 학생에게 남지 않게)
         var fk = "farm.save@" + me0, fv = localStorage.getItem(fk);
         if (fv != null) { if (why === "ren" && localStorage.getItem("farm.save@" + String(m.to).slice(0, 10)) == null) localStorage.setItem("farm.save@" + String(m.to).slice(0, 10), fv); localStorage.removeItem(fk); }
+        var fc = localStorage.getItem("farm.clear1@" + me0);
+        if (fc != null) { if (why === "ren") localStorage.setItem("farm.clear1@" + String(m.to).slice(0, 10), fc); localStorage.removeItem("farm.clear1@" + me0); }
         localStorage.removeItem("farm.wipe@" + me0);
       }
     } catch (e) {}

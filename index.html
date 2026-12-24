@@ -2849,6 +2849,13 @@ window.makeChar3D = function (K, D, opt) {
     var sp = [0, 1].map(function (s) { var ch = S.arm[s], k = Math.min(2, Math.floor(t)), f = t - k, a = ch[k], b = ch[k + 1]; return { p: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f], d: nrmz(sub(b, a)) }; });
     return function (I) { var q = sp[I[CX] >= 0 ? 0 : 1]; return (I[CX] - q.p[0]) * q.d[0] + (I[CY] - q.p[1]) * q.d[1] + (I[CZ] - q.p[2]) * q.d[2] - (1 - sstep(0.04, 0.18, I[MS])) * 0.3; };
   }
+  // 호랑이 무늬: 비스듬한 곧은 줄(배 쪽 가운데는 비움). 곧은 평면으로 잘라 줄 가장자리가 또렷함
+  function tigerCuts() {
+    var P = 0.084, W = 0.03, sl = function (I) { return I[CY] + Math.abs(I[CX]) * 0.35; }, side = function (I) { return Math.abs(I[CX]) - 0.055; }, back = function (I) { return -I[CNZ] - 0.05; };
+    var OR = hex(0xffa038), OR2 = hex(0xe07f20), ST = hex(0x553628), CM = hex(0xfff2d9);
+    return { OR: OR, OR2: OR2, ST: ST, CM: CM, cuts: [function (I) { return I[CX]; }, { s: sl, w: P, o: 0 }, { s: sl, w: P, o: W }, side, back],
+      paint: function (I) { var v = sl(I) / P; v -= Math.floor(v); return v * P < W && (side(I) >= 0 || back(I) >= 0) ? ST : OR; } };
+  }
   var MORE2 = {
     // ======== 윗옷 10 ========
     tee_stripe: { slot: 'top', name: '줄무늬 티셔츠', emoji: '👕', rarity: 1, bone: 'chest', make: function (m, D, S) {
@@ -2864,6 +2871,18 @@ window.makeChar3D = function (K, D, opt) {
       for (var s = -1; s <= 1; s += 2) (function (s) {   // 끈 두 개
         var y0 = S.neckY - 0.03, z0 = frontZ(S, s * 0.03, y0) + 0.0125 * slopeK(S, s * 0.03, y0), y1 = y0 - 0.065, z1 = frontZ(S, s * 0.032, y1) + 0.0135 * slopeK(S, s * 0.032, y1);
         m.part([s * 0.03, y0, z0 - 0.014], function () { m.seg([s * 0.03, y0, z0], [s * 0.032, y1, z1], 0.0036, C.white, { nu: 6 }); m.ell(0.007, 0.007, 0.0055, C.white, X([s * 0.032, y1, z1]), { nu: 8, nv: 5 }); });
+      })(s);
+    } },
+    // 비밀 텃밭 호랑이 옷(2026-12-24 선생님: "텃밭에서 나온 옷도 광장에서"). only: 'farm' → 선물 상자에는 안 나오고, 텃밭에서 호랑이 옷을 얻으면 옷장에 윗옷·바지가 같이 들어온다(텃밭/src/plaza.js). 텃밭 안 모습도 이 두 벌
+    tiger_top: { slot: 'top', name: '호랑이 윗옷', emoji: '🐯', rarity: 3, only: 'farm', bone: 'chest', make: function (m, D, S) {
+      var T = tigerCuts(), Cm = T.CM, yb = (S.neckY + S.hipY) / 2 - 0.02, hb = (S.neckY - S.hipY) * 0.42, hem = S.hipY + 0.006;
+      var bel = function (I) { var u = I[CX] / 0.095, v = (I[CY] - yb) / hb; return 1 - Math.sqrt(u * u + v * v); }, fz = function (I) { return I[CNZ] - 0.25; };
+      m.shell({ cover: coverTop(S, { sleeve: 1.84, hem: 0.006 }), off: 0.011, cuts: T.cuts.concat([bel, fz]),
+        paint: function (I) { return bel(I) >= 0 && fz(I) >= 0 && !isArm(I) ? Cm : T.paint(I); }, rim: T.OR2 });
+      hood(m, S, D, T.OR, T.ST);
+      for (var s = -1; s <= 1; s += 2) (function (s) {   // 끈 두 개(크림색 방울)
+        var y0 = S.neckY - 0.03, z0 = frontZ(S, s * 0.03, y0) + 0.0125 * slopeK(S, s * 0.03, y0), y1 = y0 - 0.06, z1 = frontZ(S, s * 0.032, y1) + 0.0135 * slopeK(S, s * 0.032, y1);
+        m.part([s * 0.03, y0, z0 - 0.014], function () { m.seg([s * 0.03, y0, z0], [s * 0.032, y1, z1], 0.0036, T.ST, { nu: 6 }); m.ell(0.0085, 0.0085, 0.007, C.white, X([s * 0.032, y1, z1]), { nu: 8, nv: 5 }); });
       })(s);
     } },
     raincoat: { slot: 'top', name: '노란 우비', emoji: '☔', rarity: 1, bone: 'chest', make: function (m, D, S) {
@@ -3000,6 +3019,10 @@ window.makeChar3D = function (K, D, opt) {
     pajama_pants: { slot: 'pants', name: '땡땡이 잠옷 바지', emoji: '🌙', rarity: 1, bone: 'pelvis', make: function (m, D, S) {
       var B = hex(0x9fc8ff), W = hex(0xffffff), dt = dotsF(0.042, 0.01, 3), wb = function (I) { return I[CY] - (S.waistY - 0.014); };
       m.shell({ cover: coverPants(S, { leg: 1.92 }), off: 0.008, cuts: [dt, wb], paint: function (I) { return wb(I) >= 0 ? hex(0xc4ddff) : dt(I) >= 0 ? W : B; }, rim: hex(0xc4ddff) });
+    } },
+    tiger_pants: { slot: 'pants', name: '호랑이 바지', emoji: '🐯', rarity: 3, only: 'farm', bone: 'pelvis', make: function (m, D, S) {
+      var T = tigerCuts(), wb = function (I) { return I[CY] - (S.waistY - 0.014); };
+      m.shell({ cover: coverPants(S, { leg: 1.92 }), off: 0.008, cuts: T.cuts.concat([wb]), paint: function (I) { return wb(I) >= 0 ? T.OR2 : T.paint(I); }, rim: T.OR2 });
     } },
     camo_pants: { slot: 'pants', name: '얼룩무늬 바지', emoji: '🌿', rarity: 2, bone: 'pelvis', make: function (m, D, S) {
       var cols = [0x4a5a30, 0x6f7f45, 0x8a6b45, 0xb8a878].map(hex), n = blob3(38, 2);
@@ -11084,7 +11107,7 @@ try {
           let c = CAT[i], b = document.createElement("button"), has = o.includes(i), slot = wdTab;
           b.className = "wd-item r" + c.rarity + (m[slot] === i ? " on" : "") + (has ? "" : " lock"); b.dataset.id = i;
           b.innerHTML = has ? itemIcon(i, c) + '<span class="wd-nm">' + c.name + '</span>'
-            : '<span class="wd-emo">' + (c.only === "pyramid" ? "🏺" : "❔") + '</span><span class="wd-nm">' + (c.only === "pyramid" ? "피라미드 상자" : I3.RARITY[c.rarity]) + '</span>';   // 피라미드 대탈출에서만 나오는 옷은 어디서 얻는지 알려 줘요
+            : '<span class="wd-emo">' + (c.only === "pyramid" ? "🏺" : c.only === "farm" ? "🐯" : "❔") + '</span><span class="wd-nm">' + (c.only === "pyramid" ? "피라미드 상자" : c.only === "farm" ? "비밀 텃밭" : I3.RARITY[c.rarity]) + '</span>';   // 피라미드 대탈출에서만 나오는 옷은 어디서 얻는지 알려 줘요
           has && (b.onclick = () => { let tc = teach() && cur === "teacher"; tc && use("orig"); setWear(slot, m[slot] === i && !tc ? null : i); snd("pop"); openWd() });
           box.appendChild(b)
         });
@@ -11098,7 +11121,7 @@ try {
         let o = ownReal(), op = propsReal(), first = !jget("plaza.gift1", 0);   /* 뽑기는 진짜 모은 것 기준(선생님 모드에서도 선물 상자가 나오게) */
         if (!force && !first && Math.random() >= .3) return null;
         let fresh = Object.keys(CAT).filter(i => !o.includes(i) && !CAT[i].only).concat(first ? [] : Object.keys(HI).filter(i => !op.includes(i)));   // only: 피라미드 상자 같은 그 게임 전용은 빼요
-        let PW = window.PLAZA_POWERS, pf = !first && PW && PW.petsOn() && !teach() ? PW.PETS.map(q => q[0]).filter(i => !PW.ownPets().includes(i)) : [];   // 승부의 방을 한 번이라도 성공한 학생은 아직 없는 펫도(낮은 확률)
+        let PW = window.PLAZA_POWERS, pf = !first && PW && PW.petsOn() && !teach() ? PW.PETS.filter(q => !q[4]).map(q => q[0]).filter(i => !PW.ownPets().includes(i)) : [];   // 승부의 방을 한 번이라도 성공한 학생은 아직 없는 펫도(낮은 확률)
         let tf = !first && PW && PW.trailsOn && PW.trailsOn() && !teach() ? PW.TRAILS.map(q => q[0]).filter(i => !PW.ownTrails().includes(i)) : [];   // 꼬리를 연 학생은 아직 없는 선물 꼬리도(2026-12-10)
         pf = pf.concat(tf);   // 펫·꼬리 = 특별 선물: 남아 있으면 낮은 확률(powers.js SPECIAL_P, 2026-12-17 선생님: "낮은 확률로")
         if (pf.length && (!fresh.length || Math.random() < (PW.SPECIAL_P || .12))) fresh = pf;
@@ -11311,7 +11334,7 @@ window.PLZ_FR = (() => {
   function worker() {
     if (WK || wkBad) return WK;
     try {
-      WK = new Worker("items3d_worker.js?v=e9ee6f4828");
+      WK = new Worker("items3d_worker.js?v=0f89679b80");
       WK.onmessage = ev => { let m = ev.data, r = rqs[m.rq]; if (!r) return; delete rqs[m.rq]; m.err && console.warn("friend item", r.id, m.err); r.cb(m.g || null) };
       WK.onerror = ev => { ev.preventDefault && ev.preventDefault(); wkBad = !0; WK = null; for (let k in rqs) { mainQ.push(rqs[k].fb); delete rqs[k] } };   // 일꾼이 안 되면 기다리던 것도 화면에서
     } catch (e) { wkBad = !0; WK = null }
@@ -12063,6 +12086,7 @@ window.PLZ_PW = (() => {
   const eyes = (y, z, dx, r, B) => { r = r || .034; for (const s of [1, -1]) { B.push(ball(r, 2236962, s * dx, y, z, 1, 1.2, .6, 8)); B.push(ball(r * .4, 16777215, s * dx + r * .3, y + r * .4, z + r * .45, 1, 1, 1, 5)) } };
   const blush = (y, z, dx, B, col) => { for (const s of [1, -1]) B.push(ball(.03, col || 16748708, s * dx, y, z, 1.3, .7, .3, 6)) };
   const starShape = (R, r) => { const s = new $n(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r : R; i ? s.lineTo(Math.cos(a) * q, Math.sin(a) * q) : s.moveTo(Math.cos(a) * q, Math.sin(a) * q) } s.closePath(); return s };
+  const smile = (y, z) => part(new ls(.026, .008, 5, 10, Math.PI), 5909018, g => g.rotateZ(Math.PI).translate(0, y, z));
   // 펫마다 모양: 앞 = +z, 바닥 = y 0, 키 약 0.4~0.6. fly: 땅에서 떠다님, hop: 깡충 높이
   const PDEF = {
     pet_snail: { hop: 0, B() { const B = []; B.push(ball(.13, 15721630, 0, .06, .05, .75, .45, 1.6)); B.push(ball(.15, 14251062, 0, .22, -.06, .85, 1, 1)); B.push(part(new ls(.075, .028, 6, 14), 16766347, g => g.rotateY(Math.PI / 2).translate(.13, .22, -.06))); B.push(part(new ls(.075, .028, 6, 14), 16766347, g => g.rotateY(Math.PI / 2).translate(-.13, .22, -.06)));
@@ -12096,16 +12120,29 @@ window.PLZ_PW = (() => {
     pet_robot: { hop: .06, B() { const B = [], c = 11587038, d = 6913454; B.push(part(new pe(.24, .2, .18), c, g => g.translate(0, .14, 0))); B.push(part(new pe(.22, .17, .17), c, g => g.translate(0, .35, .01))); B.push(part(new pe(.17, .1, .02), 2369599, g => g.translate(0, .355, .1)));
       for (const s of [1, -1]) { B.push(ball(.022, 6741503, s * .045, .36, .115, 1, 1, .5, 6)); B.push(cyl(.04, .04, .05, d, s * .09, .03, .02, 8, g => g.rotateZ(Math.PI / 2))); B.push(cyl(.02, .02, .1, d, s * .15, .15, 0, 6, g => g.rotateZ(s * .5))) }
       B.push(cyl(.008, .008, .08, d, 0, .47, 0, 4)); B.push(ball(.03, 16729156, 0, .52, 0, 1, 1, 1, 6)); B.push(ball(.03, 16766287, 0, .17, .095, 1, 1, .4, 6)); return B } },
+    // 비밀 텃밭의 감자·고구마(텃밭/src/npc.js makePet과 같은 모습). 한 세트: 주인 양옆에서 둘이 같이
+    pet_veg: { hop: .14, pair: ["pet_potato", "pet_sweet"] },
+    pet_potato: { hop: .14, B() { const B = [], c = 14265710, d = 11568199, g1 = 8179546; B.push(ball(.2, c, 0, .2, 0, 1.06, .88, .92, 14)); for (const [x, y, z] of [[.145, .26, .085], [-.13, .13, .13], [.035, .325, -.12], [-.158, .245, -.07], [.115, .1, -.115]]) B.push(ball(.024, d, x, y, z, 1, 1, 1, 6));
+      B.push(cyl(.01, .014, .085, 6203460, 0, .4, 0, 5)); for (const s of [1, -1]) B.push(part(new tt(.05, 8, 6), g1, g => g.scale(1.4, .45, .8).rotateZ(s * .7).translate(s * .055, .46, 0)));
+      eyes(.225, .165, .06, .032, B); blush(.18, .155, .112, B); B.push(smile(.186, .186)); for (const s of [1, -1]) B.push(ball(.05, 12159566, s * .08, .025, .045, 1, .6, 1.3, 7)); return B } },
+    pet_sweet: { hop: .14, B() { const B = [], c = 12865918, d = 9056085, g1 = 6993996, bend = y => Math.sin(Math.PI * Math.min(1, Math.max(0, y / .47))) * .035;
+      B.push(part(new tt(.15, 14, 12), c, g => { g.scale(1, 1.55, .9).translate(0, .235, 0); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + bend(p.getY(i)) - .02) }));
+      for (const [x, y, z] of [[.15, .18, .03], [-.105, .32, .06], [.09, .36, -.075], [-.13, .15, -.05]]) B.push(cyl(.005, .005, .045, d, x, y, z, 4, g => g.rotateZ(1.2)));
+      B.push(cyl(.01, .014, .085, 6203460, 0, .49, 0, 5)); for (const a of [.45, -.45, Math.PI + .45, Math.PI - .45]) B.push(part(new tt(.04, 8, 6), g1, g => g.scale(1.35, .4, .8).translate(.05, 0, 0).rotateZ(.65).rotateY(a).translate(0, .525, 0)));
+      eyes(.285, .14, .052, .031, B); blush(.24, .125, .098, B); B.push(smile(.248, .147)); for (const s of [1, -1]) B.push(ball(.044, 10238562, s * .07, .022, .04, 1, .6, 1.3, 7)); return B } },
   };
   function petGeo(id) { if (!PG[id]) { const D = PDEF[id] || PDEF.pet_ball; PG[id] = Oe(D.B()) } return PG[id] }
   // 주인 하나의 펫
-  function Pet(owner) {
-    return { owner, id: "", m: null, x: 0, z: 0, ang: 0, ph: 0, idle: 0, look: 0, stuck: 0, lastOX: 1e9, lastOZ: 1e9, on: !1, osp: 0, still: 0, rest: !1, chase: 0, blk: 0, hy: 0, mv: !1, om: !1 };
+  function Pet(owner, side) {
+    return { owner, side: side || 1, k: "", mate: null, id: "", m: null, x: 0, z: 0, ang: 0, ph: 0, idle: 0, look: 0, stuck: 0, lastOX: 1e9, lastOZ: 1e9, on: !1, osp: 0, still: 0, rest: !1, chase: 0, blk: 0, hy: 0, mv: !1, om: !1 };
   }
   function petSet(p, id) {
     if (p.id === id) return;
     p.id = id;
+    const pr = (PDEF[id] || {}).pair;   // 한 세트 펫(감자와 고구마): 둘째는 mate로 주인 반대쪽 옆에
+    if (pr) { p.mate || (p.mate = Pet(p.owner, -p.side), p.mate.x = p.x, p.mate.z = p.z); petSet(p.mate, pr[1]) } else p.mate && petSet(p.mate, "");
     if (!id) { p.m && (p.m.visible = !1); return }
+    id = p.k = pr ? pr[0] : id;
     if (!p.m) { p.m = new vt(petGeo(id), ce); p.m.frustumCulled = !1; p.m.name = "pet"; p.m.rotation.order = "YXZ"; w.add(p.m) }
     else p.m.geometry = petGeo(id);
     p.lastOX = 1e9;   // 다음 장면에 주인 옆에 나타남
@@ -12117,13 +12154,15 @@ window.PLZ_PW = (() => {
   //   · 주인이 움직이면: 예전처럼 졸졸(깡충·뒤뚱), 막히면 1.4초 뒤 주인 옆으로 슝
   //   · 주인이 멈추면: 아직 멀면 다가가 서고(막히면 그 자리에 바로 섬), 다가간 뒤에는 쉬기(rest) — 숨쉬기·두리번만, 깡충 없음.
   //     쉬는 동안에는 주인이 다시 움직이거나 아주 멀어질 때(2.8m)만 다시 걸음. 친구의 펫도 그 친구의 움직임으로 같은 규칙
-  function petStep(p, dt, mine) {
-    const a = p.owner, D = PDEF[p.id] || {};
+  function petStep(p, dt, mine) { petStep1(p, dt, mine); p.mate && p.mate.id && petStep1(p.mate, dt, mine) }
+  function petHide(p) { p.m && (p.m.visible = !1); p.mate && petHide(p.mate) }
+  function petStep1(p, dt, mine) {
+    const a = p.owner, D = PDEF[p.k] || {};
     if (!p.id || !p.m) return;
     if (a.hidden) { p.m.visible = !1; return }
     const fa = a.ang || 0, fx = Math.sin(fa), fz = Math.cos(fa), sx = Math.cos(fa), sz = -Math.sin(fa);
     // 주인 뒤 옆자리
-    let tx = a.x - fx * .7 + sx * 1, tz = a.z - fz * .7 + sz * 1;
+    let tx = a.x - fx * .7 + sx * p.side, tz = a.z - fz * .7 + sz * p.side;
     const om = Math.hypot(a.x - p.lastOX, a.z - p.lastOZ), jumped = om > 4;
     p.lastOX = a.x; p.lastOZ = a.z;
     // 주인이 움직이는지: 빠르기를 부드럽게(친구는 받은 자리 사이를 예측해 잔떨림이 있어서) + moving 표시
@@ -12134,7 +12173,7 @@ window.PLZ_PW = (() => {
     p.om = !ownerStill;
     let d = Math.hypot(tx - p.x, tz - p.z);
     if (jumped || d > 9 || (p.stuck > 1.4 && !ownerStill)) {   // 멀어지거나 끼면 주인 옆으로 슝(주인이 서 있을 때는 끼어도 그 자리에 섬)
-      if (!free(tx, tz)) { tx = a.x - fx * .6; tz = a.z - fz * .6 }
+      if (!free(tx, tz)) { const q = p.mate && p.mate.id || p.side < 0 ? .42 * p.side : 0; tx = a.x - fx * .6 + sx * q; tz = a.z - fz * .6 + sz * q }
       if (!jumped && p.on && Sn(tx, tz, 2)) for (let i = 0; i < 4; i++) spawn(CELL.twinkle, p.x + rnd(-.2, .2), ut(p.x, p.z) + rnd(.2, .5), p.z, .4, .1, .4, [1, 1, .85], { vsp: 3 });
       p.x = tx; p.z = tz; p.stuck = 0; d = 0; p.ang = fa; p.rest = !1; p.chase = 0;
       Sn(tx, tz, 2) && p.on && spawn(CELL.twinkle, tx, ut(tx, tz) + .4, tz, .5, .1, .55, [1, 1, .9], { vsp: 3 });
@@ -12177,7 +12216,7 @@ window.PLZ_PW = (() => {
     if (D.fly) {   // 떠다니는 펫(유령·별똥이): 서 있으면 느리고 작게 둥실
       p.ph += dt * (moving ? 2.4 : 1.1); hy = D.fly + Math.sin(p.ph) * (moving ? .08 : .035); tilt = moving ? .25 : 0; roll = Math.sin(p.ph * .7) * (moving ? .12 : .04)
     } else if (D.hop) {
-      if (moving) { p.ph += dt * (D.hop > .25 ? 7 : 10); const s = Math.abs(Math.sin(p.ph)); hy = s * D.hop; sq = 1 + (s < .25 ? -.12 * (1 - s / .25) : .05) }
+      if (moving) { p.ph += dt * (D.hop > .25 ? 7 : p.side < 0 ? 8.7 : 10); const s = Math.abs(Math.sin(p.ph)); hy = s * D.hop; sq = 1 + (s < .25 ? -.12 * (1 - s / .25) : .05) }
       else { p.ph = 0; sq = 1 + br * .025 }
     } else { if (moving) { p.ph += dt * 8; sq = 1 + Math.sin(p.ph) * .06 } else sq = 1 + br * .02 }
     if (D.jelly) sq = moving ? 1 + Math.sin((p.jph = (p.jph || 0) + dt * 10) * 1.3) * .1 : 1 + br * .035;
@@ -12283,11 +12322,11 @@ window.PLZ_PW = (() => {
       } else {
       h += '<div class="sec"><b>움직임</b>' + (T ? "" : '<small class="hint">🏆 승부의 방 성공 ' + nOk + "번 · 많이 성공할수록 능력이 늘어나요</small>") + row("dash", a.dash) + row("jump", a.jump) + row("foot", a.foot) + "</div>";
       h += '<div class="sec"><b>🐾 펫 ' + own.length + "/" + P.PETS.length + "</b>";
-      if (!P.petsOn() && !own.length) h += '<small class="hint">🔒 승부의 방 도전에 한 번이라도 성공하면 선물 상자에서 펫이 나와요</small>';
+      if (!P.petsOn() && !own.length) h += '<small class="hint">🔒 승부의 방 도전에 한 번 성공하거나 비밀 텃밭을 끝까지 가꾸면 선물 상자에서 펫이 나와요</small>';
       else {
         h += '<small class="hint">데리고 다닐 친구를 골라요 · 새 펫은 선물 상자에서 나와요</small><div class="grid">';
         h += '<button type="button" class="pt' + (!a.pet ? " on" : "") + '" data-pet=""><i>💤</i>쉬게 하기</button>';
-        P.PETS.forEach(p => { const has = own.indexOf(p[0]) >= 0; h += '<button type="button" class="pt r' + p[3] + (has ? (a.pet === p[0] ? " on" : "") : " lock") + '" data-pet="' + (has ? p[0] : "-") + '"><i>' + p[2] + "</i>" + (has ? esc(p[1]) : "?") + "</button>" });
+        P.PETS.slice().sort((x, y) => (own.indexOf(y[0]) >= 0) - (own.indexOf(x[0]) >= 0)).forEach(p => { const has = own.indexOf(p[0]) >= 0; h += '<button type="button" class="pt r' + p[3] + (has ? (a.pet === p[0] ? " on" : "") : " lock") + '" data-pet="' + (has ? p[0] : "-") + '"><i>' + p[2] + "</i>" + (has ? esc(p[1]) : p[4] === "farm" ? "비밀 텃밭" : "?") + "</button>" });
         h += "</div>";
       }
       h += "</div>";
@@ -12330,7 +12369,7 @@ window.PLZ_PW = (() => {
       if (!wantPet && !wantTr) continue;
       if (!R) { R = { tr: { lx: e.x, lz: e.z }, pet: Pet(e) }; R.pet.x = e.x - 1; R.pet.z = e.z; FR.set(e, R) }
       used.add(e);
-      if (wantPet) { np++; petSet(R.pet, pw.p); petStep(R.pet, dt, !1) } else petSet(R.pet, "");
+      if (wantPet) { np += (PDEF[pw.p] || {}).pair ? 2 : 1; petSet(R.pet, pw.p); petStep(R.pet, dt, !1) } else petSet(R.pet, "");
       if (wantTr) { nt++; const gy = ut(e.x, e.z) + (e.baseY || 0); pw.t && trailEmit(R.tr, e, pw.t, gy, .5); pw.f && footEmit(R.tr, e, gy) }
       else { R.tr.lx = e.x; R.tr.lz = e.z }
     }
@@ -12357,7 +12396,7 @@ window.PLZ_PW = (() => {
       if (ME.superAir && Y.hopY <= 0 && ME.hopY0 > 0) { ME.superAir = !1; spawn(CELL.ring, Y.x, gy + .04, Y.z, .55, .4, 2.2, RGB(0xffd34d), { tilt: -Math.PI / 2 }); dustBurst(Y.x, gy, Y.z, 0, 0, 4) }
       ME.hopV0 = Y.hopV; ME.hopY0 = Y.hopY;
       // 내 펫
-      if (ME.pet && act.pet && live) petStep(ME.pet, dt, !0); else if (ME.pet && ME.pet.m) ME.pet.m.visible = !1;
+      if (ME.pet && act.pet && live) petStep(ME.pet, dt, !0); else if (ME.pet) petHide(ME.pet);
       friendsStep(dt);
       fxStep(dt);
     } catch (e) { if (!errOnce) { errOnce = !0; console.warn("powers", e) } }
@@ -12365,9 +12404,9 @@ window.PLZ_PW = (() => {
   // 점프 힘(plaza_inject.py가 원래 5.2 대신 부름)
   const jumpV = () => act.jump ? 7.6 : 5.2;
   // 점검 손잡이
-  window.__pw = { dash, act: () => act, alive: () => alive, count: () => fxMesh ? fxMesh.count : 0, cap: () => capN, pet: () => ME.pet && { id: ME.pet.id, x: ME.pet.x, z: ME.pet.z, vis: !!(ME.pet.m && ME.pet.m.visible), hy: ME.pet.hy || 0, mv: !!ME.pet.mv, rest: !!ME.pet.rest }, friends: () => FR.size,
-    friendPets: () => [...FR].filter(([, R]) => R.pet.id && R.pet.m && R.pet.m.visible).map(([e, R]) => ({ id: R.pet.id, fly: !!(PDEF[R.pet.id] || {}).fly, hy: R.pet.hy || 0, mv: !!R.pet.mv, om: !!R.pet.om, ex: e.x, ez: e.z, moving: !!e.moving })), refresh: () => { actKey = ""; refresh() },
-    petTris: id => { const g = petGeo(id); return g.attributes.position.count / 3 }, dashState: () => ({ t: DASH.t, cool: DASH.cool }), ui };
+  window.__pw = { dash, act: () => act, alive: () => alive, count: () => fxMesh ? fxMesh.count : 0, cap: () => capN, pet: () => ME.pet && { id: ME.pet.id, x: ME.pet.x, z: ME.pet.z, vis: !!(ME.pet.m && ME.pet.m.visible), hy: ME.pet.hy || 0, mv: !!ME.pet.mv, rest: !!ME.pet.rest, mate: ME.pet.mate && ME.pet.mate.id ? { id: ME.pet.mate.id, x: ME.pet.mate.x, z: ME.pet.mate.z, vis: !!(ME.pet.mate.m && ME.pet.mate.m.visible), mv: !!ME.pet.mate.mv, rest: !!ME.pet.mate.rest } : null }, friends: () => FR.size,
+    friendPets: () => [...FR].filter(([, R]) => R.pet.id && R.pet.m && R.pet.m.visible).map(([e, R]) => ({ id: R.pet.id, mate: !!(R.pet.mate && R.pet.mate.id && R.pet.mate.m.visible), fly: !!(PDEF[R.pet.id] || {}).fly, hy: R.pet.hy || 0, mv: !!R.pet.mv, om: !!R.pet.om, ex: e.x, ez: e.z, moving: !!e.moving })), refresh: () => { actKey = ""; refresh() },
+    petTris: id => ((PDEF[id] || {}).pair || [id]).reduce((n, i) => n + petGeo(i).attributes.position.count / 3, 0), dashState: () => ({ t: DASH.t, cool: DASH.cool }), ui };
   return { frame, jumpV, dash, renderInto: (el, done, mode) => ui.renderInto(el, done, mode), anyOpen: () => { const P = PW(); return !!P && P.anyOpen() } };
 })();
 /* 광장 날씨·행사 (2026-12-22 선생님: "빼빼로데이, 눈이 오거나, 비가 오거나 … 미세먼지가 심해서 다들 강제로 마스크를 … 마스크도 하나의 도구로")

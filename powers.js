@@ -49,9 +49,12 @@
     ["pet_chick", "병아리", "🐥", 1], ["pet_apple", "사과 친구", "🍎", 1], ["pet_hamster", "햄스터", "🐹", 1], ["pet_turtle", "아기 거북", "🐢", 1],
     ["pet_slime", "말랑 슬라임", "💧", 2], ["pet_penguin", "아기 펭귄", "🐧", 2], ["pet_bunny", "아기 토끼", "🐰", 2], ["pet_ghost", "꼬마 유령", "👻", 2],
     ["pet_dragon", "아기 용", "🐉", 3], ["pet_star", "별똥이", "🌟", 3], ["pet_robot", "꼬마 로봇", "🤖", 3],
+    // 비밀 텃밭을 끝까지 가꾸면 받는 감자와 고구마 — 한 세트라 하나를 고르면 둘이 같이 따라다님(2026-12-24 선생님). 다섯째 칸 = 그 게임에서만(선물 상자에는 안 나옴)
+    ["pet_veg", "감자와 고구마", "🥔🍠", 3, "farm"],
   ];
+  var FARM_PETS = ["pet_veg"];
   var PET = {};
-  PETS.forEach(function (p) { PET[p[0]] = { id: p[0], name: p[1], emoji: p[2], rarity: p[3], kind: "pet" }; });
+  PETS.forEach(function (p) { PET[p[0]] = { id: p[0], name: p[1], emoji: p[2], rarity: p[3], kind: "pet", only: p[4] || undefined }; });
   // 선물 상자에서 나오는 꼬리 8가지(2026-12-10). [id, 이름, 그림 글자, 희귀도, 꼬리 모양 t(plaza_powers.js trailEmit), 설명]
   //   그림 글자는 모두 Emoji 0.6(낡은 갤럭시탭에서도 보임). 꼬리를 하나라도 연 학생만 상자에 섞여요(TRAIL_GIFT_ALL = true면 누구나)
   var TRAIL_GIFT_ALL = false;
@@ -133,7 +136,19 @@
   function setTeacherOpen(v) { var m = jget("plaza.pwo", null); if (!m || typeof m !== "object") m = {}; var k = who(); if (v) m[k] = 1; else delete m[k]; jput("plaza.pwo", m); fire(); }
   // 펫·꼬리가 선물 상자에 섞이나: 어느 월드든 승부의 방 도전 성공 한 번 · 선생님이 열어 줌 · 선생님 미리 보기
   function giftOpen() { if (isT() || TRAIL_GIFT_ALL) return true; return Object.keys(unlocked()).length > 0 || teacherOpen(); }
-  function petsOn() { return giftOpen(); }
+  // 비밀 텃밭의 감자·고구마 펫을 받은 학생(2026-12-24 선생님: "감자와 고구마도 얻으면 펫 잠금을 해금해서 다른 펫도 선물 상자에서")
+  //   이름마다 기기 기억 plaza.farmPet {반|이름: 1}. 펫만 열림(꼬리는 예전처럼 승부의 방·선생님). 부르는 곳: 텃밭/src/plaza.js
+  function farmOpen() { var m = jget("plaza.farmPet", null); return !!(m && typeof m === "object" && m[who()]); }
+  function setFarmPets() {
+    if (isT()) return false;
+    var m = jget("plaza.farmPet", null), k = who(), fresh = false;
+    if (!m || typeof m !== "object") m = {};
+    if (!m[k]) { m[k] = 1; jput("plaza.farmPet", m); fresh = true; }
+    FARM_PETS.forEach(function (id) { if (givePet(id)) fresh = true; });
+    if (fresh) fire();
+    return fresh;
+  }
+  function petsOn() { return giftOpen() || farmOpen(); }
   function prefKey() { return isT() ? "plaza.tpow" : "plaza.pow"; }
   function prefs() { var p = jget(prefKey(), null); return p && typeof p === "object" ? p : {}; }
   function setPref(k, v) { var p = prefs(); p[k] = v; jput(prefKey(), p); fire(); }
@@ -202,6 +217,7 @@
     // 옷장 「✨ 특별 능력」 칸을 보일지: 꼬리가 아닌 능력(대시·점프·발자국·펫)이 하나라도 열렸나. 꼬리는 따로 「🌈 꼬리」 칸(늘 보임)
     free: function (w) { return !!FREE[w]; },
     anyOpen: function () { return true; /* 대시는 모두에게 열려 있어서 「✨ 특별 능력」 칸은 늘 보여요(2026-12-16) */ },
+    farmOpen: farmOpen, setFarmPets: setFarmPets,
     giftOpen: giftOpen, teacherOpen: teacherOpen, setTeacherOpen: setTeacherOpen,
     isT: isT, who: who, unlocked: unlocked, has: has, petsOn: petsOn, cacheUnlock: cacheUnlock,
     prefs: prefs, setPref: setPref, ownPets: ownPets, givePet: givePet, firstPet: firstPet, petCatalog: petCatalog,

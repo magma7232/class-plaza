@@ -1847,6 +1847,13 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     var sp = [0, 1].map(function (s) { var ch = S.arm[s], k = Math.min(2, Math.floor(t)), f = t - k, a = ch[k], b = ch[k + 1]; return { p: [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f], d: nrmz(sub(b, a)) }; });
     return function (I) { var q = sp[I[CX] >= 0 ? 0 : 1]; return (I[CX] - q.p[0]) * q.d[0] + (I[CY] - q.p[1]) * q.d[1] + (I[CZ] - q.p[2]) * q.d[2] - (1 - sstep(0.04, 0.18, I[MS])) * 0.3; };
   }
+  // 호랑이 무늬: 비스듬한 곧은 줄(배 쪽 가운데는 비움). 곧은 평면으로 잘라 줄 가장자리가 또렷함
+  function tigerCuts() {
+    var P = 0.084, W = 0.03, sl = function (I) { return I[CY] + Math.abs(I[CX]) * 0.35; }, side = function (I) { return Math.abs(I[CX]) - 0.055; }, back = function (I) { return -I[CNZ] - 0.05; };
+    var OR = hex(0xffa038), OR2 = hex(0xe07f20), ST = hex(0x553628), CM = hex(0xfff2d9);
+    return { OR: OR, OR2: OR2, ST: ST, CM: CM, cuts: [function (I) { return I[CX]; }, { s: sl, w: P, o: 0 }, { s: sl, w: P, o: W }, side, back],
+      paint: function (I) { var v = sl(I) / P; v -= Math.floor(v); return v * P < W && (side(I) >= 0 || back(I) >= 0) ? ST : OR; } };
+  }
   var MORE2 = {
     // ======== 윗옷 10 ========
     tee_stripe: { slot: 'top', name: '줄무늬 티셔츠', emoji: '👕', rarity: 1, bone: 'chest', make: function (m, D, S) {
@@ -1862,6 +1869,18 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
       for (var s = -1; s <= 1; s += 2) (function (s) {   // 끈 두 개
         var y0 = S.neckY - 0.03, z0 = frontZ(S, s * 0.03, y0) + 0.0125 * slopeK(S, s * 0.03, y0), y1 = y0 - 0.065, z1 = frontZ(S, s * 0.032, y1) + 0.0135 * slopeK(S, s * 0.032, y1);
         m.part([s * 0.03, y0, z0 - 0.014], function () { m.seg([s * 0.03, y0, z0], [s * 0.032, y1, z1], 0.0036, C.white, { nu: 6 }); m.ell(0.007, 0.007, 0.0055, C.white, X([s * 0.032, y1, z1]), { nu: 8, nv: 5 }); });
+      })(s);
+    } },
+    // 비밀 텃밭 호랑이 옷(2026-12-24 선생님: "텃밭에서 나온 옷도 광장에서"). only: 'farm' → 선물 상자에는 안 나오고, 텃밭에서 호랑이 옷을 얻으면 옷장에 윗옷·바지가 같이 들어온다(텃밭/src/plaza.js). 텃밭 안 모습도 이 두 벌
+    tiger_top: { slot: 'top', name: '호랑이 윗옷', emoji: '🐯', rarity: 3, only: 'farm', bone: 'chest', make: function (m, D, S) {
+      var T = tigerCuts(), Cm = T.CM, yb = (S.neckY + S.hipY) / 2 - 0.02, hb = (S.neckY - S.hipY) * 0.42, hem = S.hipY + 0.006;
+      var bel = function (I) { var u = I[CX] / 0.095, v = (I[CY] - yb) / hb; return 1 - Math.sqrt(u * u + v * v); }, fz = function (I) { return I[CNZ] - 0.25; };
+      m.shell({ cover: coverTop(S, { sleeve: 1.84, hem: 0.006 }), off: 0.011, cuts: T.cuts.concat([bel, fz]),
+        paint: function (I) { return bel(I) >= 0 && fz(I) >= 0 && !isArm(I) ? Cm : T.paint(I); }, rim: T.OR2 });
+      hood(m, S, D, T.OR, T.ST);
+      for (var s = -1; s <= 1; s += 2) (function (s) {   // 끈 두 개(크림색 방울)
+        var y0 = S.neckY - 0.03, z0 = frontZ(S, s * 0.03, y0) + 0.0125 * slopeK(S, s * 0.03, y0), y1 = y0 - 0.06, z1 = frontZ(S, s * 0.032, y1) + 0.0135 * slopeK(S, s * 0.032, y1);
+        m.part([s * 0.03, y0, z0 - 0.014], function () { m.seg([s * 0.03, y0, z0], [s * 0.032, y1, z1], 0.0036, T.ST, { nu: 6 }); m.ell(0.0085, 0.0085, 0.007, C.white, X([s * 0.032, y1, z1]), { nu: 8, nv: 5 }); });
       })(s);
     } },
     raincoat: { slot: 'top', name: '노란 우비', emoji: '☔', rarity: 1, bone: 'chest', make: function (m, D, S) {
@@ -1998,6 +2017,10 @@ try { importScripts("chars/items3d_mesh.js?v=1"); } catch (e) { }   /* 트리포
     pajama_pants: { slot: 'pants', name: '땡땡이 잠옷 바지', emoji: '🌙', rarity: 1, bone: 'pelvis', make: function (m, D, S) {
       var B = hex(0x9fc8ff), W = hex(0xffffff), dt = dotsF(0.042, 0.01, 3), wb = function (I) { return I[CY] - (S.waistY - 0.014); };
       m.shell({ cover: coverPants(S, { leg: 1.92 }), off: 0.008, cuts: [dt, wb], paint: function (I) { return wb(I) >= 0 ? hex(0xc4ddff) : dt(I) >= 0 ? W : B; }, rim: hex(0xc4ddff) });
+    } },
+    tiger_pants: { slot: 'pants', name: '호랑이 바지', emoji: '🐯', rarity: 3, only: 'farm', bone: 'pelvis', make: function (m, D, S) {
+      var T = tigerCuts(), wb = function (I) { return I[CY] - (S.waistY - 0.014); };
+      m.shell({ cover: coverPants(S, { leg: 1.92 }), off: 0.008, cuts: T.cuts.concat([wb]), paint: function (I) { return wb(I) >= 0 ? T.OR2 : T.paint(I); }, rim: T.OR2 });
     } },
     camo_pants: { slot: 'pants', name: '얼룩무늬 바지', emoji: '🌿', rarity: 2, bone: 'pelvis', make: function (m, D, S) {
       var cols = [0x4a5a30, 0x6f7f45, 0x8a6b45, 0xb8a878].map(hex), n = blob3(38, 2);
